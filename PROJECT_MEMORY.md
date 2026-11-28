@@ -44,6 +44,15 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 13 (2026-11-28, claude.ai owner-directed, z.ai cron paused, D-0038):
+R-05 TLS-layer interop slice vs OpenSSL — two real defects fixed
+(post-handshake NewSessionTicket now consumed; 0x1302 no longer offered).
+LOCAL ONLY until landed: workspace 201/0/8-ignored, lock v3 (rustc 1.80.1
+via apt); CI-verified ledger still 194/193/193 @ da7aa42; expect
+201/200/200 after the push. NOT done: R-05 proper (holo-ss vs
+shadowsocks-rust, trojan driver vs sing-box), the S2 trojan driver,
+KeyUpdate receive, gate 0005.
+
 S1 server-path hardening RUN 5 (2026-11-20): ProbeGuard decay (N=1024)
 + CSPRNG-jittered slow-close (ceiling 2 s, D-0023) + A2-F6 auth read
 deadline (10 s) SHIPPED, local 86-green; backup push LANDED

@@ -47,6 +47,15 @@ jobs:
         run: cargo test -p holo-ss
       - name: Tests (holo-tls)
         run: cargo test -p holo-tls
+      # R-05, TLS-layer slice (gate 0004 condition; D-0038): the holo-tls client
+      # against a REAL, independent TLS 1.3 peer.  Linux only — macOS ships LibreSSL (different
+      # s_server flags) and Windows has no openssl CLI.  The tests are #[ignore]
+      # so a machine without openssl can never report them as passed.
+      - name: R-05 interop (holo-tls vs openssl s_server)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          openssl version
+          cargo test -p holo-tls --test interop_openssl -- --ignored --test-threads=1
       - name: Tests (holo-socks)
         run: |
           cargo test -p holo-socks -- --nocapture --test-threads=1 > socks-test.log 2>&1 || true

@@ -307,3 +307,12 @@
   direct-query rule is proven necessary. Do not "fix" poll_ci.sh by
   re-trying the same filter — query without the filter and match the
   sha client-side, as the rule says.
+- (2026-11-28, D-0038) A client tested only against a server written by the
+  same authors from the same reading of the RFC passes tests that a real
+  peer fails: the first OpenSSL run found two defects (tickets, an
+  advertised-but-unimplemented suite) inside two minutes, after 194 green
+  tests. Rule: any wire-protocol component needs one independent-peer test
+  BEFORE it is called interoperable; advertising a capability the code
+  cannot actually perform (0x1302 w/ SHA-256 schedule) is a bug even when
+  the loopback pair agrees. `#[ignore]` + a dedicated CI step keeps such
+  tests from reporting a skip as a pass.

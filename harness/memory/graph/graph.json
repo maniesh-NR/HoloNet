@@ -48,8 +48,8 @@
    "harness/adversarial/verdicts/",
    "docs/THREAT-MODEL.md"
   ],
-  "updated": "2026-11-21",
-  "updated_by": "run 2026-11-21a (XChaCha wire fix): +D-0029 +SES-2026-11-21a +3 test nodes; GAP-xchacha closed; component/stage/condition summaries refreshed; stale planned-test nodes flipped to shipped."
+  "updated": "2026-11-28",
+  "updated_by": "claude.ai session 2026-11-28 (R-05 TLS-layer interop): +D-0038 +SES-2026-11-28 +2 test nodes; T-tls-handshake-e2e summary refreshed."
  },
  "nodes": [
   {
@@ -1763,10 +1763,52 @@
    "type": "test",
    "label": "holo-tls client+server e2e suite (13 tests, real loopback TCP)",
    "status": "passing",
-   "summary": "Batch 2: full handshake + echo over real loopback TCP (AES-128-GCM), suite negotiation 0x1302/0x1303, HRR second ClientHello with fresh key share + cookie, transcript-mismatch / SPKI-pin-mismatch / hostname-mismatch / TLS-1.2-downgrade / wrong-sig-blob rejections, PKCS#1 CertVerify accepted, nonce-XOR 5.2 anchor, deterministic flight hash (re-pinned after the double-wrap fix).",
+   "summary": "Batch 2: full handshake + echo over real loopback TCP (AES-128-GCM), suite negotiation 0x1303 (0x1302 no longer offered by the client — D-0038; unoffered-suite selection rejected), HRR second ClientHello with fresh key share + cookie, transcript-mismatch / SPKI-pin-mismatch / hostname-mismatch / TLS-1.2-downgrade / wrong-sig-blob rejections, PKCS#1 CertVerify accepted, nonce-XOR 5.2 anchor, deterministic flight hash (re-pinned after the double-wrap fix).",
    "refs": [
     "engine/crates/holo-tls/src/client.rs",
     "engine/crates/holo-tls/src/server.rs"
+   ]
+  },
+  {
+   "id": "D-0038",
+   "type": "decision",
+   "label": "D-0038: R-05 TLS-layer interop slice — NewSessionTicket consumed, 0x1302 no longer offered",
+   "status": "accepted",
+   "summary": "First real-peer run (openssl s_server 3.0.13) of the holo-tls client: handshake interoperated; found post-handshake NewSessionTicket aborting the connection and 0x1302 offered with a SHA-256 schedule (gcm tag mismatch vs a server-preference peer). Tickets now consumed+validated; client offers {0x1301,0x1303}; golden ClientHello pin re-pinned and independently verified. R-05 proper (shadowsocks-rust/sing-box oracle) remains open.",
+   "refs": [
+    "harness/memory/DECISIONS.md",
+    "harness/memory/sessions/2026-11-28-r05-tls-interop.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-28",
+   "type": "session",
+   "label": "claude.ai owner-directed session: R-05 TLS-layer interop vs OpenSSL (z.ai cron paused)",
+   "status": "recorded",
+   "summary": "Baseline 194 reproduced (apt rustc 1.80.1, lock v3). Built interop_openssl.rs (6 ignored tests + Linux-only CI step); found and fixed two real defects (D-0038); lib tests 63->70, workspace 201/0/8-ignored. Not pushed (no credentials): branch r05-interop-openssl + patch; CI unverified; BACKUPS line to be appended by backup.sh at landing.",
+   "refs": [
+    "harness/memory/sessions/2026-11-28-r05-tls-interop.md"
+   ]
+  },
+  {
+   "id": "T-tls-interop-openssl",
+   "type": "test",
+   "label": "holo-tls vs real OpenSSL interop suite (6 ignored tests, Linux CI step)",
+   "status": "passing",
+   "summary": "AES-128, ChaCha20, default server, server-preference AES-256-SHA384 (client must still connect), wrong pin and wrong hostname rejected — against openssl s_server -tls1_3 -rev with a generated RSA-2048 cert; #[ignore] so missing openssl is never reported as a pass.",
+   "refs": [
+    "engine/crates/holo-tls/tests/interop_openssl.rs",
+    ".github/workflows/ci.yml"
+   ]
+  },
+  {
+   "id": "T-tls-post-handshake-tickets",
+   "type": "test",
+   "label": "post-handshake NewSessionTicket handling (7 unit tests)",
+   "status": "passing",
+   "summary": "Ticket ignored, two coalesced tickets + extension, ticket fragmented across records, empty ticket -> decode_error, bad extensions length -> decode_error, KeyUpdate stays unsupported, app data interleaved into a fragment rejected; plus e2e_unoffered_aes256gcm_suite_is_rejected.",
+   "refs": [
+    "engine/crates/holo-tls/src/client.rs"
    ]
   }
  ],
@@ -2507,6 +2549,54 @@
    "src": "holo-tls",
    "rel": "tested_by",
    "dst": "T-tls-handshake-e2e",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-28",
+   "rel": "authored",
+   "dst": "D-0038",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-28",
+   "rel": "implements",
+   "dst": "S2",
+   "note": "R-05 TLS-layer slice"
+  },
+  {
+   "src": "SES-2026-11-28",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "D-0038",
+   "rel": "amends",
+   "dst": "S2",
+   "note": "suites 0x1301/02/03 -> client offers 0x1301/0x1303; tickets consumed"
+  },
+  {
+   "src": "holo-tls",
+   "rel": "tested_by",
+   "dst": "T-tls-interop-openssl",
+   "note": ""
+  },
+  {
+   "src": "holo-tls",
+   "rel": "tested_by",
+   "dst": "T-tls-post-handshake-tickets",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-28",
+   "rel": "authored",
+   "dst": "T-tls-interop-openssl",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-28",
+   "rel": "authored",
+   "dst": "T-tls-post-handshake-tickets",
    "note": ""
   }
  ]

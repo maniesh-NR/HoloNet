@@ -1,5 +1,18 @@
 # HoloNet State Snapshot
 
+**2026-11-28 addendum (claude.ai owner-directed session, z.ai cron paused;
+D-0038, journal 2026-11-28-r05-tls-interop.md):** R-05 TLS-LAYER SLICE
+delivered LOCALLY, NOT YET PUSHED / CI-UNVERIFIED (branch
+`r05-interop-openssl` + patch). The holo-tls client interoperates with a
+real `openssl s_server` (6 ignored interop tests, Linux-only CI step);
+two real defects fixed — post-handshake NewSessionTicket now consumed,
+and 0x1302 no longer offered (SHA-256-schedule deviation). Local
+workspace **201 passed / 0 failed / 8 ignored**, lock v3. Expected CI
+ledger once pushed: 201 Linux / 200 macOS / 200 Windows (CI-VERIFIED
+count remains 194/193/193 @ da7aa42 until then). R-05 PROPER
+(shadowsocks-rust / sing-box oracle), the S2 trojan driver and gate 0005
+remain OPEN.
+
 Last updated: 2026-11-26 (UTC, run 12 — cron-fired 18:00 UTC session,
 job 549467 per D-0036): **S2 BATCHES 1+2 LANDED**. Batch 1 (four
 parallel agents): the NEW holo-tls crate (record layer + handshake

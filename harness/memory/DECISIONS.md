@@ -565,3 +565,37 @@
   hex-only token; real fixture hex runs are hundreds of chars.
   ALLOWLIST unchanged (exactly one entry). The three false-positive
   lines are quoted in the run-12 journal.
+- **D-0038 (2026-11-28, owner-directed claude.ai session while the z.ai
+  cron was paused — R-05 TLS-layer slice, two interop defects):** the
+  holo-tls client was run for the first time against an INDEPENDENT TLS
+  1.3 peer (`openssl s_server`, OpenSSL 3.0.13, new
+  `crates/holo-tls/tests/interop_openssl.rs`, 6 `#[ignore]`d tests, Linux-
+  only CI step). The handshake interoperated first try (X25519, RSA-PSS
+  CertificateVerify, Finished, SPKI pin, hostname, AES-128-GCM,
+  ChaCha20-Poly1305). Two defects the loopback-only e2e suite could not
+  see: (1) **post-handshake NewSessionTicket aborted the connection**
+  (`UnsupportedHandshake(4)`) — every real server sends tickets; now
+  CONSUMED and structurally validated (RFC 8446 §4.6.1; coalesced and
+  fragmented messages framed via `hs_buf`; empty/overrunning ticket or
+  inconsistent extensions length -> `decode_error`; another record type
+  interleaved into a fragmented handshake message rejected per §5.1);
+  tickets are NOT stored — resumption/PSK/0-RTT stay out of scope, and
+  KeyUpdate (24) / CertificateRequest (13) / EndOfEarlyData (5) stay
+  explicit errors (a ticket MID-handshake is still a violation).
+  (2) **0x1302 offered but run with a SHA-256 schedule** (the documented
+  deviation) -> a real server enforcing its preference (`-serverpref`)
+  selected it and the handshake died with `gcm: tag mismatch`. **The
+  client NO LONGER OFFERS TLS_AES_256_GCM_SHA384**; offered set =
+  {0x1301, 0x1303} in both the ClientHello builder and `Hs::offered`
+  (the codec's `validate` then rejects any unoffered selection). This
+  AMENDS the S2 charter line "suites 0x1301/02/03": restoring 0x1302
+  requires a real SHA-384 transcript/HKDF/PSS-SHA384 in holo-crypto (not
+  present). The loopback test server may still select 0x1302; the e2e
+  test is now `e2e_unoffered_aes256gcm_suite_is_rejected`. Golden
+  ClientHello pin re-pinned 530a2b24…4e67 and INDEPENDENTLY verified
+  (re-inserting 0x1302 and adding 2 to the handshake length reproduces
+  the previous pin f20ba9fa…c907 exactly). **R-05 is NOT closed:** ROADMAP
+  defines it as a subprocess-oracle harness against shadowsocks-rust /
+  sing-box binaries; this decision delivers only the TLS-layer slice
+  against OpenSSL. Remaining for R-05 proper: holo-ss vs shadowsocks-rust,
+  and the S2 trojan driver vs a sing-box trojan inbound.
