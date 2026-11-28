@@ -11,11 +11,26 @@
 //
 // UI: M3 expressive — large top app bar, NavigationBar, FAB, filled+tonal
 // buttons, cards on the surface-container scale, M3 switches, shape scale.
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'ipc.dart';
 import 'material_you.dart';
+
+const _seedColorPresets = <_SeedColorPreset>[
+  _SeedColorPreset('Soft rose', '#FFB3BA'),
+  _SeedColorPreset('Peach', '#FFDFBA'),
+  _SeedColorPreset('Butter', '#FFFFBA'),
+  _SeedColorPreset('Mint', '#BAFFC9'),
+  _SeedColorPreset('Sky', '#BAE1FF'),
+  _SeedColorPreset('Periwinkle', '#C7CEEA'),
+  _SeedColorPreset('Lavender', '#D7BAFF'),
+  _SeedColorPreset('Lilac', '#F1CBFF'),
+  _SeedColorPreset('Seafoam', '#B5EAD7'),
+  _SeedColorPreset('Ice', '#C1F0F6'),
+];
 
 void main() => runApp(const HoloNetApp());
 
@@ -550,20 +565,18 @@ class _HomeScreenState extends State<HomeScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Seed color', style: Theme.of(context).textTheme.titleMedium),
+                  Text('Seed color · 10 pastels', style: Theme.of(context).textTheme.titleMedium),
                   const SizedBox(height: 12),
                   Wrap(
                     spacing: 12,
                     runSpacing: 12,
                     children: [
-                      for (final hex in [
-                        '#6750A4', '#B3261E', '#0061A4', '#006E1C', '#7D5260',
-                        '#8C4E00', '#984061', '#3F6978',
-                      ])
+                      for (final preset in _seedColorPresets)
                         _SeedSwatch(
-                          hex: hex,
-                          selected: widget.seedHex.toUpperCase() == hex.toUpperCase(),
-                          onTap: () => widget.onThemeChanged(widget.themeMode, hex, widget.dynamicColor),
+                          name: preset.name,
+                          hex: preset.hex,
+                          selected: widget.seedHex.toUpperCase() == preset.hex.toUpperCase(),
+                          onTap: () => widget.onThemeChanged(widget.themeMode, preset.hex, widget.dynamicColor),
                         ),
                     ],
                   ),
@@ -573,27 +586,16 @@ class _HomeScreenState extends State<HomeScreen> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final controller = TextEditingController(text: widget.seedHex);
                             final hex = await showDialog<String>(
                               context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('Custom seed'),
-                                content: TextField(
-                                  controller: controller,
-                                  decoration: const InputDecoration(hintText: '#RRGGBB', border: OutlineInputBorder()),
-                                ),
-                                actions: [
-                                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-                                  FilledButton(onPressed: () => Navigator.pop(ctx, controller.text), child: const Text('Apply')),
-                                ],
-                              ),
+                              builder: (ctx) => _CustomSeedDialog(initialHex: widget.seedHex),
                             );
                             if (hex != null && Argb.fromHex(hex) != null) {
                               await widget.onThemeChanged(widget.themeMode, hex, widget.dynamicColor);
                             }
                           },
                           icon: const Icon(Icons.edit),
-                          label: const Text('Custom hex'),
+                          label: const Text('Custom color'),
                         ),
                       ),
                     ],
@@ -609,10 +611,11 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 class _SeedSwatch extends StatelessWidget {
+  final String name;
   final String hex;
   final bool selected;
   final VoidCallback onTap;
-  const _SeedSwatch({required this.hex, required this.selected, required this.onTap});
+  const _SeedSwatch({required this.name, required this.hex, required this.selected, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -621,7 +624,7 @@ class _SeedSwatch extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Seed $hex',
+      label: '$name seed color, $hex',
       child: InkWell(
         onTap: onTap,
         customBorder: const CircleBorder(),
@@ -646,4 +649,168 @@ class _SeedSwatch extends StatelessWidget {
   }
 
   static Color _onColor(Color c) => c.computeLuminance() > 0.5 ? Colors.black : Colors.white;
+}
+
+class _SeedColorPreset {
+  final String name;
+  final String hex;
+  const _SeedColorPreset(this.name, this.hex);
+}
+
+class _CustomSeedDialog extends StatefulWidget {
+  final String initialHex;
+  const _CustomSeedDialog({required this.initialHex});
+
+  @override
+  State<_CustomSeedDialog> createState() => _CustomSeedDialogState();
+}
+
+class _CustomSeedDialogState extends State<_CustomSeedDialog> {
+  late final TextEditingController _controller;
+  late Color _selectedColor;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialHex);
+    _selectedColor = _parseColor(widget.initialHex) ?? const Color(0xFF6750A4);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final parsed = _parseColor(_controller.text);
+    return AlertDialog(
+      title: const Text('Choose a custom color'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Drag on the color wheel or enter a hex value.'),
+            const SizedBox(height: 16),
+            Center(
+              child: _ColorWheelPicker(
+                color: _selectedColor,
+                onColorChanged: (color) {
+                  setState(() {
+                    _selectedColor = color;
+                    _controller.value = TextEditingValue(
+                      text: _colorToHex(color),
+                      selection: TextSelection.collapsed(offset: _colorToHex(color).length),
+                    );
+                  });
+                },
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _controller,
+              onChanged: (value) {
+                final color = _parseColor(value);
+                setState(() {
+                  if (color != null) _selectedColor = color;
+                });
+              },
+              decoration: const InputDecoration(
+                labelText: 'Hex color',
+                hintText: '#RRGGBB',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: parsed == null ? null : () => Navigator.pop(context, _controller.text.trim()),
+          child: const Text('Apply'),
+        ),
+      ],
+    );
+  }
+
+  static Color? _parseColor(String value) {
+    final hex = value.trim().replaceFirst('#', '');
+    if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(hex)) return null;
+    return Color(0xFF000000 | int.parse(hex, radix: 16));
+  }
+
+  static String _colorToHex(Color color) =>
+      '#${color.red.toRadixString(16).padLeft(2, '0')}'
+      '${color.green.toRadixString(16).padLeft(2, '0')}'
+      '${color.blue.toRadixString(16).padLeft(2, '0')}'.toUpperCase();
+}
+
+class _ColorWheelPicker extends StatelessWidget {
+  final Color color;
+  final ValueChanged<Color> onColorChanged;
+  const _ColorWheelPicker({required this.color, required this.onColorChanged});
+
+  static const double _diameter = 232;
+
+  void _select(Offset point) {
+    final center = const Offset(_diameter / 2, _diameter / 2);
+    final radius = _diameter / 2 - 12;
+    final delta = point - center;
+    final hue = (math.atan2(delta.dy, delta.dx) * 180 / math.pi + 360) % 360;
+    final saturation = (delta.distance / radius).clamp(0.0, 1.0).toDouble();
+    onColorChanged(HSVColor.fromAHSV(1, hue, saturation, 1).toColor());
+  }
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onPanDown: (details) => _select(details.localPosition),
+        onPanUpdate: (details) => _select(details.localPosition),
+        child: Semantics(
+          label: 'Color wheel. Drag to choose a custom seed color.',
+          child: CustomPaint(
+            size: const Size.square(_diameter),
+            painter: _ColorWheelPainter(color),
+          ),
+        ),
+      );
+}
+
+class _ColorWheelPainter extends CustomPainter {
+  final Color color;
+  const _ColorWheelPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide / 2 - 12;
+    final rect = Rect.fromCircle(center: center, radius: radius);
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = const SweepGradient(
+          colors: [Colors.red, Colors.yellow, Colors.green, Colors.cyan, Colors.blue, Color(0xFFFF00FF), Colors.red],
+        ).createShader(rect),
+    );
+    canvas.drawCircle(
+      center,
+      radius,
+      Paint()
+        ..shader = RadialGradient(colors: [Colors.white, Colors.transparent]).createShader(rect),
+    );
+    canvas.drawCircle(center, radius, Paint()..color = Colors.white.withValues(alpha: .9)..style = PaintingStyle.stroke..strokeWidth = 1);
+
+    final hsv = HSVColor.fromColor(color);
+    final angle = hsv.hue * math.pi / 180;
+    final marker = center + Offset(math.cos(angle), math.sin(angle)) * (radius * hsv.saturation);
+    canvas.drawCircle(marker, 10, Paint()..color = Colors.white);
+    canvas.drawCircle(marker, 8, Paint()..color = color);
+    canvas.drawCircle(marker, 8, Paint()..color = Colors.black54..style = PaintingStyle.stroke..strokeWidth = 1.5);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ColorWheelPainter oldDelegate) => oldDelegate.color != color;
 }

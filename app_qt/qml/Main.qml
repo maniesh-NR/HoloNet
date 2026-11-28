@@ -247,50 +247,55 @@ ApplicationWindow {
                         }
 
                         Label {
-                            text: "Seed color"
+                            text: "Seed color · 10 pastels"
                             color: roles["onSurface"]
                             font.bold: true
+                        }
+                        Label {
+                            text: "Choose a pastel seed or create a custom color."
+                            color: roles["onSurfaceVariant"]
+                            font.pixelSize: 12
+                            wrapMode: Text.WordWrap
+                            Layout.fillWidth: true
                         }
                         Flow {
                             Layout.fillWidth: true
                             spacing: 12
                             Repeater {
-                                model: ["#6750A4", "#B3261E", "#0061A4", "#006E1C",
-                                        "#7D5260", "#8C4E00", "#984061", "#3F6978"]
+                                model: [
+                                    { name: "Soft rose", hex: "#FFB3BA" },
+                                    { name: "Peach", hex: "#FFDFBA" },
+                                    { name: "Butter", hex: "#FFFFBA" },
+                                    { name: "Mint", hex: "#BAFFC9" },
+                                    { name: "Sky", hex: "#BAE1FF" },
+                                    { name: "Periwinkle", hex: "#C7CEEA" },
+                                    { name: "Lavender", hex: "#D7BAFF" },
+                                    { name: "Lilac", hex: "#F1CBFF" },
+                                    { name: "Seafoam", hex: "#B5EAD7" },
+                                    { name: "Ice", hex: "#C1F0F6" }
+                                ]
                                 Rectangle {
                                     width: 44
                                     height: 44
                                     radius: 22
-                                    color: modelData
-                                    border.width: Theme.seedHex.toUpperCase() === modelData.toUpperCase() ? 3 : 0
+                                    color: modelData.hex
+                                    border.width: Theme.seedHex.toUpperCase() === modelData.hex.toUpperCase() ? 3 : 0
                                     border.color: roles["primary"]
                                     MouseArea {
                                         anchors.fill: parent
-                                        Accessible.name: "Choose seed color " + modelData
+                                        Accessible.name: "Choose " + modelData.name + " pastel seed color " + modelData.hex
                                         Accessible.role: Accessible.Button
-                                        onClicked: Theme.seedHex = modelData
+                                        onClicked: Theme.seedHex = modelData.hex
                                     }
                                 }
                             }
                         }
-                        Label {
-                            text: "Or enter a custom hex color"
-                            color: roles["onSurfaceVariant"]
-                            font.pixelSize: 12
-                        }
-                        RowLayout {
+                        Button {
+                            text: "Choose a custom color"
                             Layout.fillWidth: true
-                            TextField {
-                                id: customSeed
-                                Layout.fillWidth: true
-                                placeholderText: "#RRGGBB"
-                                text: Theme.seedHex
-                                property bool validHex: /^#?[0-9a-fA-F]{6}$/.test(text)
-                            }
-                            Button {
-                                text: "Apply"
-                                enabled: customSeed.validHex
-                                onClicked: Theme.seedHex = customSeed.text
+                            onClicked: {
+                                customColorDialog.hexText = Theme.seedHex
+                                customColorDialog.open()
                             }
                         }
                         Label {
@@ -312,6 +317,143 @@ ApplicationWindow {
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
                     color: roles["onSurfaceVariant"]
+                }
+            }
+        }
+    }
+
+    Dialog {
+        id: customColorDialog
+        modal: true
+        title: "Choose a custom color"
+        width: 320
+        property real hue: 0
+        property real saturation: 0.75
+        property string hexText: Theme.seedHex
+        property bool validHex: /^#?[0-9a-fA-F]{6}$/.test(hexText)
+
+        function hsvColor(h, s, v) {
+            var sector = ((h % 1) + 1) % 1 * 6
+            var chroma = v * s
+            var x = chroma * (1 - Math.abs(sector % 2 - 1))
+            var offset = v - chroma
+            var rgb
+            if (sector < 1) rgb = [chroma, x, 0]
+            else if (sector < 2) rgb = [x, chroma, 0]
+            else if (sector < 3) rgb = [0, chroma, x]
+            else if (sector < 4) rgb = [0, x, chroma]
+            else if (sector < 5) rgb = [x, 0, chroma]
+            else rgb = [chroma, 0, x]
+            return Qt.rgba(rgb[0] + offset, rgb[1] + offset, rgb[2] + offset, 1)
+        }
+
+        function hexColor(color) {
+            function part(value) {
+                var text = Math.round(value * 255).toString(16).toUpperCase()
+                return text.length < 2 ? "0" + text : text
+            }
+            return "#" + part(color.r) + part(color.g) + part(color.b)
+        }
+
+        function syncWheelFromHex() {
+            if (!validHex) return
+            var color = Qt.color(hexText)
+            hue = color.hsvHue < 0 ? 0 : color.hsvHue
+            saturation = color.hsvSaturation
+            colorWheel.requestPaint()
+        }
+
+        function pickAt(x, y) {
+            var dx = x - colorWheel.width / 2
+            var dy = y - colorWheel.height / 2
+            var radius = colorWheel.width / 2 - 12
+            hue = ((Math.atan2(dy, dx) / (2 * Math.PI)) + 1) % 1
+            saturation = Math.min(1, Math.sqrt(dx * dx + dy * dy) / radius)
+            hexText = hexColor(hsvColor(hue, saturation, 1))
+            colorWheel.requestPaint()
+        }
+
+        onOpened: syncWheelFromHex()
+        onHueChanged: colorWheel.requestPaint()
+        onSaturationChanged: colorWheel.requestPaint()
+        onHexTextChanged: colorWheel.requestPaint()
+
+        contentItem: ColumnLayout {
+            spacing: 12
+            Label {
+                text: "Drag on the wheel or enter a hex value."
+                color: roles["onSurfaceVariant"]
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
+            }
+            Canvas {
+                id: colorWheel
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: 232
+                Layout.preferredHeight: 232
+                onPaint: {
+                    var ctx = getContext("2d")
+                    ctx.clearRect(0, 0, width, height)
+                    var cx = width / 2
+                    var cy = height / 2
+                    var radius = width / 2 - 12
+                    var segments = 72
+                    for (var i = 0; i < segments; ++i) {
+                        var start = i * 2 * Math.PI / segments
+                        var end = (i + 1) * 2 * Math.PI / segments
+                        ctx.beginPath()
+                        ctx.moveTo(cx, cy)
+                        ctx.arc(cx, cy, radius, start, end)
+                        ctx.closePath()
+                        ctx.fillStyle = customColorDialog.hsvColor(i / segments, 1, 1)
+                        ctx.fill()
+                    }
+                    var fade = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius)
+                    fade.addColorStop(0, "rgba(255,255,255,1)")
+                    fade.addColorStop(1, "rgba(255,255,255,0)")
+                    ctx.beginPath()
+                    ctx.arc(cx, cy, radius, 0, 2 * Math.PI)
+                    ctx.fillStyle = fade
+                    ctx.fill()
+                    var angle = customColorDialog.hue * 2 * Math.PI
+                    var markerRadius = customColorDialog.saturation * radius
+                    var mx = cx + Math.cos(angle) * markerRadius
+                    var my = cy + Math.sin(angle) * markerRadius
+                    ctx.beginPath()
+                    ctx.arc(mx, my, 9, 0, 2 * Math.PI)
+                    ctx.fillStyle = "white"
+                    ctx.fill()
+                    ctx.lineWidth = 2
+                    ctx.strokeStyle = "#25232A"
+                    ctx.stroke()
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onPressed: customColorDialog.pickAt(mouse.x, mouse.y)
+                    onPositionChanged: if (pressed) customColorDialog.pickAt(mouse.x, mouse.y)
+                }
+            }
+            TextField {
+                Layout.fillWidth: true
+                placeholderText: "Hex color · #RRGGBB"
+                text: customColorDialog.hexText
+                onTextEdited: {
+                    customColorDialog.hexText = text
+                    customColorDialog.syncWheelFromHex()
+                }
+            }
+        }
+        footer: RowLayout {
+            spacing: 8
+            Item { Layout.fillWidth: true }
+            Button { text: "Cancel"; onClicked: customColorDialog.close() }
+            Button {
+                text: "Apply"
+                enabled: customColorDialog.validHex
+                onClicked: {
+                    Theme.seedHex = customColorDialog.hexText.charAt(0) === "#"
+                        ? customColorDialog.hexText : "#" + customColorDialog.hexText
+                    customColorDialog.close()
                 }
             }
         }
