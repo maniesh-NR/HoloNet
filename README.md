@@ -54,6 +54,11 @@ Flutter (Android)   Compose (macOS)   Qt6/QML (Win+Linux)
   implementations (HoloNet-to-HoloNet worked; `aes-256-gcm` was never
   affected). Fixed after v0.3.1 (D-0039); until a new release, use
   `aes-256-gcm`.
+- **holo-trojan**: the S2 TLS-based driver — Trojan over the from-scratch
+  `holo-tls` TLS 1.3 client, wired into `session.connect`. Trust is an SPKI pin
+  (`?pin=<sha256 of the certificate's SubjectPublicKeyInfo, hex>` on the
+  `trojan://` link), not a CA chain; TCP only. Interop-tested against a real
+  sing-box Trojan inbound (D-0040).
 - **holo-socks**: RFC 1928/1929 local SOCKS5 entry point whose relay is
   pooled (steady state allocates nothing: **64 MB relayed → RSS growth
   observed +88–376 KB; asserted bound < 8 MB (D-0015), Linux CI**) and DRR-fair

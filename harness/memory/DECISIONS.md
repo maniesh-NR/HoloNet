@@ -644,3 +644,39 @@
   OWNER DECISION NEEDED: whether to cut a v0.3.2 release carrying the fix
   (users of the ChaCha-family methods against non-HoloNet peers are broken
   until then).
+- **D-0040 (2026-11-29, owner-directed claude.ai session — S2 driver, binding
+  condition 1):** the TLS-based driver is **Trojan over holo-tls**, wired into
+  `session.connect` (new crate `holo-trojan`; engine dispatch on
+  `profile.driver`: shadowsocks | trojan). Design: (1) credential =
+  hex(SHA-224(password)) — SHA-224 added to holo-crypto (FIPS 180-4 vectors,
+  same compression as SHA-256, own IV, 28-byte truncation); (2) request
+  header `hash CRLF CMD=01 ATYP ADDR PORT CRLF` is sent EAGERLY at dial, not
+  coalesced with the first payload (server-speaks-first protocols would
+  otherwise deadlock; trade-off: one extra TLS record); (3) trust = SPKI
+  pin, NOT a CA chain (charter: no X.509 parser): profile param `pin`
+  (64 hex; importer accepts `?pin=` / `?pinSHA256=`, colons/case
+  normalised) is REQUIRED, hostname/SNI = link `sni` else the server host;
+  a profile without a pin is refused with an explicit message;
+  (4) `session.connect` runs a PROBE = full pinned TLS handshake, so a
+  wrong pin/hostname/unreachable server fails honestly (state `error`, no
+  credential ever sent — asserted); (5) holo-tls `ClientConn::split()` ->
+  `ClientReader`/`ClientWriter` (std Read/Write) with the write keys shared
+  behind a Mutex held across seal+send (socket order == sequence order);
+  writer sends close_notify on drop; `set_read_timeout` lets the dialer
+  bound the handshake then clear it; (6) `loopback_cert_der()` (PUBLIC
+  fixture cert) is now `pub` so other crates' tests can pin the loopback
+  server — the private exponent stays crate-private; `holo_trojan::testserver`
+  (`#[doc(hidden)]`) is an in-process Trojan server on that fixture for the
+  engine/driver tests, NOT a production server. NAMED END-TO-END TESTS
+  (charter: import -> connect -> tunnel -> echo -> stats):
+  `holo-engine/tests/integration.rs::full_chain_ipc_socks_trojan_upstream`
+  (+ `..wrong_pin_fails_honestly_and_leaks_no_credential`,
+  `..without_pin_is_refused_with_a_clear_message`). REAL-PEER evidence: 3
+  `#[ignore]`d tests of the dialer against a real sing-box 1.14.6 Trojan
+  inbound (Go crypto/tls, openssl-made RSA-2048 cert): pinned handshake,
+  300 KB multi-record echo, wrong-pin rejection — all pass first run; Linux
+  CI step added. KNOWN LIMITS (explicit): TCP CONNECT only (UDP ASSOCIATE
+  returns Unsupported); a peer KeyUpdate still aborts the tunnel with an
+  explicit error (RFC 8446 §4.6.3 receive is open); no ECH/SNI masking
+  (cut at D-0033). S2 acceptance items are now met; **gate 0005 may be
+  convened.**

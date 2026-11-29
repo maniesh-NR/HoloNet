@@ -343,6 +343,11 @@ A3-C3). ~18 tests. Acceptance: full handshake + application data over
 loopback; transcript-hash mismatch and pin mismatch rejected; downgrade
 attempts rejected.
 
+**Driver DELIVERED (2026-11-29, D-0040):** Trojan over holo-tls wired into
+`session.connect` (`holo-trojan`; named e2e tests in
+`holo-engine/tests/integration.rs`; real sing-box Trojan inbound interop);
+binding condition 1 is met. Open inside S2: KeyUpdate receive, Trojan UDP.
+
 **Interop amendment (2026-11-28, D-0038):** the client offers suites
 0x1301 and 0x1303 only (0x1302 needs a real SHA-384 schedule — not in
 holo-crypto) and consumes post-handshake NewSessionTicket without storing

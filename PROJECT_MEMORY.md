@@ -44,6 +44,11 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 15 (2026-11-29, claude.ai, stacked on PR #2, D-0040): S2 driver delivered —
+Trojan over holo-tls wired into `session.connect` (holo-trojan; SHA-224 in holo-crypto;
+ClientConn::split). Local 217/0/28-ignored, lock v3; real sing-box Trojan interop 3/3.
+CI-unverified. Open: KeyUpdate receive, Trojan UDP, gate 0005.
+
 RUNS 13-14 (2026-11-28/29, claude.ai owner-directed, z.ai cron paused;
 D-0038, D-0039): real-peer interop. OpenSSL: NewSessionTicket now consumed,
 0x1302 no longer offered. shadowsocks-rust + sing-box: found a Poly1305 AEAD
@@ -316,7 +321,7 @@ bignum/RSA~~ ALL DONE run 10.
 ## Recent Progress & Git Activity
 
 ```text
-### Commit: da7aa42 - backup: run 12 stage 2c: CI gap fix — holo-tls tests were NOT in the workflow's per-package list (compiled but never run; caught by ledger reconciliation); added Tests (holo-tls) step; workspace 194/0/3 loc (maniesh-NR, 2026-11-26)
-### Commit: 0ff442d - backup: run 12 stage 2b: MSRV fix — LazyLock(1.80)->OnceLock across holo-tls server+rfc8448 accessors, unused E static removed; 1.77.2 canary red->fix; workspace 194/0/3 lock v3 (maniesh-NR, 2026-11-26)
-### Commit: b8e37b3 - backup: run 12 stage 2: S2 batch 2 lead takeover: fixed flight double-wrap + server transcript + Debug; holo-tls 63T e2e loopback (3 suites, HRR, rejections); 194/0/3 lock v3 --allow-untracked (maniesh-NR, 2026-11-26)
+### Commit: 5ac7e2a - S2 driver: Trojan over holo-tls wired into session.connect (D-0040) (t, 2026-11-29)
+### Commit: 2ce81aa - holo-trojan: Trojan dialer over holo-tls (SHA-224 credential, SOCKS5 target, eager header, pinned TLS); in-process e2e + header vectors; expose loopback fixture cert (t, 2026-11-29)
+### Commit: 85816d2 - holo-tls: ClientConn::split() into std Read/Write halves (shared write keys), close_notify on writer drop; concurrent echo test (t, 2026-11-29)
 ```

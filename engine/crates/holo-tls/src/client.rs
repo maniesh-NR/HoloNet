@@ -137,6 +137,7 @@
 use std::collections::VecDeque;
 use std::io::{ErrorKind, Read, Write};
 use std::net::{Shutdown, TcpStream};
+use std::sync::{Arc, Mutex};
 
 use holo_crypto::aead_chacha20poly1305_decrypt;
 use holo_crypto::aead_chacha20poly1305_encrypt;
@@ -1394,8 +1395,8 @@ impl<'a> Hs<'a> {
             stream: self.stream.take().expect("stream lives until ClientConn"),
             suite,
             aead,
-            wkeys: WriteKeys::derive(aead, &c_ap), // §5.3: seq resets with keys
-            rkeys: ReadKeys::derive(aead, &s_ap),
+            wkeys: Arc::new(Mutex::new(WriteKeys::derive(aead, &c_ap))), // §5.3: seq resets with keys
+            rkeys: Some(ReadKeys::derive(aead, &s_ap)),
             rx_buf: Vec::new(),
             hs_buf: Vec::new(),
             eof: false,
@@ -1551,8 +1552,12 @@ pub struct ClientConn {
     stream: TcpStream,
     suite: u16,
     aead: AeadAlg,
-    wkeys: WriteKeys,
-    rkeys: ReadKeys,
+    /// Shared by the two halves after `split()`: sealing bumps the record
+    /// sequence number, so seal+send is done under this lock to keep socket
+    /// order == sequence order (the reader only takes it to send an alert).
+    wkeys: Arc<Mutex<WriteKeys>>,
+    /// `None` on the write half of a split connection.
+    rkeys: Option<ReadKeys>,
     /// Leftover plaintext from a partially consumed app-data record.
     rx_buf: Vec<u8>,
     /// Partial post-handshake handshake message carried across records
@@ -1578,14 +1583,11 @@ impl ClientConn {
             return Ok(0);
         }
         let take = data.len().min(MAX_APP_CONTENT);
-        let wire = seal_record(
-            self.aead,
-            &mut self.wkeys,
-            ContentType::ApplicationData,
-            &data[..take],
-        )?;
+        let mut wk = self.wkeys.lock().unwrap_or_else(|p| p.into_inner());
+        let wire = seal_record(self.aead, &mut wk, ContentType::ApplicationData, &data[..take])?;
         self.stream.write_all(&wire).map_err(ClientError::Io)?;
         self.stream.flush().map_err(ClientError::Io)?;
+        drop(wk);
         Ok(take)
     }
 
@@ -1676,7 +1678,13 @@ impl ClientConn {
                 record::decode_ciphertext_header(&hdr)?;
                 let mut payload = vec![0u8; len];
                 self.stream.read_exact(&mut payload).map_err(ClientError::Io)?;
-                let (ct, content) = open_record(self.aead, &mut self.rkeys, &hdr, &payload)?;
+                let rk = self.rkeys.as_mut().ok_or_else(|| {
+                    ClientError::Io(std::io::Error::new(
+                        ErrorKind::Unsupported,
+                        "read on the write half of a split connection",
+                    ))
+                })?;
+                let (ct, content) = open_record(self.aead, rk, &hdr, &payload)?;
                 if !self.hs_buf.is_empty() && ct != ContentType::Handshake {
                     // §5.1: handshake messages MUST NOT be interleaved with
                     // other record types while one is incomplete.
@@ -1776,7 +1784,8 @@ impl ClientConn {
     fn fail_alert(&mut self, e: &ClientError) {
         let Some(desc) = e.alert() else { return };
         let payload = vec![AlertLevel::Fatal.as_u8(), desc.as_u8()];
-        if let Ok(wire) = seal_record(self.aead, &mut self.wkeys, ContentType::Alert, &payload) {
+        let mut wk = self.wkeys.lock().unwrap_or_else(|p| p.into_inner());
+        if let Ok(wire) = seal_record(self.aead, &mut wk, ContentType::Alert, &payload) {
             let _ = self.stream.write_all(&wire);
             let _ = self.stream.flush();
         }
@@ -1790,17 +1799,95 @@ impl ClientConn {
             AlertLevel::Warning.as_u8(),
             AlertDescription::CloseNotify.as_u8(),
         ];
-        let wire = seal_record(self.aead, &mut self.wkeys, ContentType::Alert, &payload)?;
+        let mut wk = self.wkeys.lock().unwrap_or_else(|p| p.into_inner());
+        let wire = seal_record(self.aead, &mut wk, ContentType::Alert, &payload)?;
         self.stream.write_all(&wire).map_err(ClientError::Io)?;
         self.stream.flush().map_err(ClientError::Io)?;
         self.stream.shutdown(Shutdown::Write).ok();
         Ok(())
+    }
+
+    /// Set (or clear) the socket read timeout — e.g. to bound the handshake
+    /// and then clear it before a long-lived tunnel starts.
+    pub fn set_read_timeout(&self, d: Option<std::time::Duration>) -> Result<(), ClientError> {
+        self.stream.set_read_timeout(d).map_err(ClientError::Io)
+    }
+
+    /// Split into independent read and write halves (std `Read` / `Write`)
+    /// so a tunnel can pump both directions on separate threads.  The halves
+    /// share the write keys: the reader sends a fatal alert on a protocol
+    /// error, the writer sends data and (best-effort, on drop) close_notify.
+    pub fn split(self) -> Result<(ClientReader, ClientWriter), ClientError> {
+        let ClientConn { stream, suite, aead, wkeys, rkeys, rx_buf, hs_buf, eof } = self;
+        let wstream = stream.try_clone().map_err(ClientError::Io)?;
+        let reader = ClientConn { stream, suite, aead, wkeys: wkeys.clone(), rkeys, rx_buf, hs_buf, eof };
+        let writer = ClientConn {
+            stream: wstream,
+            suite,
+            aead,
+            wkeys,
+            rkeys: None,
+            rx_buf: Vec::new(),
+            hs_buf: Vec::new(),
+            eof: false,
+        };
+        Ok((ClientReader(reader), ClientWriter { conn: writer, closed: false }))
     }
 }
 
 // ===========================================================================
 // Tests — the S2 acceptance core (task 2-a): 13 named tests
 // ===========================================================================
+/// Read half of a split [`ClientConn`] (see [`ClientConn::split`]).
+#[derive(Debug)]
+pub struct ClientReader(ClientConn);
+
+/// Write half of a split [`ClientConn`]; sends a best-effort close_notify
+/// when dropped (RFC 8446 §6.1).
+#[derive(Debug)]
+pub struct ClientWriter {
+    conn: ClientConn,
+    closed: bool,
+}
+
+fn client_err_to_io(e: ClientError) -> std::io::Error {
+    match e {
+        ClientError::Io(io) => io,
+        other => std::io::Error::new(ErrorKind::Other, other.to_string()),
+    }
+}
+
+impl Read for ClientReader {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.0.read(buf).map_err(client_err_to_io)
+    }
+}
+
+impl Write for ClientWriter {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        self.conn.write(data).map_err(client_err_to_io)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(()) // every record is flushed as it is written
+    }
+}
+
+impl ClientWriter {
+    /// Send close_notify and half-close now (idempotent; also done on drop).
+    pub fn close(&mut self) {
+        if !self.closed {
+            self.closed = true;
+            let _ = self.conn.send_close_notify();
+        }
+    }
+}
+
+impl Drop for ClientWriter {
+    fn drop(&mut self) {
+        self.close();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1938,6 +2025,34 @@ mod tests {
         echo_round(&mut conn, b"gamma-3");
         conn.send_close_notify().expect("close_notify");
         join.join().unwrap().expect("server echo loop clean");
+    }
+
+    #[test]
+    fn split_halves_echo_concurrently_and_close_cleanly() {
+        let server = LoopbackServer::bind().unwrap();
+        let (addr, join) = spawn(server, None);
+        let conn = client_connect(addr, &cfg_for("localhost"), None, false).expect("handshake");
+        let (mut r, mut w) = conn.split().expect("split");
+        let payload: Vec<u8> = (0..200_000usize).map(|i| (i.wrapping_mul(131) % 251) as u8).collect();
+        let to_send = payload.clone();
+        // writer on its own thread while this thread reads: the two halves
+        // must not block each other (the whole point of the split)
+        let wt = std::thread::spawn(move || {
+            w.write_all(&to_send).expect("write 200 KB");
+            w // keep the writer alive until the reader has everything
+        });
+        let mut got = Vec::with_capacity(payload.len());
+        let mut buf = [0u8; 4096];
+        while got.len() < payload.len() {
+            let n = r.read(&mut buf).expect("read echo");
+            assert!(n > 0, "unexpected EOF after {} bytes", got.len());
+            got.extend_from_slice(&buf[..n]);
+        }
+        assert_eq!(got, payload, "echo through split halves differs");
+        let w = wt.join().unwrap();
+        drop(w); // best-effort close_notify (RFC 8446 §6.1)
+        join.join().unwrap().expect("server saw a clean close_notify");
+        assert_eq!(r.read(&mut buf).expect("read after close"), 0, "EOF after the server closes");
     }
 
     // ---- 2/3. suite negotiation (injected randomness) --------------------
@@ -2363,8 +2478,8 @@ mod tests {
             stream: c,
             suite: 0x1301,
             aead,
-            wkeys: WriteKeys::derive(aead, &[9u8; 32]),
-            rkeys: ReadKeys::derive(aead, &s_secret),
+            wkeys: Arc::new(Mutex::new(WriteKeys::derive(aead, &[9u8; 32]))),
+            rkeys: Some(ReadKeys::derive(aead, &s_secret)),
             rx_buf: Vec::new(),
             hs_buf: Vec::new(),
             eof: false,

@@ -251,6 +251,12 @@ fn parse_trojan(rest: &str) -> Result<P, String> {
     if let Some(t) = qget(&query, "type") {
         params.insert("network".into(), t);
     }
+    // SHA-256 of the server certificate's SubjectPublicKeyInfo (64 hex chars;
+    // colons/spaces tolerated).  HoloNet pins instead of validating CA chains.
+    if let Some(pin) = qget(&query, "pin").or_else(|| qget(&query, "pinSHA256")) {
+        let norm: String = pin.chars().filter(|c| *c != ':' && !c.is_whitespace()).collect();
+        params.insert("pin".into(), norm.to_ascii_lowercase());
+    }
     Ok(profile("trojan", &host, port, &name, params))
 }
 
@@ -371,6 +377,17 @@ mod tests {
             "SbVKOEMjK0sIlbwg4akyBg5mL5KZwwB-ed4eEE7YnRc"
         );
         assert_eq!(get_or_empty(&p.params, "flow"), "xtls-rprx-vision");
+    }
+
+    #[test]
+    fn trojan_pin_param_is_normalised() {
+        let h = "AB:CD:".to_string() + &"0".repeat(60);
+        let ps = parse_line(&format!("trojan://pw@h.example:443?sni=h.example&pin={h}#x")).unwrap();
+        assert_eq!(ps[0].params.get("pin").unwrap(), &format!("abcd{}", "0".repeat(60)));
+        let ps = parse_line(&format!("trojan://pw@h.example:443?pinSHA256={}#x", "F".repeat(64))).unwrap();
+        assert_eq!(ps[0].params.get("pin").unwrap(), &"f".repeat(64));
+        let ps = parse_line("trojan://pw@h.example:443#x").unwrap();
+        assert!(ps[0].params.get("pin").is_none());
     }
 
     #[test]

@@ -106,7 +106,11 @@ static LOOPBACK_RSA_N: OnceLock<Vec<u8>> = OnceLock::new();
 /// Decoded fixture RSA private exponent (TEST-ONLY material).
 static LOOPBACK_RSA_D: OnceLock<Vec<u8>> = OnceLock::new();
 
-pub(crate) fn loopback_cert_der() -> &'static [u8] {
+/// DER of the loopback fixture's PUBLIC self-made certificate (SAN
+/// `localhost`; not a secret).  Exposed so other crates' tests can compute the
+/// SPKI pin for a `LoopbackServer`; the matching private exponent stays
+/// crate-private.
+pub fn loopback_cert_der() -> &'static [u8] {
     LOOPBACK_CERT_DER.get_or_init(|| unhex(LOOPBACK_CERT_DER_HEX))
 }
 pub(crate) fn loopback_rsa_n() -> &'static [u8] {

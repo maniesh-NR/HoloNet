@@ -45,11 +45,18 @@ pub mod sha256 {
         0xc67178f2,
     ];
 
-    pub fn digest(data: &[u8]) -> [u8; 32] {
-        let mut h: [u32; 8] = [
-            0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-            0x5be0cd19,
-        ];
+    const IV256: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
+    ];
+    /// SHA-224 initial hash value (FIPS 180-4 §5.3.2).
+    const IV224: [u32; 8] = [
+        0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, 0xffc00b31, 0x68581511, 0x64f98fa7,
+        0xbefa4fa4,
+    ];
+
+    fn compress_all(data: &[u8], iv: [u32; 8]) -> [u32; 8] {
+        let mut h: [u32; 8] = iv;
         // padded message
         let mut msg = data.to_vec();
         let bitlen = (data.len() as u64) * 8;
@@ -108,11 +115,31 @@ pub mod sha256 {
             h[6] = h[6].wrapping_add(g);
             h[7] = h[7].wrapping_add(hh);
         }
+        h
+    }
+
+    pub fn digest(data: &[u8]) -> [u8; 32] {
+        let h = compress_all(data, IV256);
         let mut out = [0u8; 32];
         for i in 0..8 {
             out[4 * i..4 * i + 4].copy_from_slice(&h[i].to_be_bytes());
         }
         out
+    }
+
+    /// SHA-224: the SHA-256 compression with its own IV, truncated to 28
+    /// bytes (Trojan authenticates with hex(SHA-224(password))).
+    pub fn digest224(data: &[u8]) -> [u8; 28] {
+        let h = compress_all(data, IV224);
+        let mut out = [0u8; 28];
+        for i in 0..7 {
+            out[4 * i..4 * i + 4].copy_from_slice(&h[i].to_be_bytes());
+        }
+        out
+    }
+
+    pub fn hex224(data: &[u8]) -> String {
+        crate::to_hex(&digest224(data))
     }
 
     pub fn hex(data: &[u8]) -> String {
@@ -4979,5 +5006,37 @@ mod poly1305_alignment_regression {
         assert_eq!(total(5, 16), 16 + 16 + 16, "5 -> 11 pad; 16 -> 0 pad");
         assert_eq!(total(0, 3), 16 + 16, "3 -> 13 pad");
         assert_eq!(total(32, 17), 32 + 32 + 16, "32 -> 0; 17 -> 15 pad");
+    }
+}
+
+#[cfg(test)]
+mod sha224_tests {
+    use super::sha256;
+
+    #[test]
+    fn nist_fips180_4_and_boundary_vectors() {
+        // "", "abc", the 448-bit NIST message, then padding-boundary lengths
+        // (55/56/64 bytes, 1000 x 'a'); expected values from Python hashlib
+        // (OpenSSL) and, for the first three, FIPS 180-4 / NIST CSRC examples.
+        let cases: Vec<(Vec<u8>, &str)> = vec![
+            (b"".to_vec(), "d14a028c2a3a2bc9476102bb288234c415a2b01f828ea62ac5b3e42f"),
+            (b"abc".to_vec(), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"),
+            (b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".to_vec(), "75388b16512776cc5dba5da1fd890150b0c6455cb4f58b1952522525"),
+            (vec![b'a'; 1000], "4e8f0ce90b64661a2b5e84be6d93a7d9b76871062f1814433d04a03d"),
+            (vec![b'x'; 55], "2791c7d25712eb5be75c30b2d45f6fce96e5a50ee64cf373056704a3"),
+            (vec![b'y'; 56], "df50764461715b7a7128672238a7e968ff496f13c8bb9b219be459e5"),
+            (vec![b'z'; 64], "f200009a53080f5565003bb384d0ee2d0531cf303f38fc2b5dd0692b"),
+        ];
+        for (msg, want) in cases {
+            assert_eq!(sha256::hex224(&msg), want, "len {}", msg.len());
+        }
+    }
+
+    #[test]
+    fn sha256_unchanged_by_refactor() {
+        assert_eq!(
+            sha256::hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 }
