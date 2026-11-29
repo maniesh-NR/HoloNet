@@ -46,7 +46,14 @@ Flutter (Android)   Compose (macOS)   Qt6/QML (Win+Linux)
   (`chacha20-ietf-poly1305`, `xchacha20-ietf-poly1305`, `aes-256-gcm`),
   strict-fail anti-probing (opaque errors, oversized-length rejection,
   per-peer exponential backoff, delayed slow-close — CSPRNG-jittered
-  randomization is staged in S1).
+  randomization is staged in S1). Interop-tested against real
+  shadowsocks-rust and sing-box in both directions (R-05, D-0039).
+  **Known issue in v0.3.0 and v0.3.1:** the two ChaCha-family methods
+  (`chacha20-ietf-poly1305`, `xchacha20-ietf-poly1305`) used a faulty
+  Poly1305 padding step and did NOT interoperate with other Shadowsocks
+  implementations (HoloNet-to-HoloNet worked; `aes-256-gcm` was never
+  affected). Fixed after v0.3.1 (D-0039); until a new release, use
+  `aes-256-gcm`.
 - **holo-socks**: RFC 1928/1929 local SOCKS5 entry point whose relay is
   pooled (steady state allocates nothing: **64 MB relayed → RSS growth
   observed +88–376 KB; asserted bound < 8 MB (D-0015), Linux CI**) and DRR-fair

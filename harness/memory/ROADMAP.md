@@ -485,8 +485,9 @@ report, summarized in the 0002 session journal): R-01 salt-replay cache
 (= A2-C1, S1), R-02 ProbeGuard bounding + randomized slow-close (S1),
 R-05 subprocess-oracle interop harness against shadowsocks-rust/sing-box
 binaries in CI (S1 backlog — CI-side only, D-0002 intact; **TLS-layer
-slice vs OpenSSL SHIPPED 2026-11-28, D-0038 — holo-ss vs shadowsocks-rust
-and the trojan driver vs sing-box still OPEN**), R-07 OpenSSL
+slice vs OpenSSL SHIPPED 2026-11-28 (D-0038); holo-ss vs shadowsocks-rust +
+sing-box SHIPPED 2026-11-29 (D-0039, found the Poly1305 padding defect);
+the S2 trojan driver vs a sing-box trojan inbound remains with that driver**), R-07 OpenSSL
 CLI differential + NIST ACVP fixtures (S1 backlog; also closes the
 OpenSSL process-evidence debt honestly), R-09 DNS-leak hardening /
 remote resolution default (S1 backlog), R-13 write_vectored + zero-copy

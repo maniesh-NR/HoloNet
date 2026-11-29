@@ -48,8 +48,8 @@
    "harness/adversarial/verdicts/",
    "docs/THREAT-MODEL.md"
   ],
-  "updated": "2026-11-28",
-  "updated_by": "claude.ai session 2026-11-28 (R-05 TLS-layer interop): +D-0038 +SES-2026-11-28 +2 test nodes; T-tls-handshake-e2e summary refreshed."
+  "updated": "2026-11-29",
+  "updated_by": "claude.ai session 2026-11-29 (R-05 holo-ss interop): +D-0039 +SES-2026-11-29 +GAP-poly1305-pad (closed) +3 test nodes; T-xchacha-interop/GAP-xchacha/T-tls-interop-openssl annotated."
  },
  "nodes": [
   {
@@ -966,7 +966,7 @@
    "type": "gap",
    "label": "XChaCha wire non-standard",
    "status": "closed",
-   "summary": "hchacha20(key, zero_iv) mislabel; interop defect not confidentiality break. FIXED run 8 (D-0029): standard XChaCha20-Poly1305-IETF wire; disclosed in THREAT-MODEL G; v0.3.1 keeps the retired construction (D-0025 sequenced the re-release BEFORE the wire change).",
+   "summary": "hchacha20(key, zero_iv) mislabel; interop defect not confidentiality break. FIXED run 8 (D-0029): standard XChaCha20-Poly1305-IETF wire; disclosed in THREAT-MODEL G; v0.3.1 keeps the retired construction (D-0025 sequenced the re-release BEFORE the wire change). ADDENDUM (D-0039): the construction was fixed in run 8, but real-peer interop for chacha/xchacha only became true after the Poly1305 padding fix (GAP-poly1305-pad).",
    "refs": [
     "engine/crates/holo-ss/src/lib.rs"
    ]
@@ -1431,7 +1431,7 @@
    "type": "test",
    "label": "xchacha_wire_is_standard_aead_24byte_le_counter",
    "status": "passing",
-   "summary": "Binding-condition-8 interop lock: chunk k == standard XChaCha20-Poly1305-IETF at nonce k (byte-exact), k=0,1,2.",
+   "summary": "Binding-condition-8 interop lock: chunk k == standard XChaCha20-Poly1305-IETF at nonce k (byte-exact), k=0,1,2. NOTE (D-0039): compares against holo-crypto's OWN AEAD, so it could not see the Poly1305 padding defect; the independent-peer check is T-ss-interop-singbox.",
    "refs": [
     "engine/crates/holo-ss/src/lib.rs"
    ]
@@ -1793,9 +1793,9 @@
   {
    "id": "T-tls-interop-openssl",
    "type": "test",
-   "label": "holo-tls vs real OpenSSL interop suite (6 ignored tests, Linux CI step)",
+   "label": "holo-tls vs real OpenSSL interop suite (7 ignored tests, Linux CI step)",
    "status": "passing",
-   "summary": "AES-128, ChaCha20, default server, server-preference AES-256-SHA384 (client must still connect), wrong pin and wrong hostname rejected — against openssl s_server -tls1_3 -rev with a generated RSA-2048 cert; #[ignore] so missing openssl is never reported as a pass.",
+   "summary": "AES-128, ChaCha20, default server, server-preference AES-256-SHA384 (client must still connect), wrong pin and wrong hostname rejected — against openssl s_server -tls1_3 -rev with a generated RSA-2048 cert; #[ignore] so missing openssl is never reported as a pass. Plus interop_chacha20_record_lengths_multiple_of_16 (sweeps 1..=64; reproduced bad_record_mac before the D-0039 fix).",
    "refs": [
     "engine/crates/holo-tls/tests/interop_openssl.rs",
     ".github/workflows/ci.yml"
@@ -1809,6 +1809,69 @@
    "summary": "Ticket ignored, two coalesced tickets + extension, ticket fragmented across records, empty ticket -> decode_error, bad extensions length -> decode_error, KeyUpdate stays unsupported, app data interleaved into a fragment rejected; plus e2e_unoffered_aes256gcm_suite_is_rejected.",
    "refs": [
     "engine/crates/holo-tls/src/client.rs"
+   ]
+  },
+  {
+   "id": "D-0039",
+   "type": "decision",
+   "label": "D-0039: R-05 holo-ss interop — Poly1305 AEAD padding defect (ChaCha/XChaCha broken vs real peers since v0.3.0)",
+   "status": "accepted",
+   "summary": "holo-ss vs real shadowsocks-rust 1.25.0 and sing-box 1.14.6, both directions: aes-256-gcm interoperated; every chacha20/xchacha20 tag was wrong. mac_data padded a full 16 bytes at len%16==0 (empty AAD, 16-aligned ct); same defect gave ~1/16 TLS 0x1303 records bad_record_mac vs OpenSSL. Fixed ((16-len%16)%16); +3 independent-vector regression tests (Wycheproof, libsodium) that fail on old code; negative control done; CI oracle steps pinned by sha256. Released v0.3.0/v0.3.1 affected (README note); owner decision: cut v0.3.2.",
+   "refs": [
+    "harness/memory/DECISIONS.md",
+    "harness/memory/sessions/2026-11-29-r05-ss-poly1305.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-29",
+   "type": "session",
+   "label": "claude.ai owner-directed session: R-05 proper — holo-ss vs shadowsocks-rust + sing-box (z.ai cron paused)",
+   "status": "recorded",
+   "summary": "origin/main unmoved at 93838e1. Built holo-ss interop suites (16 ignored tests + sha256-pinned Linux CI steps); first real-peer run exposed the Poly1305 padding defect; fixed with independent-vector regressions and a negative control. Workspace 204/0/25-ignored, interop 23/23, lock v3. Not pushed; CI unverified.",
+   "refs": [
+    "harness/memory/sessions/2026-11-29-r05-ss-poly1305.md"
+   ]
+  },
+  {
+   "id": "GAP-poly1305-pad",
+   "type": "gap",
+   "label": "Poly1305 AEAD pad16 off-by-a-block at 16-aligned lengths",
+   "status": "closed",
+   "summary": "mac_data appended 16 pad bytes at len%16==0: wrong tag for empty AAD and 16-aligned AAD/ct vs every independent peer (ChaCha20/XChaCha20-Poly1305). Interop defect, not a confidentiality/forgery break. In v0.3.0 and v0.3.1; fixed after v0.3.1 (D-0039).",
+   "refs": [
+    "engine/crates/holo-crypto/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-crypto-poly1305-alignment",
+   "type": "test",
+   "label": "poly1305_alignment_regression (3 tests)",
+   "status": "passing",
+   "summary": "Wycheproof chacha20_poly1305 subset at aligned lengths (+ invalid-tag rejections), libsodium XChaCha20-Poly1305-IETF vectors incl. empty/aligned AAD, and a structural pad-length test; all fail on the pre-fix code.",
+   "refs": [
+    "engine/crates/holo-crypto/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-ss-interop-shadowsocks-rust",
+   "type": "test",
+   "label": "holo-ss vs real shadowsocks-rust (8 ignored tests, Linux CI)",
+   "status": "passing",
+   "summary": "Our client -> ssserver and sslocal -> our serve_conn for aes-256-gcm and chacha20-ietf-poly1305, 64 B and 70 000 B (multichunk); watchdog-bounded; xchacha not in official release binaries.",
+   "refs": [
+    "engine/crates/holo-ss/tests/interop_shadowsocks_rust.rs",
+    ".github/workflows/ci.yml"
+   ]
+  },
+  {
+   "id": "T-ss-interop-singbox",
+   "type": "test",
+   "label": "holo-ss vs real sing-box (8 ignored tests, Linux CI)",
+   "status": "passing",
+   "summary": "Our client -> sing-box shadowsocks inbound and sing-box socks+shadowsocks outbound -> our serve_conn for all three methods incl. xchacha20-ietf-poly1305 (first independent-peer check of the XChaCha wire).",
+   "refs": [
+    "engine/crates/holo-ss/tests/interop_singbox.rs",
+    ".github/workflows/ci.yml"
    ]
   }
  ],
@@ -2597,6 +2660,90 @@
    "src": "SES-2026-11-28",
    "rel": "authored",
    "dst": "T-tls-post-handshake-tickets",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-29",
+   "rel": "authored",
+   "dst": "D-0039",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-29",
+   "rel": "implements",
+   "dst": "S2",
+   "note": "R-05 holo-ss half"
+  },
+  {
+   "src": "SES-2026-11-29",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "D-0039",
+   "rel": "closes",
+   "dst": "GAP-poly1305-pad",
+   "note": ""
+  },
+  {
+   "src": "D-0039",
+   "rel": "affects",
+   "dst": "holo-crypto",
+   "note": "Poly1305 AEAD padding"
+  },
+  {
+   "src": "D-0039",
+   "rel": "affects",
+   "dst": "holo-ss",
+   "note": "chacha/xchacha interop"
+  },
+  {
+   "src": "D-0039",
+   "rel": "affects",
+   "dst": "holo-tls",
+   "note": "suite 0x1303 aligned records"
+  },
+  {
+   "src": "D-0039",
+   "rel": "amends",
+   "dst": "GAP-xchacha",
+   "note": "interop addendum"
+  },
+  {
+   "src": "holo-crypto",
+   "rel": "tested_by",
+   "dst": "T-crypto-poly1305-alignment",
+   "note": ""
+  },
+  {
+   "src": "holo-ss",
+   "rel": "tested_by",
+   "dst": "T-ss-interop-shadowsocks-rust",
+   "note": ""
+  },
+  {
+   "src": "holo-ss",
+   "rel": "tested_by",
+   "dst": "T-ss-interop-singbox",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-29",
+   "rel": "authored",
+   "dst": "T-crypto-poly1305-alignment",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-29",
+   "rel": "authored",
+   "dst": "T-ss-interop-shadowsocks-rust",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-29",
+   "rel": "authored",
+   "dst": "T-ss-interop-singbox",
    "note": ""
   }
  ]

@@ -56,6 +56,29 @@ jobs:
         run: |
           openssl version
           cargo test -p holo-tls --test interop_openssl -- --ignored --test-threads=1
+      # R-05 proper (D-0039): holo-ss against REAL shadowsocks-rust and sing-box.
+      # Oracle binaries are pinned by version AND sha256 (a mismatch fails the
+      # job).  shadowsocks-rust's hash equals the publisher's .sha256 asset;
+      # sing-box publishes none, so its pin is trust-on-first-use (hash of the
+      # v1.14.6 tarball as first downloaded 2026-11-29).  Linux only.
+      - name: Fetch interop oracles (pinned, sha256-verified)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/oracles"
+          cd "$RUNNER_TEMP/oracles"
+          curl -fsSL -o ss.tar.xz https://github.com/shadowsocks/shadowsocks-rust/releases/download/v1.25.0/shadowsocks-v1.25.0.x86_64-unknown-linux-gnu.tar.xz
+          echo "874f817fcf3e6d7681ec715a1c13c686c6eaae936524d102639b38364f3966ae  ss.tar.xz" | sha256sum -c -
+          tar -xJf ss.tar.xz ssserver sslocal
+          curl -fsSL -o sb.tgz https://github.com/SagerNet/sing-box/releases/download/v1.14.6/sing-box-1.14.6-linux-amd64.tar.gz
+          echo "273e16c1c7881bee94d71e2e38f5bbb5e14971995fd8dd4e145394bf6d23311b  sb.tgz" | sha256sum -c -
+          tar -xzf sb.tgz --strip-components=1 sing-box-1.14.6-linux-amd64/sing-box
+          echo "HOLO_SSRUST_DIR=$PWD" >> "$GITHUB_ENV"
+          echo "HOLO_SINGBOX_DIR=$PWD" >> "$GITHUB_ENV"
+      - name: R-05 interop (holo-ss vs shadowsocks-rust + sing-box)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          cargo test -p holo-ss --test interop_shadowsocks_rust --test interop_singbox -- --ignored --test-threads=1
       - name: Tests (holo-socks)
         run: |
           cargo test -p holo-socks -- --nocapture --test-threads=1 > socks-test.log 2>&1 || true

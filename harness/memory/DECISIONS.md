@@ -599,3 +599,48 @@
   sing-box binaries; this decision delivers only the TLS-layer slice
   against OpenSSL. Remaining for R-05 proper: holo-ss vs shadowsocks-rust,
   and the S2 trojan driver vs a sing-box trojan inbound.
+- **D-0039 (2026-11-29, owner-directed claude.ai session, z.ai cron paused —
+  R-05 PROPER, holo-ss half: Poly1305 AEAD padding defect found by real
+  peers):** holo-ss was run for the first time against REAL independent
+  peers — shadowsocks-rust 1.25.0 (`ssserver`/`sslocal`) and sing-box
+  1.14.6 — in both directions (new `crates/holo-ss/tests/
+  interop_shadowsocks_rust.rs` + `interop_singbox.rs` + `common/`, 16
+  `#[ignore]`d tests, pinned+sha256-verified CI step, Linux only).
+  aes-256-gcm interoperated first try; **every chacha20-ietf-poly1305 and
+  xchacha20-ietf-poly1305 tag was wrong** (both directions). Root cause in
+  `holo-crypto::mac_data`: pad16 was `PAD16[len % 16..]`, which appends a
+  FULL 16 zero bytes when len is already a multiple of 16; the correct pad
+  is `(16 - len % 16) % 16` zero bytes (RFC 8439 §2.8). Shadowsocks always
+  uses an EMPTY AAD (len 0 -> aligned), so 100% of ChaCha/XChaCha chunks
+  failed against any other implementation. IMPACT (disclosed, not hidden):
+  present since v0.3.0 (2026-11-08), so RELEASED v0.3.0 and v0.3.1 carry it;
+  HoloNet<->HoloNet worked (both sides shared the bug), aes-256-gcm was
+  never affected; it is an interoperability defect, not a confidentiality
+  or forgery break (the MAC still binds key, nonce, AAD and ciphertext).
+  The SAME defect hit TLS 1.3 suite 0x1303 whenever a record's ciphertext
+  was 16-aligned (~1 in 16 records -> a real server answered bad_record_mac,
+  alert 20) — reproduced against OpenSSL before the fix
+  (`interop_chacha20_record_lengths_multiple_of_16`, sweeps msg lengths
+  1..=64). WHY NO EXISTING TEST SAW IT: the RFC 8439 vector (AAD 12 B, ct
+  114 B) and the IETF XChaCha draft vector (AAD 12 B) are both UNALIGNED,
+  and every in-repo peer shares `mac_data`; run 8's `GAP-xchacha` closure
+  ("standard wire") was therefore true of the construction but not of real
+  interop. FIX: one-line pad computation. REGRESSION (all three FAIL on the
+  old code, verified): `poly1305_alignment_regression` in holo-crypto —
+  Wycheproof `chacha20_poly1305_test.json` subset (aligned AAD/ct incl.
+  empty/empty, + invalid-tag rejections; every valid row also reproduced
+  with Python `cryptography`), libsodium XChaCha20-Poly1305-IETF vectors
+  via PyNaCl (empty/aligned/unaligned AAD), and a structural pad-length
+  test. NEGATIVE CONTROL: with the fix reverted the sing-box
+  chacha20/xchacha20 tests fail and aes-256-gcm passes. Official
+  shadowsocks-rust release binaries do NOT ship xchacha20-ietf-poly1305
+  (not in `--encrypt-method`), so XChaCha is covered against sing-box only.
+  Oracle pins: shadowsocks-rust v1.25.0 sha256 874f817f…66ae (equals the
+  publisher's .sha256 asset); sing-box v1.14.6 sha256 273e16c1…311b —
+  TRUST-ON-FIRST-USE (no publisher digest; API rate-limited at pin time).
+  README carries a known-issue note for v0.3.0/v0.3.1. R-05 is now DONE for
+  holo-ss and for the TLS layer (D-0038); the TRUSTED-PEER check of the S2
+  trojan driver vs a sing-box trojan inbound remains with that driver.
+  OWNER DECISION NEEDED: whether to cut a v0.3.2 release carrying the fix
+  (users of the ChaCha-family methods against non-HoloNet peers are broken
+  until then).

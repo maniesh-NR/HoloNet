@@ -277,3 +277,24 @@ fn interop_server_preferring_aes256_sha384_still_connects() {
     assert_eq!(conn.cipher_suite(), 0x1301);
     assert_eq!(rev_roundtrip(&mut conn, "holonet-r05-pref"), reversed("holonet-r05-pref"));
 }
+
+/// Regression for the Poly1305 AEAD padding bug found by R-05: `mac_data`
+/// appended a full 16 pad bytes when the ciphertext (or AAD) length was
+/// already a multiple of 16, so ~1 in 16 ChaCha20-Poly1305 records had a wrong
+/// tag against any real peer (our own client and loopback server shared the
+/// bug, which is why no loopback test ever saw it).  The echo line is
+/// `msg + '\n'`; the TLS 1.3 record's ciphertext (before the tag) is
+/// `len(msg) + 2` bytes (line feed + inner content type), so message lengths
+/// 14, 30, 46 hit exactly the aligned case.  Every length 1..=64 is swept.
+#[test]
+#[ignore = "R-05: needs the openssl CLI"]
+fn interop_chacha20_record_lengths_multiple_of_16() {
+    let fx = fixture("chacha16");
+    let srv = start_server(&fx, Some("TLS_CHACHA20_POLY1305_SHA256"));
+    let mut conn = dial(&srv, &ClientConfig::new(fx.pin, HOST)).expect("handshake vs OpenSSL");
+    assert_eq!(conn.cipher_suite(), 0x1303);
+    for len in 1..=64usize {
+        let msg: String = (0..len).map(|i| (b'a' + (i % 26) as u8) as char).collect();
+        assert_eq!(rev_roundtrip(&mut conn, &msg), reversed(&msg), "message length {len}");
+    }
+}
