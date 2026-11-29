@@ -199,9 +199,14 @@ pub enum ClientError {
     /// alert.
     UnexpectedEndOfStream,
     /// A handshake message whose handling is out of scope by charter
-    /// (new_session_ticket 4, end_of_early_data 5, certificate_request 13,
-    /// key_update 24) — distinct from a generic unexpected message.
+    /// (end_of_early_data 5, certificate_request 13, key_update 24, or a
+    /// new_session_ticket 4 arriving MID-handshake — post-handshake tickets
+    /// are consumed and ignored) — distinct from a generic unexpected message.
     UnsupportedHandshake(u8),
+    /// A post-handshake NewSessionTicket (RFC 8446 §4.6.1) that is
+    /// structurally malformed (truncated field, empty ticket) or a
+    /// post-handshake handshake message whose framing is inconsistent.
+    MalformedNewSessionTicket(&'static str),
     /// The peer sent a fatal (or unparseable) alert.
     ServerAlert { level: u8, description: u8 },
     /// A middlebox compatibility change_cipher_spec record whose payload is
@@ -272,7 +277,8 @@ impl ClientError {
             | ClientError::CertificateEmpty
             | ClientError::CertificateRequestContextUnexpected => Some(A::IllegalParameter),
             ClientError::ServerAlert { .. } => None,
-            ClientError::MalformedChangeCipherSpec => Some(A::DecodeError),
+            ClientError::MalformedChangeCipherSpec
+            | ClientError::MalformedNewSessionTicket(_) => Some(A::DecodeError),
             ClientError::PinCheckFailed(_)
             | ClientError::HostnameMismatch { .. }
             | ClientError::IdentityCheckFailed(_)
@@ -339,9 +345,14 @@ impl std::fmt::Display for ClientError {
             ),
             ClientError::UnsupportedHandshake(t) => write!(
                 f,
-                "tls: client: unsupported handshake message 0x{t:02x} — PSK/0-RTT/session tickets \
-                 (new_session_ticket 4, end_of_early_data 5), client authentication \
-                 (certificate_request 13) and KeyUpdate (24) are out of scope by charter — abort"
+                "tls: client: unsupported handshake message 0x{t:02x} — PSK/0-RTT \
+                 (end_of_early_data 5), client authentication (certificate_request 13) and \
+                 KeyUpdate (24) are out of scope by charter; new_session_ticket (4) is only \
+                 accepted AFTER the handshake — abort"
+            ),
+            ClientError::MalformedNewSessionTicket(why) => write!(
+                f,
+                "tls: client: malformed post-handshake message ({why}) — abort"
             ),
             ClientError::ServerAlert { level, description } => write!(
                 f,
@@ -501,8 +512,9 @@ impl Entropy for InjectedEntropy {
 /// pairs AES-256-GCM with a SHA-384 transcript; holo-crypto implements
 /// SHA-256 only, so this crate negotiates 0x1302 with the SHA-256
 /// transcript/schedule (identical behaviour on both loopback peers, pinned
-/// by tests; NOT interoperable with a real 0x1302 peer — recorded in the
-/// module report).
+/// by tests; NOT interoperable with a real 0x1302 peer).  Because of that the
+/// CLIENT no longer OFFERS 0x1302 (R-05 finding: a real server preferring it
+/// produced `gcm: tag mismatch`); the variant stays for the loopback server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AeadAlg {
     Aes128Gcm,
@@ -933,7 +945,6 @@ impl<'a> Hs<'a> {
             session_id: handshake::compat_mode_session_id().to_vec(),
             offered: vec![
                 cipher_suite::TLS_AES_128_GCM_SHA256,
-                cipher_suite::TLS_AES_256_GCM_SHA384,
                 cipher_suite::TLS_CHACHA20_POLY1305_SHA256,
             ],
             transcript: Vec::new(),
@@ -1386,6 +1397,7 @@ impl<'a> Hs<'a> {
             wkeys: WriteKeys::derive(aead, &c_ap), // §5.3: seq resets with keys
             rkeys: ReadKeys::derive(aead, &s_ap),
             rx_buf: Vec::new(),
+            hs_buf: Vec::new(),
             eof: false,
         })
     }
@@ -1426,7 +1438,11 @@ impl Client {
     ///   lines 4413-4417);
     /// - legacy_session_id = 32 zero bytes (compatibility mode, §4.1.2
     ///   lines 1596-1602: "need not be random");
-    /// - cipher_suites [0x1301, 0x1302, 0x1303] (§B.4);
+    /// - cipher_suites [0x1301, 0x1303] (§B.4).  TLS_AES_256_GCM_SHA384
+    ///   (0x1302) is deliberately NOT offered: it requires a SHA-384
+    ///   transcript/schedule that holo-crypto does not implement, and a real
+    ///   server that prefers it would otherwise select it and fail with a
+    ///   record-MAC mismatch (R-05, interop_server_preferring_aes256_sha384);
     /// - supported_groups [x25519] (§4.2.7) + matching key_share (§4.2.8);
     /// - supported_versions [0x0304] (§4.2.1);
     /// - signature_algorithms [rsa_pss_rsae_sha256(0x0804),
@@ -1467,7 +1483,6 @@ impl Client {
             legacy_session_id: &session_id,
             cipher_suites: &[
                 cipher_suite::TLS_AES_128_GCM_SHA256,
-                cipher_suite::TLS_AES_256_GCM_SHA384,
                 cipher_suite::TLS_CHACHA20_POLY1305_SHA256,
             ],
             legacy_compression_methods: &[0],
@@ -1487,6 +1502,44 @@ impl Client {
     }
 }
 
+/// Structural check of a NewSessionTicket body (RFC 8446 §4.6.1):
+///
+/// ```text
+/// uint32 ticket_lifetime; uint32 ticket_age_add;
+/// opaque ticket_nonce<0..255>; opaque ticket<1..2^16-1>;
+/// Extension extensions<0..2^16-2>;
+/// ```
+///
+/// The ticket is NOT stored (no resumption); the check exists so a garbled
+/// message surfaces as `decode_error` rather than being silently swallowed.
+fn validate_new_session_ticket(body: &[u8]) -> Result<(), ClientError> {
+    const BAD: fn(&'static str) -> ClientError = ClientError::MalformedNewSessionTicket;
+    if body.len() < 8 + 1 {
+        return Err(BAD("NewSessionTicket shorter than lifetime+age_add+nonce length"));
+    }
+    let mut off = 8; // lifetime(4) + age_add(4)
+    let nonce_len = body[off] as usize;
+    off += 1 + nonce_len;
+    if body.len() < off + 2 {
+        return Err(BAD("NewSessionTicket ticket_nonce overruns the message"));
+    }
+    let ticket_len = ((body[off] as usize) << 8) | body[off + 1] as usize;
+    off += 2;
+    if ticket_len == 0 {
+        return Err(BAD("NewSessionTicket carries an empty ticket (§4.6.1: ticket<1..2^16-1>)"));
+    }
+    off += ticket_len;
+    if body.len() < off + 2 {
+        return Err(BAD("NewSessionTicket ticket overruns the message"));
+    }
+    let ext_len = ((body[off] as usize) << 8) | body[off + 1] as usize;
+    off += 2;
+    if body.len() != off + ext_len {
+        return Err(BAD("NewSessionTicket extensions length disagrees with the message length"));
+    }
+    Ok(())
+}
+
 // ===========================================================================
 // ClientConn — the established application-data connection
 // ===========================================================================
@@ -1502,6 +1555,9 @@ pub struct ClientConn {
     rkeys: ReadKeys,
     /// Leftover plaintext from a partially consumed app-data record.
     rx_buf: Vec<u8>,
+    /// Partial post-handshake handshake message carried across records
+    /// (RFC 8446 §5.1: a handshake message may span records).
+    hs_buf: Vec<u8>,
     eof: bool,
 }
 
@@ -1621,6 +1677,13 @@ impl ClientConn {
                 let mut payload = vec![0u8; len];
                 self.stream.read_exact(&mut payload).map_err(ClientError::Io)?;
                 let (ct, content) = open_record(self.aead, &mut self.rkeys, &hdr, &payload)?;
+                if !self.hs_buf.is_empty() && ct != ContentType::Handshake {
+                    // §5.1: handshake messages MUST NOT be interleaved with
+                    // other record types while one is incomplete.
+                    return Err(ClientError::MalformedNewSessionTicket(
+                        "record of another type interleaved into a fragmented handshake message",
+                    ));
+                }
                 match ct {
                     ContentType::ApplicationData => {
                         self.rx_buf = content;
@@ -1644,16 +1707,12 @@ impl ClientConn {
                         });
                     }
                     ContentType::Handshake => {
-                        // NewSessionTicket / KeyUpdate / client-auth after the
-                        // handshake: out of scope by charter — distinct error.
-                        let t = content.first().copied().unwrap_or(0);
-                        return Err(match t {
-                            4 | 5 | 13 | 24 => ClientError::UnsupportedHandshake(t),
-                            _ => ClientError::UnexpectedMessage {
-                                expected: "application data after the handshake",
-                                got: t,
-                            },
-                        });
+                        // Post-handshake messages (§4.6).  NewSessionTicket is
+                        // consumed and discarded (this client never resumes —
+                        // §4.6.1 lets a client ignore tickets, and every real
+                        // server sends them); KeyUpdate / client-auth stay
+                        // explicit out-of-scope errors.
+                        return self.post_handshake(content);
                     }
                     ContentType::ChangeCipherSpec => {
                         return Err(ClientError::MalformedChangeCipherSpec);
@@ -1663,6 +1722,52 @@ impl ClientConn {
             other => return Err(CodecError::RecordUnknownContentType(other).into()),
         }
         Ok(())
+    }
+
+    /// Consume one protected post-handshake handshake record (§4.6).
+    /// Handshake messages may be coalesced into one record or fragmented
+    /// across several (§5.1), so frame them out of `hs_buf`.
+    fn post_handshake(&mut self, content: Vec<u8>) -> Result<(), ClientError> {
+        if content.is_empty() {
+            // §5.1: zero-length Handshake fragments are forbidden.
+            return Err(ClientError::MalformedNewSessionTicket(
+                "zero-length handshake record",
+            ));
+        }
+        self.hs_buf.extend_from_slice(&content);
+        loop {
+            if self.hs_buf.len() < 4 {
+                return Ok(()); // header incomplete — wait for the next record
+            }
+            let t = self.hs_buf[0];
+            let body_len = ((self.hs_buf[1] as usize) << 16)
+                | ((self.hs_buf[2] as usize) << 8)
+                | self.hs_buf[3] as usize;
+            // Tickets are small; refuse absurd lengths instead of buffering
+            // attacker-chosen amounts (§4.6.1 caps nothing, so cap here).
+            if body_len > 16_384 + 1024 {
+                return Err(ClientError::MalformedNewSessionTicket(
+                    "post-handshake message length exceeds the 2^14 sanity bound",
+                ));
+            }
+            if self.hs_buf.len() < 4 + body_len {
+                return Ok(()); // body incomplete — wait for the next record
+            }
+            let msg: Vec<u8> = self.hs_buf.drain(..4 + body_len).collect();
+            match t {
+                4 => validate_new_session_ticket(&msg[4..])?,
+                5 | 13 | 24 => return Err(ClientError::UnsupportedHandshake(t)),
+                _ => {
+                    return Err(ClientError::UnexpectedMessage {
+                        expected: "application data after the handshake",
+                        got: t,
+                    })
+                }
+            }
+            if self.hs_buf.is_empty() {
+                return Ok(());
+            }
+        }
     }
 
     /// Best-effort fatal alert for app-phase aborts (encrypted with the
@@ -1852,17 +1957,16 @@ mod tests {
     }
 
     #[test]
-    fn e2e_aes256gcm_suite_negotiated() {
+    fn e2e_unoffered_aes256gcm_suite_is_rejected() {
+        // R-05: the client no longer offers 0x1302 (it cannot run the real
+        // SHA-384 schedule).  A server that selects it anyway violates
+        // §4.1.3 and the client must refuse instead of deriving wrong keys.
         let mut server = LoopbackServer::bind().unwrap();
         server.suite = 0x1302;
         let (addr, join) = spawn(server, Some(0xC0FFEE_0004));
-        let mut conn =
-            client_connect(addr, &cfg_for("localhost"), Some(0xC0FFEE_0003), false)
-                .expect("handshake");
-        assert_eq!(conn.cipher_suite(), 0x1302);
-        echo_round(&mut conn, b"aes-256 echo");
-        conn.send_close_notify().unwrap();
-        join.join().unwrap().expect("server clean");
+        let res = client_connect(addr, &cfg_for("localhost"), Some(0xC0FFEE_0003), false);
+        assert!(res.is_err(), "client must reject an unoffered cipher suite");
+        let _ = join.join();
     }
 
     // ---- 4. HelloRetryRequest with a fresh key share ----------------------
@@ -2068,8 +2172,8 @@ mod tests {
         assert_eq!(ch.legacy_session_id.len(), 32);
         assert_eq!(
             ch.cipher_suites,
-            vec![0x1301, 0x1302, 0x1303],
-            "suites [0x1301, 0x1302, 0x1303]"
+            vec![0x1301, 0x1303],
+            "suites [0x1301, 0x1303] — 0x1302 is not offered (no SHA-384 schedule)"
         );
         let ext_types: Vec<u16> = ch.extensions.iter().map(|e| e.ext_type).collect();
         assert_eq!(
@@ -2113,7 +2217,11 @@ mod tests {
         // Re-pinned after the lead's wire-fix session (the builder itself is
         // separately pinned byte-identical against the RFC 8448 trace); the
         // anchor exists to catch silent profile drift between builds.
-        let pinned = "f20ba9facb8cb8d85c08af04359e4943b71fffca3d041299ba4b71f448b8c907";
+        // Re-pinned again for R-05 (0x1302 no longer offered): verified
+        // independently — re-inserting 0x1302 into the cipher_suites vector
+        // and adding 2 to the handshake length reproduces the previous pin
+        // f20ba9fa…c907 exactly, so the ONLY change is the suite list.
+        let pinned = "530a2b24e80bfaccdc817aefbc43a082312b30d6875c104ce22ef6fb0b714e67";
         let got: String = digest.iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(got, pinned, "ClientHello flight bytes drifted");
 
@@ -2222,5 +2330,126 @@ mod tests {
         // failure as a hard abort rather than falling back.  The injected
         // pool intentionally has no refill path — there is no silent
         // degradation seam anywhere in this module.
+    }
+    // ----- post-handshake NewSessionTicket handling (R-05 finding) ---------
+
+    fn nst_msg(nonce_len: usize, ticket_len: usize, ext: &[u8]) -> Vec<u8> {
+        let mut body = Vec::new();
+        body.extend_from_slice(&7200u32.to_be_bytes()); // ticket_lifetime
+        body.extend_from_slice(&0xDEAD_BEEFu32.to_be_bytes()); // ticket_age_add
+        body.push(nonce_len as u8);
+        body.extend(std::iter::repeat(0xAB).take(nonce_len));
+        body.extend_from_slice(&(ticket_len as u16).to_be_bytes());
+        body.extend(std::iter::repeat(0xCD).take(ticket_len));
+        body.extend_from_slice(&(ext.len() as u16).to_be_bytes());
+        body.extend_from_slice(ext);
+        let mut msg = vec![4u8];
+        msg.extend_from_slice(&(body.len() as u32).to_be_bytes()[1..]);
+        msg.extend_from_slice(&body);
+        msg
+    }
+
+    /// (client conn, server-side raw stream, server write keys): a ClientConn
+    /// wired to a loopback peer with known application keys so tests can
+    /// inject arbitrary protected records.
+    fn conn_pair() -> (ClientConn, std::net::TcpStream, WriteKeys) {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let c = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        let (srv, _) = l.accept().unwrap();
+        c.set_read_timeout(Some(std::time::Duration::from_secs(5))).unwrap();
+        let aead = AeadAlg::Aes128Gcm;
+        let s_secret = [7u8; 32];
+        let conn = ClientConn {
+            stream: c,
+            suite: 0x1301,
+            aead,
+            wkeys: WriteKeys::derive(aead, &[9u8; 32]),
+            rkeys: ReadKeys::derive(aead, &s_secret),
+            rx_buf: Vec::new(),
+            hs_buf: Vec::new(),
+            eof: false,
+        };
+        (conn, srv, WriteKeys::derive(aead, &s_secret))
+    }
+
+    fn send(srv: &mut std::net::TcpStream, wk: &mut WriteKeys, ct: ContentType, data: &[u8]) {
+        let wire = seal_record(AeadAlg::Aes128Gcm, wk, ct, data).unwrap();
+        srv.write_all(&wire).unwrap();
+    }
+
+    #[test]
+    fn post_handshake_new_session_ticket_is_ignored() {
+        let (mut conn, mut srv, mut wk) = conn_pair();
+        send(&mut srv, &mut wk, ContentType::Handshake, &nst_msg(8, 100, &[]));
+        send(&mut srv, &mut wk, ContentType::ApplicationData, b"hello");
+        let mut buf = [0u8; 16];
+        let n = conn.read(&mut buf).expect("ticket must not abort the connection");
+        assert_eq!(&buf[..n], b"hello");
+    }
+
+    #[test]
+    fn post_handshake_coalesced_tickets_and_extension_ignored() {
+        let (mut conn, mut srv, mut wk) = conn_pair();
+        // early_data extension (0x002a, len 4) inside the ticket, two tickets
+        // coalesced in ONE record — what OpenSSL/Go servers send.
+        let ext = [0x00, 0x2a, 0x00, 0x04, 0x00, 0x00, 0x40, 0x00];
+        let mut two = nst_msg(8, 64, &ext);
+        two.extend_from_slice(&nst_msg(0, 200, &[]));
+        send(&mut srv, &mut wk, ContentType::Handshake, &two);
+        send(&mut srv, &mut wk, ContentType::ApplicationData, b"after");
+        let mut buf = [0u8; 16];
+        let n = conn.read(&mut buf).unwrap();
+        assert_eq!(&buf[..n], b"after");
+    }
+
+    #[test]
+    fn post_handshake_ticket_fragmented_across_records() {
+        let (mut conn, mut srv, mut wk) = conn_pair();
+        let msg = nst_msg(8, 120, &[]);
+        send(&mut srv, &mut wk, ContentType::Handshake, &msg[..3]); // header split
+        send(&mut srv, &mut wk, ContentType::Handshake, &msg[3..40]); // body split
+        send(&mut srv, &mut wk, ContentType::Handshake, &msg[40..]);
+        send(&mut srv, &mut wk, ContentType::ApplicationData, b"ok");
+        let mut buf = [0u8; 8];
+        let n = conn.read(&mut buf).unwrap();
+        assert_eq!(&buf[..n], b"ok");
+    }
+
+    #[test]
+    fn post_handshake_empty_ticket_is_decode_error() {
+        let (mut conn, mut srv, mut wk) = conn_pair();
+        send(&mut srv, &mut wk, ContentType::Handshake, &nst_msg(8, 0, &[]));
+        let err = conn.read(&mut [0u8; 8]).unwrap_err();
+        assert!(matches!(err, ClientError::MalformedNewSessionTicket(_)), "{err}");
+        assert_eq!(err.alert(), Some(AlertDescription::DecodeError));
+    }
+
+    #[test]
+    fn post_handshake_ticket_with_bad_extension_length_is_decode_error() {
+        let (mut conn, mut srv, mut wk) = conn_pair();
+        let mut msg = nst_msg(8, 50, &[]);
+        let last = msg.len() - 1;
+        msg[last] = 5; // extensions length now claims 5 bytes that are not there
+        send(&mut srv, &mut wk, ContentType::Handshake, &msg);
+        let err = conn.read(&mut [0u8; 8]).unwrap_err();
+        assert!(matches!(err, ClientError::MalformedNewSessionTicket(_)), "{err}");
+    }
+
+    #[test]
+    fn post_handshake_key_update_stays_unsupported() {
+        let (mut conn, mut srv, mut wk) = conn_pair();
+        send(&mut srv, &mut wk, ContentType::Handshake, &[24, 0, 0, 1, 0]);
+        let err = conn.read(&mut [0u8; 8]).unwrap_err();
+        assert!(matches!(err, ClientError::UnsupportedHandshake(24)), "{err}");
+    }
+
+    #[test]
+    fn post_handshake_app_data_interleaved_into_fragment_is_rejected() {
+        let (mut conn, mut srv, mut wk) = conn_pair();
+        let msg = nst_msg(8, 120, &[]);
+        send(&mut srv, &mut wk, ContentType::Handshake, &msg[..20]);
+        send(&mut srv, &mut wk, ContentType::ApplicationData, b"x"); // §5.1 violation
+        let err = conn.read(&mut [0u8; 8]).unwrap_err();
+        assert!(matches!(err, ClientError::MalformedNewSessionTicket(_)), "{err}");
     }
 }

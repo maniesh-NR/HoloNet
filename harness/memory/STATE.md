@@ -1,5 +1,23 @@
 # HoloNet State Snapshot
 
+**2026-11-28/29 addendum (claude.ai owner-directed sessions, z.ai cron paused;
+D-0038, D-0039; journals 2026-11-28-r05-tls-interop.md and
+2026-11-29-r05-ss-poly1305.md):** R-05 DELIVERED LOCALLY (2 commits on branch
+`r05-interop-openssl`), NOT YET PUSHED / CI-UNVERIFIED. origin/main was still
+93838e1 on 2026-11-29 (the 2026-11-28 18:00 UTC z.ai run left nothing on
+origin). holo-tls client interoperates with real `openssl s_server` (post-
+handshake NewSessionTicket now consumed; 0x1302 no longer offered); holo-ss
+interoperates with real shadowsocks-rust 1.25.0 and sing-box 1.14.6 in both
+directions — which exposed a **Poly1305 AEAD padding defect in holo-crypto
+(`mac_data` padded 16 bytes at len%16==0): every ChaCha20/XChaCha20 tag was
+wrong against any non-HoloNet peer, in RELEASED v0.3.0 and v0.3.1; also ~1/16
+TLS 0x1303 records**. Fixed + independent-vector regressions (Wycheproof,
+libsodium). Local workspace **204 passed / 0 failed / 25 ignored**, lock v3;
+interop (ignored, Linux CI steps) 23/23. Expected CI ledger once pushed:
+204 Linux / 203 macOS / 203 Windows (CI-VERIFIED count remains 194/193/193 @
+da7aa42 until then). OPEN: S2 trojan driver + its sing-box trojan interop,
+KeyUpdate receive, SHA-384/0x1302, gate 0005, owner decision on a v0.3.2 release.
+
 Last updated: 2026-11-26 (UTC, run 12 — cron-fired 18:00 UTC session,
 job 549467 per D-0036): **S2 BATCHES 1+2 LANDED**. Batch 1 (four
 parallel agents): the NEW holo-tls crate (record layer + handshake

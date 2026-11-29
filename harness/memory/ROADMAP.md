@@ -343,6 +343,11 @@ A3-C3). ~18 tests. Acceptance: full handshake + application data over
 loopback; transcript-hash mismatch and pin mismatch rejected; downgrade
 attempts rejected.
 
+**Interop amendment (2026-11-28, D-0038):** the client offers suites
+0x1301 and 0x1303 only (0x1302 needs a real SHA-384 schedule — not in
+holo-crypto) and consumes post-handshake NewSessionTicket without storing
+it; both found by the OpenSSL interop harness (`holo-tls/tests/interop_openssl.rs`).
+
 **Charter amendments (progress review 0002, A3-C2/C6/F3/F13):**
 - **Driver deliverable (binding condition 1, now in the charter body):
   S2 delivers ONE TLS-based driver wired into `session.connect` with
@@ -479,7 +484,10 @@ From Green-R1 (fixes/improvements; full table + citations in the run's
 report, summarized in the 0002 session journal): R-01 salt-replay cache
 (= A2-C1, S1), R-02 ProbeGuard bounding + randomized slow-close (S1),
 R-05 subprocess-oracle interop harness against shadowsocks-rust/sing-box
-binaries in CI (S1 backlog — CI-side only, D-0002 intact), R-07 OpenSSL
+binaries in CI (S1 backlog — CI-side only, D-0002 intact; **TLS-layer
+slice vs OpenSSL SHIPPED 2026-11-28 (D-0038); holo-ss vs shadowsocks-rust +
+sing-box SHIPPED 2026-11-29 (D-0039, found the Poly1305 padding defect);
+the S2 trojan driver vs a sing-box trojan inbound remains with that driver**), R-07 OpenSSL
 CLI differential + NIST ACVP fixtures (S1 backlog; also closes the
 OpenSSL process-evidence debt honestly), R-09 DNS-leak hardening /
 remote resolution default (S1 backlog), R-13 write_vectored + zero-copy

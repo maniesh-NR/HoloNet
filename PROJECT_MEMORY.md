@@ -44,6 +44,18 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUNS 13-14 (2026-11-28/29, claude.ai owner-directed, z.ai cron paused;
+D-0038, D-0039): real-peer interop. OpenSSL: NewSessionTicket now consumed,
+0x1302 no longer offered. shadowsocks-rust + sing-box: found a Poly1305 AEAD
+padding defect (`mac_data`, len%16==0) that broke every ChaCha20/XChaCha20
+tag vs non-HoloNet peers in RELEASED v0.3.0/v0.3.1 (README known-issue note;
+aes-256-gcm unaffected). Fixed with independent-vector regressions. LOCAL
+ONLY until landed (2 commits, branch r05-interop-openssl): workspace
+204/0/25-ignored, lock v3 (rustc 1.80.1 via apt); interop 23/23 (Linux CI
+steps, oracles pinned by sha256). CI-verified ledger still 194/193/193 @
+da7aa42; expect 204/203/203. NOT done: S2 trojan driver (+ sing-box trojan
+interop), KeyUpdate receive, gate 0005; owner decision: v0.3.2 release.
+
 S1 server-path hardening RUN 5 (2026-11-20): ProbeGuard decay (N=1024)
 + CSPRNG-jittered slow-close (ceiling 2 s, D-0023) + A2-F6 auth read
 deadline (10 s) SHIPPED, local 86-green; backup push LANDED

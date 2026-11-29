@@ -307,3 +307,23 @@
   direct-query rule is proven necessary. Do not "fix" poll_ci.sh by
   re-trying the same filter — query without the filter and match the
   sha client-side, as the rule says.
+- (2026-11-28, D-0038) A client tested only against a server written by the
+  same authors from the same reading of the RFC passes tests that a real
+  peer fails: the first OpenSSL run found two defects (tickets, an
+  advertised-but-unimplemented suite) inside two minutes, after 194 green
+  tests. Rule: any wire-protocol component needs one independent-peer test
+  BEFORE it is called interoperable; advertising a capability the code
+  cannot actually perform (0x1302 w/ SHA-256 schedule) is a bug even when
+  the loopback pair agrees. `#[ignore]` + a dedicated CI step keeps such
+  tests from reporting a skip as a pass.
+- (2026-11-29, D-0039) RFC/draft vectors passing is NECESSARY, NOT SUFFICIENT:
+  both the RFC 8439 and the XChaCha draft AEAD vectors use a 12-byte AAD, so
+  a pad16 off-by-a-block at len%16==0 survived since v0.3.0 and into two
+  releases while 200 tests were green. Rule: for any length-framed primitive
+  add vectors at the boundary lengths (0, 15, 16, 17, 32…) from an
+  INDEPENDENT implementation (Wycheproof, libsodium, OpenSSL), and diff the
+  primitive against one before trusting a self-consistent loopback. Also:
+  every real-peer harness needs a watchdog — a peer that cannot decrypt just
+  stays silent, so a wire mismatch looks like a hang. And a negative control
+  (revert the fix, watch the test fail) is what makes a new interop test
+  evidence rather than decoration.
