@@ -67,6 +67,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "holo-trojan"
+version = "0.3.0"
+dependencies = [
+ "holo-crypto",
+ "holo-proto",
+ "holo-tls",
+]
+
+[[package]]
 name = "holo-util"
 version = "0.3.0"
 

@@ -1,0 +1,11 @@
+[package]
+name = "holo-trojan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HoloNet Trojan data plane: client dialer over the from-scratch holo-tls TLS 1.3 client (SPKI-pinned)"
+
+[dependencies]
+holo-crypto = { path = "../holo-crypto" }
+holo-proto = { path = "../holo-proto" }
+holo-tls = { path = "../holo-tls" }

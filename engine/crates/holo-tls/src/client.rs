@@ -1807,6 +1807,12 @@ impl ClientConn {
         Ok(())
     }
 
+    /// Set (or clear) the socket read timeout — e.g. to bound the handshake
+    /// and then clear it before a long-lived tunnel starts.
+    pub fn set_read_timeout(&self, d: Option<std::time::Duration>) -> Result<(), ClientError> {
+        self.stream.set_read_timeout(d).map_err(ClientError::Io)
+    }
+
     /// Split into independent read and write halves (std `Read` / `Write`)
     /// so a tunnel can pump both directions on separate threads.  The halves
     /// share the write keys: the reader sends a fatal alert on a protocol
