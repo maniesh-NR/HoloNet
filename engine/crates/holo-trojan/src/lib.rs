@@ -121,6 +121,27 @@ impl TrojanDialer {
     }
 }
 
+impl TrojanDialer {
+    /// Connect + complete the pinned TLS handshake, then close — used by the
+    /// engine so "connected" means the server answered AND its certificate
+    /// matched the pin (not merely that TCP accepted).
+    pub fn probe(&self) -> io::Result<()> {
+        let sa = self
+            .server
+            .to_socket_addrs()
+            .map_err(|e| io::Error::new(e.kind(), format!("trojan: cannot resolve {}: {e}", self.server)))?
+            .next()
+            .ok_or_else(|| invalid("unresolvable server"))?;
+        let stream = TcpStream::connect_timeout(&sa, DIAL_TIMEOUT)?;
+        stream.set_read_timeout(Some(DIAL_TIMEOUT))?;
+        let cfg = ClientConfig::new(self.pin, &self.hostname);
+        let conn = Client::connect(stream, &cfg).map_err(tls_err)?;
+        let (_r, mut w) = conn.split().map_err(tls_err)?;
+        w.close();
+        Ok(())
+    }
+}
+
 impl Dialer for TrojanDialer {
     fn dial(&self, net: Network, addr: &str) -> io::Result<BoxTunnel> {
         if net == Network::Udp {
@@ -177,10 +198,108 @@ impl TunnelConn for TrojanConn {
     }
 }
 
+/// In-process Trojan server on the holo-tls loopback server, for the test
+/// suites of this crate and `holo-engine` (NOT a production server: the
+/// loopback fixture certificate is public).  It relays request/response
+/// traffic to the dialed target — enough for echo targets.
+#[doc(hidden)]
+pub mod testserver {
+    use super::*;
+    use holo_tls::server::{AppItem, LoopbackServer, ServerEchoSession};
+    use std::sync::{Arc, Mutex};
+
+    /// `(credential hash, target)` of every accepted, authenticated request.
+    pub type Seen = Arc<Mutex<Vec<(String, String)>>>;
+
+    /// Parse a Trojan CONNECT request: Some((hash, target, bytes consumed)).
+    pub fn parse_request(buf: &[u8]) -> Option<(String, String, usize)> {
+        if buf.len() < 56 + 2 + 1 + 1 || &buf[56..58] != b"\r\n" || buf[58] != 0x01 {
+            return None;
+        }
+        let hash = String::from_utf8(buf[..56].to_vec()).ok()?;
+        let (target, off) = match buf[59] {
+            0x01 if buf.len() >= 60 + 4 + 2 + 2 => {
+                let p = u16::from_be_bytes([buf[64], buf[65]]);
+                (format!("{}.{}.{}.{}:{p}", buf[60], buf[61], buf[62], buf[63]), 66)
+            }
+            0x03 => {
+                let n = *buf.get(60)? as usize;
+                if buf.len() < 61 + n + 2 + 2 {
+                    return None;
+                }
+                let host = String::from_utf8(buf[61..61 + n].to_vec()).ok()?;
+                let p = u16::from_be_bytes([buf[61 + n], buf[62 + n]]);
+                (format!("{host}:{p}"), 63 + n)
+            }
+            _ => return None,
+        };
+        if buf.len() < off + 2 || &buf[off..off + 2] != b"\r\n" {
+            return None;
+        }
+        Some((hash, target, off + 2))
+    }
+
+    fn relay(mut sess: ServerEchoSession, want: &str, seen: &Seen) -> io::Result<()> {
+        let mut buf = Vec::new();
+        let (hash, target, used) = loop {
+            match sess.read_app().map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))? {
+                AppItem::Data(d) => buf.extend_from_slice(&d),
+                AppItem::CloseNotify => return Ok(()), // e.g. the engine's probe
+            }
+            if let Some(r) = parse_request(&buf) {
+                break r;
+            }
+        };
+        if hash != want {
+            return Ok(()); // wrong credential: drop silently
+        }
+        seen.lock().unwrap().push((hash, target.clone()));
+        let mut up = TcpStream::connect(&target)?;
+        up.set_read_timeout(Some(Duration::from_secs(10)))?;
+        let mut pending: Vec<u8> = buf[used..].to_vec();
+        loop {
+            if !pending.is_empty() {
+                up.write_all(&pending)?;
+                let (mut got, mut rb) = (0usize, [0u8; 16384]);
+                while got < pending.len() {
+                    let n = up.read(&mut rb)?;
+                    if n == 0 {
+                        return Ok(());
+                    }
+                    sess.write_app(&rb[..n]).map_err(|e| io::Error::new(io::ErrorKind::Other, e.to_string()))?;
+                    got += n;
+                }
+                pending.clear();
+            }
+            match sess.read_app() {
+                Ok(AppItem::Data(d)) => pending = d,
+                Ok(AppItem::CloseNotify) | Err(_) => return Ok(()),
+            }
+        }
+    }
+
+    /// Spawn an accept loop that serves forever; returns (addr, seen).
+    pub fn spawn(password: &str) -> io::Result<(std::net::SocketAddr, Seen)> {
+        let server = Arc::new(LoopbackServer::bind()?);
+        let addr = server.local_addr()?;
+        let seen: Seen = Arc::new(Mutex::new(Vec::new()));
+        let want = password_hash_hex(password);
+        let (srv, seen2) = (server, seen.clone());
+        std::thread::spawn(move || loop {
+            let Ok(sess) = srv.serve_one() else { continue }; // failed handshake -> next client
+            let (want, seen) = (want.clone(), seen2.clone());
+            std::thread::spawn(move || {
+                let _ = relay(sess, &want, &seen);
+            });
+        });
+        Ok((addr, seen))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use holo_tls::server::{AppItem, LoopbackServer, loopback_cert_der};
+    use holo_tls::server::loopback_cert_der;
     use holo_tls::spki;
     use std::net::TcpListener;
 
@@ -231,34 +350,6 @@ mod tests {
         assert_eq!(e.kind(), io::ErrorKind::Unsupported);
     }
 
-    /// Parse a Trojan request out of `buf`; Some((hash, target, consumed)).
-    fn parse_request(buf: &[u8]) -> Option<(String, String, usize)> {
-        if buf.len() < 56 + 2 + 1 + 1 || &buf[56..58] != b"\r\n" || buf[58] != 0x01 {
-            return None;
-        }
-        let hash = String::from_utf8(buf[..56].to_vec()).ok()?;
-        let (target, off) = match buf[59] {
-            0x01 if buf.len() >= 60 + 4 + 2 + 2 => {
-                let p = u16::from_be_bytes([buf[64], buf[65]]);
-                (format!("{}.{}.{}.{}:{p}", buf[60], buf[61], buf[62], buf[63]), 66)
-            }
-            0x03 => {
-                let n = *buf.get(60)? as usize;
-                if buf.len() < 61 + n + 2 + 2 {
-                    return None;
-                }
-                let host = String::from_utf8(buf[61..61 + n].to_vec()).ok()?;
-                let p = u16::from_be_bytes([buf[61 + n], buf[62 + n]]);
-                (format!("{host}:{p}"), 63 + n)
-            }
-            _ => return None,
-        };
-        if buf.len() < off + 2 || &buf[off..off + 2] != b"\r\n" {
-            return None;
-        }
-        Some((hash, target, off + 2))
-    }
-
     fn spawn_echo() -> u16 {
         let ln = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = ln.local_addr().unwrap().port();
@@ -278,57 +369,10 @@ mod tests {
         port
     }
 
-    /// Minimal in-process Trojan server on the holo-tls loopback server:
-    /// parse the header, dial the target, relay request/response (the echo
-    /// target answers each write, so sequential relaying is enough).
-    /// Returns (server addr, join -> (hash, target) the server saw).
-    fn spawn_trojan_server() -> (std::net::SocketAddr, std::thread::JoinHandle<(String, String)>) {
-        let server = LoopbackServer::bind().unwrap();
-        let addr = server.local_addr().unwrap();
-        let h = std::thread::spawn(move || {
-            let mut sess = server.serve_one().expect("tls handshake");
-            let mut buf = Vec::new();
-            let (hash, target, used) = loop {
-                match sess.read_app().expect("read header") {
-                    AppItem::Data(d) => buf.extend_from_slice(&d),
-                    AppItem::CloseNotify => panic!("closed before a full trojan header"),
-                }
-                if let Some(r) = parse_request(&buf) {
-                    break r;
-                }
-            };
-            let mut up = TcpStream::connect(&target).expect("dial target");
-            up.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
-            let mut pending: Vec<u8> = buf[used..].to_vec();
-            loop {
-                if !pending.is_empty() {
-                    up.write_all(&pending).unwrap();
-                    let mut got = 0;
-                    let mut rb = [0u8; 8192];
-                    while got < pending.len() {
-                        let n = up.read(&mut rb).expect("target reply");
-                        if n == 0 {
-                            break;
-                        }
-                        sess.write_app(&rb[..n]).unwrap();
-                        got += n;
-                    }
-                    pending.clear();
-                }
-                match sess.read_app() {
-                    Ok(AppItem::Data(d)) => pending = d,
-                    Ok(AppItem::CloseNotify) | Err(_) => break,
-                }
-            }
-            (hash, target)
-        });
-        (addr, h)
-    }
-
     #[test]
     fn dialer_tunnels_through_in_process_trojan_server() {
         let echo = spawn_echo();
-        let (addr, srv) = spawn_trojan_server();
+        let (addr, seen) = testserver::spawn("s3cret").unwrap();
         let pin = spki::spki_pin_sha256(loopback_cert_der()).unwrap();
         let d = TrojanDialer::new(&addr.to_string(), "s3cret", "localhost", pin);
         let target = format!("127.0.0.1:{echo}");
@@ -351,19 +395,19 @@ mod tests {
         r.read_exact(&mut back).unwrap();
         assert_eq!(back, big);
         drop(wt.join().unwrap()); // close_notify
-        let (hash, seen_target) = srv.join().unwrap();
-        assert_eq!(hash, password_hash_hex("s3cret"), "server saw the SHA-224 credential");
-        assert_eq!(seen_target, target, "server decoded the CONNECT target");
+        std::thread::sleep(Duration::from_millis(200));
+        let seen = seen.lock().unwrap().clone();
+        assert_eq!(seen, vec![(password_hash_hex("s3cret"), target)], "server saw the SHA-224 credential and target");
     }
 
     #[test]
     fn wrong_pin_is_rejected_before_any_credential_is_sent() {
-        let (addr, srv) = spawn_trojan_server();
+        let (addr, seen) = testserver::spawn("s3cret").unwrap();
         let mut pin = spki::spki_pin_sha256(loopback_cert_der()).unwrap();
         pin[0] ^= 1;
         let d = TrojanDialer::new(&addr.to_string(), "s3cret", "localhost", pin);
         let e = d.dial(Network::Tcp, "127.0.0.1:9").err().expect("pin mismatch must fail");
         assert!(e.to_string().to_lowercase().contains("pin"), "{e}");
-        drop(srv); // server thread ends when the client aborts; do not join (it asserts on the header)
+        assert!(seen.lock().unwrap().is_empty(), "no credential may reach a server whose pin mismatched");
     }
 }

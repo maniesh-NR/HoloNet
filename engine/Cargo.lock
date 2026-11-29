@@ -25,6 +25,8 @@ dependencies = [
  "holo-socks",
  "holo-ss",
  "holo-theme",
+ "holo-tls",
+ "holo-trojan",
  "holo-util",
 ]
 

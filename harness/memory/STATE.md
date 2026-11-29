@@ -1,5 +1,11 @@
 # HoloNet State Snapshot
 
+**2026-11-29 S2 driver (D-0040, stacked on PR #2):** Trojan over holo-tls is wired
+into `session.connect` (`holo-trojan`; SPKI `pin` required; connect-time pinned-handshake
+probe). Named e2e tests + real sing-box Trojan interop pass locally: workspace
+**217 passed / 0 failed / 28 ignored**, lock v3; NOT pushed-to-main / CI-unverified.
+Open: KeyUpdate receive, Trojan UDP, gate 0005 (may be convened), PR #2 owner decisions.
+
 **2026-11-28/29 addendum (claude.ai owner-directed sessions, z.ai cron paused;
 D-0038, D-0039; journals 2026-11-28-r05-tls-interop.md and
 2026-11-29-r05-ss-poly1305.md):** R-05 DELIVERED LOCALLY (2 commits on branch

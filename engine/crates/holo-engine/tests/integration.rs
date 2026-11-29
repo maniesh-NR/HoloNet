@@ -577,3 +577,120 @@ fn aes256gcm_profile_via_ipc_full_chain() {
 // keep unused-import lints happy for the BufReader helper used above
 #[allow(dead_code)]
 fn _touch(_r: &BufReader<TcpStream>) {}
+
+// ---------------------------------------------------------------------------
+// Trojan over holo-tls (S2 driver, binding condition 1):
+//   import (trojan:// link) -> session.connect -> SOCKS5 tunnel -> echo -> stats
+// ---------------------------------------------------------------------------
+
+fn trojan_pin_hex() -> String {
+    let pin = holo_tls::spki::spki_pin_sha256(holo_tls::server::loopback_cert_der()).unwrap();
+    pin.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn import_link_and_get_id(c: &mut IpcClient, link: &str, name: &str) -> String {
+    let imp = c
+        .request(
+            "configs.import",
+            &format!("{{\"kind\":\"auto\",\"data\":\"{}\"}}", link),
+        )
+        .unwrap();
+    assert!(imp.contains(name), "import: {imp}");
+    let list = c.request("profiles.list", "{}").unwrap();
+    let id_start = list.find("\"id\":\"").unwrap() + 6;
+    list[id_start..].split('"').next().unwrap().to_string()
+}
+
+#[test]
+fn full_chain_ipc_socks_trojan_upstream() {
+    let echo = spawn_echo();
+    let (tj, seen) = holo_trojan::testserver::spawn("integ-trojan-pw").unwrap();
+    let (addr, token, _engine, dir) = spawn_engine();
+    let mut c = IpcClient::connect(&addr, &token).unwrap();
+
+    let link = format!(
+        "trojan://integ-trojan-pw@127.0.0.1:{}?sni=localhost&pin={}#IntegTrojan",
+        tj.port(),
+        trojan_pin_hex()
+    );
+    let id = import_link_and_get_id(&mut c, &link, "IntegTrojan");
+    c.request("settings.set", "{\"values\":{\"proxy_listen\":\"127.0.0.1:0\"}}").unwrap();
+
+    // connect-time probe = a full pinned TLS handshake against the server
+    let st = c.request("session.connect", &format!("{{\"profileId\":\"{}\"}}", id)).unwrap();
+    assert!(st.contains("\"state\":\"connected\""), "state: {st}");
+
+    let stats0 = c.request("stats.get", "{}").unwrap();
+    let socks = stats0.split("\"socks\":\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    let mut conn = socks_connect(&socks, &format!("127.0.0.1:{echo}"));
+    let payload: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    conn.write_all(&payload).unwrap();
+    conn.flush().unwrap();
+    let back = read_n(&mut conn, payload.len());
+    assert_eq!(back, payload, "300 KB echoed through SOCKS -> trojan -> TLS 1.3 -> target");
+
+    // the relay thread bumps its counters just after the last write: poll briefly
+    let num = |stats: &str, key: &str| -> u64 {
+        stats.split(key).nth(1).unwrap().split(',').next().unwrap().parse().unwrap()
+    };
+    let mut stats = c.request("stats.get", "{}").unwrap();
+    for _ in 0..40 {
+        if num(&stats, "\"bytesIn\":") >= 300_000 && num(&stats, "\"bytesOut\":") >= 300_000 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        stats = c.request("stats.get", "{}").unwrap();
+    }
+    assert!(stats.contains("\"connections\":1"), "stats: {stats}");
+    assert!(
+        num(&stats, "\"bytesIn\":") >= 300_000 && num(&stats, "\"bytesOut\":") >= 300_000,
+        "stats: {stats}"
+    );
+
+    // the server saw the SHA-224 credential and the decoded target
+    assert_eq!(
+        seen.lock().unwrap().clone(),
+        vec![(holo_trojan::password_hash_hex("integ-trojan-pw"), format!("127.0.0.1:{echo}"))]
+    );
+
+    let st = c.request("session.disconnect", "{}").unwrap();
+    assert!(st.contains("\"state\":\"disconnected\""), "state: {st}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn trojan_connect_with_wrong_pin_fails_honestly_and_leaks_no_credential() {
+    let (tj, seen) = holo_trojan::testserver::spawn("integ-trojan-pw").unwrap();
+    let (addr, token, _engine, dir) = spawn_engine();
+    let mut c = IpcClient::connect(&addr, &token).unwrap();
+    let mut pin = trojan_pin_hex();
+    pin.replace_range(0..2, if pin.starts_with("00") { "01" } else { "00" });
+    let link = format!(
+        "trojan://integ-trojan-pw@127.0.0.1:{}?sni=localhost&pin={pin}#BadPin",
+        tj.port()
+    );
+    let id = import_link_and_get_id(&mut c, &link, "BadPin");
+    c.request("settings.set", "{\"values\":{\"proxy_listen\":\"127.0.0.1:0\"}}").unwrap();
+    // JSON-RPC errors come back as a normal response carrying an "error" member
+    let resp = c.request("session.connect", &format!("{{\"profileId\":\"{}\"}}", id)).unwrap();
+    let msg = resp.to_lowercase();
+    assert!(msg.contains("\"error\""), "a wrong pin must fail session.connect: {resp}");
+    assert!(msg.contains("trojan") && msg.contains("pin"), "error should name the pin: {resp}");
+    let st = c.request("state.get", "{}").unwrap();
+    assert!(st.contains("\"state\":\"error\""), "engine must report the error state: {st}");
+    assert!(!st.contains("\"state\":\"connected\""), "must not report connected: {st}");
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    assert!(seen.lock().unwrap().is_empty(), "no credential may reach a server whose pin mismatched");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn trojan_profile_without_pin_is_refused_with_a_clear_message() {
+    let (addr, token, _engine, dir) = spawn_engine();
+    let mut c = IpcClient::connect(&addr, &token).unwrap();
+    let id = import_link_and_get_id(&mut c, "trojan://pw@127.0.0.1:9?sni=localhost#NoPin", "NoPin");
+    let resp = c.request("session.connect", &format!("{{\"profileId\":\"{}\"}}", id)).unwrap();
+    assert!(resp.contains("\"error\""), "no pin -> refuse: {resp}");
+    assert!(resp.contains("pin") && resp.contains("SubjectPublicKeyInfo"), "{resp}");
+    let _ = std::fs::remove_dir_all(dir);
+}

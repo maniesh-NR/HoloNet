@@ -274,15 +274,7 @@ impl Engine {
         Ok(self.state())
     }
 
-    /// Start the protocol data plane for a profile. Shadowsocks AEAD is
-    /// live (v0.3.0); every other driver reports its milestone honestly.
-    fn start_data_plane(self: &Arc<Self>, profile: &Profile) -> Result<Box<ActiveSession>, String> {
-        if profile.driver != "shadowsocks" {
-            return Err(format!(
-                "holonet/{}: data plane is a milestone (v0.4+; docs/RESTORE.md) — live now: shadowsocks",
-                profile.driver
-            ));
-        }
+    fn shadowsocks_dialer(profile: &Profile) -> Result<Arc<dyn holo_proto::Dialer>, String> {
         let method_s = profile.params.get("method").cloned().unwrap_or_default();
         let password = profile.params.get("password").cloned().unwrap_or_default();
         let method = holo_ss::Method::parse(&method_s)
@@ -303,8 +295,48 @@ impl Engine {
             std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(3))
                 .map_err(|e| format!("ss: server {server} unreachable: {e}"))?;
         }
-        let dialer: Arc<dyn holo_proto::Dialer> =
-            Arc::new(holo_ss::SsDialer::new(&server, &password, method));
+        Ok(Arc::new(holo_ss::SsDialer::new(&server, &password, method)))
+    }
+
+    /// Trojan over the from-scratch holo-tls client (S2 driver).  Needs the
+    /// server certificate's SPKI SHA-256 as profile param `pin` (64 hex chars):
+    /// HoloNet pins instead of validating CA chains (no X.509 parser).
+    fn trojan_dialer(profile: &Profile) -> Result<Arc<dyn holo_proto::Dialer>, String> {
+        let password = profile.params.get("password").cloned().unwrap_or_default();
+        if password.is_empty() {
+            return Err("trojan: profile has no password".into());
+        }
+        let pin_hex = profile.params.get("pin").cloned().unwrap_or_default();
+        let pin = parse_pin_hex(&pin_hex).ok_or_else(|| {
+            "trojan: profile needs param `pin` = SHA-256 of the server certificate's SubjectPublicKeyInfo (64 hex chars; HoloNet pins instead of validating CA chains)".to_string()
+        })?;
+        // certificate name checked + sent as SNI: link `sni`, else the server host
+        let hostname = profile
+            .params
+            .get("sni")
+            .filter(|s| !s.is_empty())
+            .cloned()
+            .unwrap_or_else(|| profile.server.clone());
+        let server = format!("{}:{}", profile.server, profile.port);
+        let d = holo_trojan::TrojanDialer::new(&server, &password, &hostname, pin);
+        // connect-time probe: full pinned TLS handshake, so a wrong pin /
+        // hostname / unreachable server fails `session.connect` honestly
+        d.probe().map_err(|e| format!("trojan: server {server} not usable: {e}"))?;
+        Ok(Arc::new(d))
+    }
+
+    /// Start the protocol data plane for a profile. Shadowsocks AEAD is
+    /// live (v0.3.0); every other driver reports its milestone honestly.
+    fn start_data_plane(self: &Arc<Self>, profile: &Profile) -> Result<Box<ActiveSession>, String> {
+        let dialer: Arc<dyn holo_proto::Dialer> = match profile.driver.as_str() {
+            "shadowsocks" => Self::shadowsocks_dialer(profile)?,
+            "trojan" => Self::trojan_dialer(profile)?,
+            other => {
+                return Err(format!(
+                    "holonet/{other}: data plane is a milestone (v0.4+; docs/RESTORE.md) — live now: shadowsocks, trojan"
+                ))
+            }
+        };
         // local SOCKS listener from settings (proxy_listen), rate limit
         // (relay.max_rate_kbps, 0 = unlimited) — the paper-technique
         // shaping path: TokenBucket + DRR fairness across streams
@@ -723,6 +755,17 @@ impl IpcClient {
             return Ok(t);
         }
     }
+}
+
+fn parse_pin_hex(s: &str) -> Option<[u8; 32]> {
+    if s.len() != 64 || !s.is_ascii() {
+        return None;
+    }
+    let mut out = [0u8; 32];
+    for i in 0..32 {
+        out[i] = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).ok()?;
+    }
+    Some(out)
 }
 
 #[cfg(test)]

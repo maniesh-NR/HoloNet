@@ -44,6 +44,11 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 15 (2026-11-29, claude.ai, stacked on PR #2, D-0040): S2 driver delivered —
+Trojan over holo-tls wired into `session.connect` (holo-trojan; SHA-224 in holo-crypto;
+ClientConn::split). Local 217/0/28-ignored, lock v3; real sing-box Trojan interop 3/3.
+CI-unverified. Open: KeyUpdate receive, Trojan UDP, gate 0005.
+
 RUNS 13-14 (2026-11-28/29, claude.ai owner-directed, z.ai cron paused;
 D-0038, D-0039): real-peer interop. OpenSSL: NewSessionTicket now consumed,
 0x1302 no longer offered. shadowsocks-rust + sing-box: found a Poly1305 AEAD

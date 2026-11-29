@@ -49,7 +49,7 @@
    "docs/THREAT-MODEL.md"
   ],
   "updated": "2026-11-29",
-  "updated_by": "claude.ai session 2026-11-29 (R-05 holo-ss interop): +D-0039 +SES-2026-11-29 +GAP-poly1305-pad (closed) +3 test nodes; T-xchacha-interop/GAP-xchacha/T-tls-interop-openssl annotated."
+  "updated_by": "claude.ai session 2026-11-29 (S2 Trojan driver): +D-0040 +SES-2026-11-29b +holo-trojan +3 test nodes."
  },
  "nodes": [
   {
@@ -1873,6 +1873,68 @@
     "engine/crates/holo-ss/tests/interop_singbox.rs",
     ".github/workflows/ci.yml"
    ]
+  },
+  {
+   "id": "D-0040",
+   "type": "decision",
+   "label": "D-0040: S2 driver — Trojan over holo-tls wired into session.connect",
+   "status": "accepted",
+   "summary": "holo-trojan crate: SHA-224 credential, eager CONNECT header, SPKI-pinned TLS 1.3 (param pin required), connect-time pinned-handshake probe, ClientConn::split(); named e2e tests import->connect->tunnel->echo->stats; real sing-box Trojan inbound interop 3/3. Limits: TCP only, KeyUpdate receive open. Gate 0005 may be convened.",
+   "refs": [
+    "harness/memory/DECISIONS.md",
+    "harness/memory/sessions/2026-11-29-s2-trojan-driver.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-29b",
+   "type": "session",
+   "label": "claude.ai owner-directed session: S2 Trojan driver (stacked on PR #2)",
+   "status": "recorded",
+   "summary": "5 stacked commits: SHA-224, ClientConn::split, holo-trojan, engine wiring + importer pin, sing-box trojan interop + CI. Workspace 217/0/28-ignored, lock v3; not CI-verified.",
+   "refs": [
+    "harness/memory/sessions/2026-11-29-s2-trojan-driver.md"
+   ]
+  },
+  {
+   "id": "holo-trojan",
+   "type": "component",
+   "label": "holo-trojan: Trojan dialer over holo-tls",
+   "status": "live",
+   "summary": "TrojanDialer (Dialer impl), request_header/encode_target, probe(), doc-hidden testserver; used by holo-engine for driver=trojan.",
+   "refs": [
+    "engine/crates/holo-trojan/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-trojan-engine-e2e",
+   "type": "test",
+   "label": "engine e2e: import->connect->SOCKS->trojan->TLS->echo->stats (+wrong pin, missing pin)",
+   "status": "passing",
+   "summary": "holo-engine/tests/integration.rs: full_chain_ipc_socks_trojan_upstream, trojan_connect_with_wrong_pin_fails_honestly_and_leaks_no_credential, trojan_profile_without_pin_is_refused_with_a_clear_message.",
+   "refs": [
+    "engine/crates/holo-engine/tests/integration.rs"
+   ]
+  },
+  {
+   "id": "T-trojan-interop-singbox",
+   "type": "test",
+   "label": "holo-trojan vs real sing-box trojan inbound (3 ignored tests, Linux CI)",
+   "status": "passing",
+   "summary": "Pinned RSA handshake against Go crypto/tls, 300 KB multi-record echo, wrong-pin rejection.",
+   "refs": [
+    "engine/crates/holo-trojan/tests/interop_singbox.rs",
+    ".github/workflows/ci.yml"
+   ]
+  },
+  {
+   "id": "T-tls-split",
+   "type": "test",
+   "label": "holo-tls split halves (concurrent 200 KB echo, clean close_notify)",
+   "status": "passing",
+   "summary": "split_halves_echo_concurrently_and_close_cleanly in client.rs tests.",
+   "refs": [
+    "engine/crates/holo-tls/src/client.rs"
+   ]
   }
  ],
  "edges": [
@@ -2744,6 +2806,84 @@
    "src": "SES-2026-11-29",
    "rel": "authored",
    "dst": "T-ss-interop-singbox",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-29b",
+   "rel": "authored",
+   "dst": "D-0040",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-29b",
+   "rel": "implements",
+   "dst": "S2",
+   "note": "driver (binding condition 1)"
+  },
+  {
+   "src": "SES-2026-11-29b",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "D-0040",
+   "rel": "affects",
+   "dst": "holo-trojan",
+   "note": ""
+  },
+  {
+   "src": "D-0040",
+   "rel": "affects",
+   "dst": "holo-engine",
+   "note": "driver dispatch"
+  },
+  {
+   "src": "D-0040",
+   "rel": "affects",
+   "dst": "holo-tls",
+   "note": "split()"
+  },
+  {
+   "src": "D-0040",
+   "rel": "affects",
+   "dst": "holo-crypto",
+   "note": "SHA-224"
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "tested_by",
+   "dst": "T-trojan-engine-e2e",
+   "note": ""
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "tested_by",
+   "dst": "T-trojan-interop-singbox",
+   "note": ""
+  },
+  {
+   "src": "holo-tls",
+   "rel": "tested_by",
+   "dst": "T-tls-split",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-29b",
+   "rel": "authored",
+   "dst": "T-trojan-engine-e2e",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-29b",
+   "rel": "authored",
+   "dst": "T-trojan-interop-singbox",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-29b",
+   "rel": "authored",
+   "dst": "T-tls-split",
    "note": ""
   }
  ]

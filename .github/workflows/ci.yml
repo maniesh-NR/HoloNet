@@ -79,6 +79,12 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: |
           cargo test -p holo-ss --test interop_shadowsocks_rust --test interop_singbox -- --ignored --test-threads=1
+      # S2 driver (D-0040): holo-trojan (our TLS 1.3 client + Trojan framing)
+      # against a real sing-box Trojan inbound; needs the openssl CLI (cert).
+      - name: S2 interop (holo-trojan vs sing-box trojan inbound)
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          cargo test -p holo-trojan --test interop_singbox -- --ignored --test-threads=1
       - name: Tests (holo-socks)
         run: |
           cargo test -p holo-socks -- --nocapture --test-threads=1 > socks-test.log 2>&1 || true
