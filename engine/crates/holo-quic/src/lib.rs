@@ -12,13 +12,16 @@
 //!
 //! - `varint`     — the RFC 9000 §16 variable-length integer codec
 //!                  (layer 1, landed in this commit with its tests).
+//! - `header`     — the RFC 9000 §17 long/short header codecs + the
+//!                  receive-side packet-number window (layer 4; layers 2-3
+//!                  landed as holo-crypto `quic` packet-protection
+//!                  primitives and Initial secrets).
 //!
-//! Later layers (in order): frame codecs (§19), packet protection
-//! primitives on holo-crypto (RFC 9001 §5.4), initial secrets (§5.2),
-//! header codecs + packet-number window (§17), CRYPTO reassembly + CID
-//! aliasing (§5.1.1), loss recovery (RFC 9002 §6) over the seeded
-//! lossy-link harness, and the relay profile wiring through holo-engine.
+//! Later layers (in order): CRYPTO reassembly + CID aliasing (§5.1.1),
+//! loss recovery (RFC 9002 §6) over the seeded lossy-link harness, and
+//! the relay profile wiring through holo-engine.
 
+pub mod header;
 pub mod varint;
 
 /// Errors surfaced by the QUIC codec layers.

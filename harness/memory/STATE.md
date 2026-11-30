@@ -1,6 +1,26 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 21 — S3 layer 3 — initial secrets):
+Last updated: 2026-11-30 (UTC, run 22 — S3 layer 4 — headers + pn
+window): **S3 LAYER 4 LANDED in holo-quic** (new `header` module, which
+now carries the holo-crypto path dep): RFC 9000 §17 long-header codec
+(Initial/Handshake; fixed-bit + version + CID-length MUST rules
+fail-closed; 0-RTT parse-only reject; Retry out of profile), short-
+header 1-RTT codec (recipient-supplied DCID length), and the §17.1
+packet-number window (`PnWindow`) seeded from the FIRST received packet
+and decoded through holo-crypto's A.3 algorithm. 5 green tests over
+RFC 9001 A.2/A.3/A.5 fixtures (byte-exact; the A.5 hp mask is
+recomputed from key+sample and EQUALS the published `aefefe7d03`; the
+Handshake fixture is DERIVED from A.3 per §17.2.4 with the derivation
+documented — RFC 9001 A publishes no Handshake example).
+**Cargo.lock v3 held**: cargo 1.100 rewrote the lock to v4 on the dep
+addition; regenerated with `cargo +1.77.2` (v4 is unreadable by the CI
+1.77.2 floor). Run-20 defect fixed: `mod quic_tests` was missing
+`#[cfg(test)]`. Counts re-pinned **241 countable / 227 hermetic green /
+13 ignored** (README/ARCHITECTURE updated); graph 200/181 check green;
+MSRV green. NEXT: layer 5 (CRYPTO reassembly + SCID alias map), then
+layers 6-7 per the plan.
+
+Prior state: 2026-11-30 (UTC, run 21 — S3 layer 3 — initial secrets):
 **S3 LAYER 3 LANDED on holo-crypto** (`quic` module extended): RFC 9001
 §5.2 initial secrets — `INITIAL_SALT` (0x38762cf7…7f0a as a const),
 `initial_secret(dcid)` = HKDF-Extract(salt, DCID) = HMAC-SHA-256 used

@@ -5200,6 +5200,7 @@ pub mod quic {
     }
 }
 
+#[cfg(test)]
 mod quic_tests {
     use crate::from_hex;
     use crate::quic;

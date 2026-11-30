@@ -49,7 +49,7 @@
    "docs/THREAT-MODEL.md"
   ],
   "updated": "2026-11-30",
-  "updated_by": "run 21 (S3 layer 3: initial secrets): +T-quic-initial +SES-2026-11-30m; S3 layers 1-3 landed."
+  "updated_by": "run 22 (S3 layer 4: headers + pn window): +T-quic-header +SES-2026-11-30n; S3 layers 1-4 landed."
  },
  "nodes": [
   {
@@ -283,7 +283,7 @@
    "type": "stage",
    "label": "holo-quic (QUIC v1, client-relay profile)",
    "status": "in_progress",
-   "summary": "Rescoped: no 0-RTT/migration/qlog/v2; reuses holo-net CUBIC. Test plan PINNED before implementation (run 19, docs/S3-TEST-PLAN.md; A3-C3/A4-C3). Layer 1 (varint, 6 tests) landed run 19; layer 2 (packet-protection primitives on holo-crypto, 5 tests) landed run 20; layer 3 (initial secrets, 1 test) landed run 21; layers 4-7 next per the charter order.",
+   "summary": "Rescoped: no 0-RTT/migration/qlog/v2; reuses holo-net CUBIC. Test plan PINNED before implementation (run 19, docs/S3-TEST-PLAN.md; A3-C3/A4-C3). Layer 1 (varint, 6 tests) landed run 19; layer 2 (packet-protection primitives on holo-crypto, 5 tests) landed run 20; layer 3 (initial secrets, 1 test) landed run 21; layer 4 (header codecs + pn window, 5 tests) landed run 22; layers 5-7 next per the charter order.",
    "refs": [
     "harness/memory/ROADMAP.md"
    ]
@@ -1987,7 +1987,7 @@
    "type": "component",
    "label": "holo-quic — QUIC v1 client-relay profile (RFC 9000/9001/9221; S3)",
    "status": "in_progress",
-   "summary": "Client-relay profile ONLY: no 0-RTT, no connection migration, no qlog, no v2; reuses holo-net CUBIC. Layer order fixed by the charter amendment; each layer lands with its tests before the next starts. Layer 1 (varint, RFC 9000 §16) landed run 19 with 6 tests; acceptance = the pinned lossy-link 100 KB criteria + fixture byte-exact decode + 8 MB/64 MB relay regressions (docs/S3-TEST-PLAN.md).",
+   "summary": "QUIC v1 client-relay profile. Layer 1 varint (6 tests) run 19; layer 4 header codecs + pn window (RFC 9000 sec 17, 5 tests) run 22; layers 5-7 (CRYPTO reassembly + CID alias, loss recovery, relay profile) next. Acceptance = the pinned lossy-link 100 KB criteria + fixture byte-exact decode + 8 MB/64 MB relay regressions (docs/S3-TEST-PLAN.md).",
    "refs": [
     "engine/crates/holo-quic/src/lib.rs",
     "docs/S3-TEST-PLAN.md"
@@ -2051,6 +2051,26 @@
    "summary": "RFC 9001 §5.2 initial secrets + §5.1 key/iv/hp derivation landed on holo-crypto reusing tls13::hkdf_expand_label; 1 byte-exact A.1 vector test; caught+fixed a real PRK-vs-reexpand bug at write time; counts re-pinned 235→236 / 221→222; Cargo.lock v3 held.",
    "refs": [
     "harness/memory/sessions/2026-11-30-s3-layer3.md"
+   ]
+  },
+  {
+   "id": "T-quic-header",
+   "type": "test",
+   "label": "holo-quic header suite (5 tests: long Initial A.2/A.3 fixtures, derived Handshake fixture, short A.5 fixture, version/fixed-bit/CID fail-closed, pn window seeded from first packet)",
+   "status": "passing",
+   "summary": "Layer-4 regression pin: RFC 9000 sec 17 long/short header codecs fail-closed (VN + non-version-1 rejected, fixed bit, CID length > 20, 0-RTT parse-only reject, Retry out of profile, truncation at every field boundary); A.2/A.3/A.5 fixtures byte-exact (A.5 mask recomputed = published aefefe7d03); pn window seeded from the FIRST received packet, wrap at 2^62-1.",
+   "refs": [
+    "engine/crates/holo-quic/src/header.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30n",
+   "type": "session",
+   "label": "Run 22: S3 layer 4 — headers + pn window (holo-quic header module)",
+   "status": "recorded",
+   "summary": "RFC 9000 sec 17 long/short header codecs + pn window landed in holo-quic with 5 tests over RFC 9001 A.2/A.3/A.5 fixtures (+ a documented derived Handshake fixture); holo-quic gained its holo-crypto path dep; Cargo.lock v3 held by regenerating with cargo +1.77.2 after cargo 1.100 rewrote it to v4; run-20 defect fixed (missing #[cfg(test)] on mod quic_tests); counts re-pinned 236→241 / 222→227.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer4.md"
    ]
   }
  ],
@@ -3048,6 +3068,18 @@
    "rel": "authored",
    "dst": "holo-crypto",
    "note": "run-21 S3 layer-3 session: initial secrets + key derivation"
+  },
+  {
+   "src": "holo-quic",
+   "rel": "tested_by",
+   "dst": "T-quic-header",
+   "note": "layer-4 header suite (run 22)"
+  },
+  {
+   "src": "SES-2026-11-30n",
+   "rel": "authored",
+   "dst": "holo-quic",
+   "note": "run-22 S3 layer-4 session: header codecs + pn window"
   }
  ]
 }

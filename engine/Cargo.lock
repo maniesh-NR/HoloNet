@@ -41,6 +41,9 @@ version = "0.3.0"
 [[package]]
 name = "holo-quic"
 version = "0.3.0"
+dependencies = [
+ "holo-crypto",
+]
 
 [[package]]
 name = "holo-socks"

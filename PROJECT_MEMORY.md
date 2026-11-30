@@ -44,7 +44,22 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
-RUN 21 (2026-11-30, S3 layer 3 — initial secrets; roadmap stages pushed
+RUN 22 (2026-11-30, S3 layer 4 — headers + pn window; roadmap stages
+pushed as PRs): **S3 LAYER 4 LANDED in holo-quic** (new `header` module
++ holo-crypto path dep): RFC 9000 §17 long-header codec (Initial/
+Handshake, fail-closed on fixed bit/version/CID length; 0-RTT parse-only
+reject; Retry out of profile), short-header 1-RTT codec, and `PnWindow`
+(§17.1 window seeded from the FIRST received packet, decoded via
+holo-crypto's A.3 algorithm). 5 green tests over RFC 9001 A.2/A.3/A.5
+fixtures byte-exact (A.5 mask recomputed = published `aefefe7d03`;
+Handshake fixture derived from A.3 per §17.2.4, derivation documented).
+**Cargo.lock v3 held** — cargo 1.100 rewrote it to v4; regenerated with
+`cargo +1.77.2` (v4 unreadable by the CI 1.77.2 floor). Run-20 defect
+fixed: `mod quic_tests` missing `#[cfg(test)]`. Counts re-pinned 241
+countable / 227 green / 13 ignored; graph 200/181; MSRV green. NEXT:
+layer 5 (CRYPTO reassembly + SCID alias map), then layers 6-7.
+
+Prior objective — RUN 21 (2026-11-30, S3 layer 3 — initial secrets; roadmap stages pushed
 as PRs): **S3 LAYER 3 LANDED on holo-crypto** (`quic` module extended):
 RFC 9001 §5.2 initial secrets (`initial_secret(dcid)` =
 HKDF-Extract(0x38762cf7…7f0a, DCID) used DIRECTLY as the PRK — an

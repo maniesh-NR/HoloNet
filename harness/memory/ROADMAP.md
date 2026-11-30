@@ -495,7 +495,7 @@ the charter amended with measurable criteria BEFORE S3 starts):**
   Linux-only RSS-bounding regression over **64 MB** relayed asserting
   growth under the **D-0015 8 MB ceiling**.
 
-**S3 status (runs 19-21, 2026-11-30):** transition authority restored by
+**S3 status (runs 19-22, 2026-11-30):** transition authority restored by
 record 0008 (gate-0008 consensus ALL NON-BLOCK). The binding test plan
 was written BEFORE implementation per A3-C3/A4-C3: **docs/S3-TEST-PLAN.md**
 (pinned acceptance table, fixture policy, 7-layer order, named test
@@ -515,10 +515,14 @@ DCID) used directly as the PRK; client/server secrets via
 "client in"/"server in") + §5.1 "quic key"/"quic iv"/"quic hp"
 derivation reusing the tls13 HkdfLabel encoder (per A.1's published
 encodings the label field is "tls13 " + "quic key"); 1 green test with
-all 8 A.1 values byte-exact + a §5.1→§5.4 hp-mask cross-tie (counts
-235→236 / 221→222 re-pinned). NEXT: layer 4 headers (long/short header
-decode with pinned fixtures, version check fail-closed, pn window
-seeded from the first packet), then layers 5-7 per the order above.
+all 8 A.1 values byte-exact + a §5.1→§5.4 hp-mask cross-tie). LAYER 4
+(headers) LANDED run 22: RFC 9000 §17 long/short header codecs in
+holo-quic (fail-closed on fixed bit/version/CID length; 0-RTT parse-
+only reject; Retry out of profile) + `PnWindow` seeded from the FIRST
+received packet; 5 green tests over the A.2/A.3/A.5 fixtures byte-exact
+(holo-quic gains its holo-crypto dep; lock v3 held via cargo +1.77.2;
+counts 236→241 / 222→227 re-pinned). NEXT: layer 5 CRYPTO reassembly +
+SCID alias map (RFC 9000 §5.1.1), then layers 6-7 per the order above.
 
 **Rescoping note (progress review 0002, Green-R2): real QUIC stacks run
 3.7k–10.3k LOC with documented ongoing logic bugs (NDSS 2026); S3 is
