@@ -44,7 +44,23 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
-RUN 22 (2026-11-30, S3 layer 4 — headers + pn window; roadmap stages
+RUN 23 (2026-11-30, S3 layer 5 — CRYPTO reassembly + CID alias map;
+roadmap stages pushed as PRs): **S3 LAYER 5 LANDED in holo-quic** (new
+`crypto` + `cid` modules): RFC 9000 §19.6 CRYPTO frame parser (type
+0x06, truncation + offset-limit fail-closed) + §7.5 `CryptoBuffer`
+in-order reassembly from offset 0 (gap-held data never delivered
+early; byte-exact overlap conflicts fail closed as tamper; cap →
+CRYPTO_BUFFER_EXCEEDED) + §5.1.1/§19.15 `ScidAliasMap` (initial SCID
+seq 0; NEW_CONNECTION_ID length/retire-prior-to checks →
+FRAME_ENCODING_ERROR, CID reuse / out-of-order sequence →
+PROTOCOL_VIOLATION, exact duplicate idempotent, limit →
+CONNECTION_ID_LIMIT_ERROR). 3 green tests. Counts re-pinned 244
+countable / 230 green / 13 ignored; graph 202/183; lock v3. NEXT:
+layer 6 (loss recovery + the pinned lossy-link acceptance), then
+layer 7 (relay profile through holo-engine).
+
+Prior objective — RUN 22 (2026-11-30, S3 layer 4 — headers + pn
+window; roadmap stages
 pushed as PRs): **S3 LAYER 4 LANDED in holo-quic** (new `header` module
 + holo-crypto path dep): RFC 9000 §17 long-header codec (Initial/
 Handshake, fail-closed on fixed bit/version/CID length; 0-RTT parse-only

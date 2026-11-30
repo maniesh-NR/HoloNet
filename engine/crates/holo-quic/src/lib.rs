@@ -16,11 +16,16 @@
 //!                  receive-side packet-number window (layer 4; layers 2-3
 //!                  landed as holo-crypto `quic` packet-protection
 //!                  primitives and Initial secrets).
+//! - `crypto`     — CRYPTO frame parse + the §7.5 reassembly buffer
+//!                  (layer 5, dup/out-of-order safe, gap-held data never
+//!                  delivered).
+//! - `cid`        — the §5.1.1/§19.15 server-CID alias map (layer 5).
 //!
-//! Later layers (in order): CRYPTO reassembly + CID aliasing (§5.1.1),
-//! loss recovery (RFC 9002 §6) over the seeded lossy-link harness, and
-//! the relay profile wiring through holo-engine.
+//! Later layers (in order): loss recovery (RFC 9002 §6) over the seeded
+//! lossy-link harness, and the relay profile wiring through holo-engine.
 
+pub mod cid;
+pub mod crypto;
 pub mod header;
 pub mod varint;
 

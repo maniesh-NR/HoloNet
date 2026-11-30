@@ -49,7 +49,7 @@
    "docs/THREAT-MODEL.md"
   ],
   "updated": "2026-11-30",
-  "updated_by": "run 22 (S3 layer 4: headers + pn window): +T-quic-header +SES-2026-11-30n; S3 layers 1-4 landed."
+  "updated_by": "run 23 (S3 layer 5: CRYPTO reassembly + CID alias map): +T-quic-crypto-cid +SES-2026-11-30o; S3 layers 1-5 landed."
  },
  "nodes": [
   {
@@ -283,7 +283,7 @@
    "type": "stage",
    "label": "holo-quic (QUIC v1, client-relay profile)",
    "status": "in_progress",
-   "summary": "Rescoped: no 0-RTT/migration/qlog/v2; reuses holo-net CUBIC. Test plan PINNED before implementation (run 19, docs/S3-TEST-PLAN.md; A3-C3/A4-C3). Layer 1 (varint, 6 tests) landed run 19; layer 2 (packet-protection primitives on holo-crypto, 5 tests) landed run 20; layer 3 (initial secrets, 1 test) landed run 21; layer 4 (header codecs + pn window, 5 tests) landed run 22; layers 5-7 next per the charter order.",
+   "summary": "Rescoped: no 0-RTT/migration/qlog/v2; reuses holo-net CUBIC. Test plan PINNED before implementation (run 19, docs/S3-TEST-PLAN.md; A3-C3/A4-C3). Layer 1 (varint, 6 tests) run 19; layer 2 (packet-protection primitives, 5) run 20; layer 3 (initial secrets, 1) run 21; layer 4 (headers + pn window, 5) run 22; layer 5 (CRYPTO reassembly + CID alias map, 3) run 23; layers 6-7 next.",
    "refs": [
     "harness/memory/ROADMAP.md"
    ]
@@ -1987,7 +1987,7 @@
    "type": "component",
    "label": "holo-quic — QUIC v1 client-relay profile (RFC 9000/9001/9221; S3)",
    "status": "in_progress",
-   "summary": "QUIC v1 client-relay profile. Layer 1 varint (6 tests) run 19; layer 4 header codecs + pn window (RFC 9000 sec 17, 5 tests) run 22; layers 5-7 (CRYPTO reassembly + CID alias, loss recovery, relay profile) next. Acceptance = the pinned lossy-link 100 KB criteria + fixture byte-exact decode + 8 MB/64 MB relay regressions (docs/S3-TEST-PLAN.md).",
+   "summary": "QUIC v1 client-relay profile. Layer 1 varint (6 tests) run 19; layer 4 headers + pn window (5) run 22; layer 5 CRYPTO reassembly + CID alias map (3) run 23; layers 6-7 (loss recovery + the pinned lossy-link acceptance, relay profile) next. Acceptance = the pinned lossy-link 100 KB criteria + 8 MB/64 MB relay regressions (docs/S3-TEST-PLAN.md).",
    "refs": [
     "engine/crates/holo-quic/src/lib.rs",
     "docs/S3-TEST-PLAN.md"
@@ -2071,6 +2071,27 @@
    "summary": "RFC 9000 sec 17 long/short header codecs + pn window landed in holo-quic with 5 tests over RFC 9001 A.2/A.3/A.5 fixtures (+ a documented derived Handshake fixture); holo-quic gained its holo-crypto path dep; Cargo.lock v3 held by regenerating with cargo +1.77.2 after cargo 1.100 rewrote it to v4; run-20 defect fixed (missing #[cfg(test)] on mod quic_tests); counts re-pinned 236→241 / 222→227.",
    "refs": [
     "harness/memory/sessions/2026-11-30-s3-layer4.md"
+   ]
+  },
+  {
+   "id": "T-quic-crypto-cid",
+   "type": "test",
+   "label": "holo-quic layer-5 suite (3 tests: crypto reassembly out-of-order/dup offsets, gap reported not delivered, SCID alias map NEW_CONNECTION_ID)",
+   "status": "passing",
+   "summary": "Layer-5 regression pin: RFC 9000 sec 7.5 CRYPTO reassembly (in-order delivery from offset 0, each byte once; gap-held data never delivered; byte-exact conflict check fails closed on tamper; 64 KiB cap = CRYPTO_BUFFER_EXCEEDED; 2^62-1 offset limit) + sec 5.1.1/19.15 SCID alias map (SCID=seq 0, +1 sequence rule, idempotent duplicate frames, PROTOCOL_VIOLATION/FRAME_ENCODING_ERROR/CONNECTION_ID_LIMIT_ERROR mappings).",
+   "refs": [
+    "engine/crates/holo-quic/src/crypto.rs",
+    "engine/crates/holo-quic/src/cid.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30o",
+   "type": "session",
+   "label": "Run 23: S3 layer 5 — CRYPTO reassembly + CID alias map (holo-quic)",
+   "status": "recorded",
+   "summary": "CRYPTO frame parse + reassembly buffer and the server-CID alias map landed in holo-quic with 3 green tests; RFC 9000 sec 7.5/19.6/19.15/5.1.1 pinned verbatim; counts re-pinned 241→244 / 227→230; lock v3 held.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer5.md"
    ]
   }
  ],
@@ -3080,6 +3101,18 @@
    "rel": "authored",
    "dst": "holo-quic",
    "note": "run-22 S3 layer-4 session: header codecs + pn window"
+  },
+  {
+   "src": "holo-quic",
+   "rel": "tested_by",
+   "dst": "T-quic-crypto-cid",
+   "note": "layer-5 reassembly + alias suite (run 23)"
+  },
+  {
+   "src": "SES-2026-11-30o",
+   "rel": "authored",
+   "dst": "holo-quic",
+   "note": "run-23 S3 layer-5 session: CRYPTO reassembly + CID alias map"
   }
  ]
 }

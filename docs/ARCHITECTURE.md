@@ -50,7 +50,8 @@ engine/crates/
   holo-quic/     QUIC v1 client-relay profile (RFC 9000/9001/9221;
                  S3, in progress — test plan docs/S3-TEST-PLAN.md),
                  layer 1 varint codec (6 tests) + layer 4 header
-                 codecs + pn window (RFC 9000 §17, 5 tests)
+                 codecs + pn window (RFC 9000 §17, 5 tests) + layer 5
+                 CRYPTO reassembly + CID alias map (§7.5/§5.1.1, 3 tests)
   holo-socks/    RFC 1928/1929 SOCKS5 relay, DRR shaping (10 tests)
   holo-engine/   IPC server/client, theme bridge, live SS + trojan session
                  wiring, milestone errors (2 unit + 10 integration tests:

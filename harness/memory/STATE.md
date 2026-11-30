@@ -1,6 +1,27 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 22 — S3 layer 4 — headers + pn
+Last updated: 2026-11-30 (UTC, run 23 — S3 layer 5 — CRYPTO reassembly
++ CID alias map): **S3 LAYER 5 LANDED in holo-quic** (new `crypto` +
+`cid` modules): RFC 9000 §19.6 CRYPTO frame parser (type 0x06,
+truncation + offset-limit fail-closed) + §7.5 `CryptoBuffer`
+reassembly (in-order delivery from offset 0, each byte once;
+gap-held data never delivered early; byte-exact overlap conflicts
+fail closed as "conflicting CRYPTO data (tamper)"; cap check →
+CRYPTO_BUFFER_EXCEEDED; delivered-data duplicates return Duplicate —
+bytes are discarded on take, the TLS handshake hash catches
+corruption) + §5.1.1/§19.15 SCID alias map (`ScidAliasMap`: initial
+SCID = seq 0; NEW_CONNECTION_ID validation — CID length 1..=20 →
+FRAME_ENCODING_ERROR, retire_prior_to > sequence →
+FRAME_ENCODING_ERROR, same-sequence different CID/token and CID-value
+reuse and out-of-order sequence → PROTOCOL_VIOLATION, exact-duplicate
+frame idempotent, retire-prior-to high-water mark, limit →
+CONNECTION_ID_LIMIT_ERROR). 3 green tests. Counts re-pinned **244
+countable / 230 hermetic green / 13 ignored** (README/ARCHITECTURE
+updated); graph 202/183 check green; lock v3; MSRV green. NEXT:
+layer 6 (loss recovery + the pinned lossy-link acceptance), then
+layer 7 (relay profile through holo-engine).
+
+Prior state: 2026-11-30 (UTC, run 22 — S3 layer 4 — headers + pn
 window): **S3 LAYER 4 LANDED in holo-quic** (new `header` module, which
 now carries the holo-crypto path dep): RFC 9000 §17 long-header codec
 (Initial/Handshake; fixed-bit + version + CID-length MUST rules

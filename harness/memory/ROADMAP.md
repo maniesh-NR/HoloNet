@@ -495,7 +495,7 @@ the charter amended with measurable criteria BEFORE S3 starts):**
   Linux-only RSS-bounding regression over **64 MB** relayed asserting
   growth under the **D-0015 8 MB ceiling**.
 
-**S3 status (runs 19-22, 2026-11-30):** transition authority restored by
+**S3 status (runs 19-23, 2026-11-30):** transition authority restored by
 record 0008 (gate-0008 consensus ALL NON-BLOCK). The binding test plan
 was written BEFORE implementation per A3-C3/A4-C3: **docs/S3-TEST-PLAN.md**
 (pinned acceptance table, fixture policy, 7-layer order, named test
@@ -521,8 +521,19 @@ holo-quic (fail-closed on fixed bit/version/CID length; 0-RTT parse-
 only reject; Retry out of profile) + `PnWindow` seeded from the FIRST
 received packet; 5 green tests over the A.2/A.3/A.5 fixtures byte-exact
 (holo-quic gains its holo-crypto dep; lock v3 held via cargo +1.77.2;
-counts 236→241 / 222→227 re-pinned). NEXT: layer 5 CRYPTO reassembly +
-SCID alias map (RFC 9000 §5.1.1), then layers 6-7 per the order above.
+counts 236→241 / 222→227 re-pinned). LAYER 5 (CRYPTO reassembly + CID
+alias map) LANDED run 23: RFC 9000 §19.6 CRYPTO frame parser (type
+0x06, truncation + offset-limit fail-closed) + §7.5 `CryptoBuffer`
+in-order reassembly from offset 0 (each byte once; gap-held data never
+delivered early; byte-exact overlap conflicts fail closed as tamper;
+cap → CRYPTO_BUFFER_EXCEEDED) + §5.1.1/§19.15 `ScidAliasMap`
+(initial SCID = seq 0; NEW_CONNECTION_ID length/retire-prior-to
+checks → FRAME_ENCODING_ERROR, CID-value reuse / out-of-order
+sequence → PROTOCOL_VIOLATION, exact-duplicate frame idempotent,
+limit → CONNECTION_ID_LIMIT_ERROR); 3 green tests; counts 241→244 /
+227→230 re-pinned. NEXT: layer 6 (loss recovery + the pinned
+lossy-link acceptance), then layer 7 (relay profile through
+holo-engine).
 
 **Rescoping note (progress review 0002, Green-R2): real QUIC stacks run
 3.7k–10.3k LOC with documented ongoing logic bugs (NDSS 2026); S3 is
