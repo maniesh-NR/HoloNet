@@ -44,6 +44,10 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 16 (2026-11-30, claude.ai, D-0041): S3 is gate-blocked (stage-gate rule). Prepared the gate 0005
+dossier + A1-A4 reviewer prompts (`harness/adversarial/pending/`); did NOT convene (author is not
+independent) and wrote NO S3 code. Next: merge PR #2 -> #3, then convene gate 0005.
+
 RUN 15 (2026-11-29, claude.ai, stacked on PR #2, D-0040): S2 driver delivered —
 Trojan over holo-tls wired into `session.connect` (holo-trojan; SHA-224 in holo-crypto;
 ClientConn::split). Local 217/0/28-ignored, lock v3; real sing-box Trojan interop 3/3.
@@ -321,7 +325,7 @@ bignum/RSA~~ ALL DONE run 10.
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 3d25c3c - Gate 0005 (S2->S3) pre-gate package; S3 is gate-blocked (D-0041) (t, 2026-11-30)
+### Commit: 3f44b2c - memory: refresh PROJECT_MEMORY commit list (update_memory.py) (t, 2026-11-29)
 ### Commit: 5ac7e2a - S2 driver: Trojan over holo-tls wired into session.connect (D-0040) (t, 2026-11-29)
-### Commit: 2ce81aa - holo-trojan: Trojan dialer over holo-tls (SHA-224 credential, SOCKS5 target, eager header, pinned TLS); in-process e2e + header vectors; expose loopback fixture cert (t, 2026-11-29)
-### Commit: 85816d2 - holo-tls: ClientConn::split() into std Read/Write halves (shared write keys), close_notify on writer drop; concurrent echo test (t, 2026-11-29)
 ```
