@@ -648,9 +648,13 @@ fn poly_key(key: &[u8; 32], nonce: &[u8; 12]) -> [u8; 32] {
 fn mac_data(aad: &[u8], ct: &[u8]) -> Vec<u8> {
     let mut m = Vec::with_capacity(aad.len() + ct.len() + 32);
     m.extend_from_slice(aad);
-    m.extend(PAD16[aad.len() % 16..].iter().copied());
+    // pad16(x) = (16 - len(x) % 16) % 16 zero bytes — ZERO when already
+    // aligned (RFC 8439 §2.8).  The v0.3.0/v0.3.1 `PAD16[len % 16..]` appended
+    // a full 16 zero bytes at len % 16 == 0: wrong tag for empty AAD and for
+    // any 16-aligned AAD/ciphertext against every independent peer (HoloNet-SA-0002).
+    m.extend_from_slice(&PAD16[..(16 - aad.len() % 16) % 16]);
     m.extend_from_slice(ct);
-    m.extend(PAD16[ct.len() % 16..].iter().copied());
+    m.extend_from_slice(&PAD16[..(16 - ct.len() % 16) % 16]);
     m.extend_from_slice(&(aad.len() as u64).to_le_bytes());
     m.extend_from_slice(&(ct.len() as u64).to_le_bytes());
     m
@@ -1308,5 +1312,123 @@ mod tests {
         assert!(!ct_eq(b"abc", b"abd"));
         assert_eq!(to_hex(&[0x01, 0xff]), "01ff");
         assert_eq!(from_hex("01ff"), vec![0x01, 0xff]);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// R-05 regression: Poly1305 AEAD padding at 16-aligned lengths (HoloNet-SA-0002)
+// ---------------------------------------------------------------------------
+//
+// `mac_data` once appended a FULL 16 zero bytes when len(aad) or len(ct) was
+// a multiple of 16 (`PAD16[len % 16..]`).  RFC 8439's own vectors use a
+// 12-byte AAD and a 114-byte ciphertext — both unaligned — so they could not
+// see it, and every in-repo peer shared the bug.  Real peers (OpenSSL,
+// shadowsocks-rust) rejected: empty-AAD tags (all Shadowsocks chunks) and
+// ~1 in 16 TLS 1.3 ChaCha20 records.  These vectors come from independent
+// implementations and are chosen to hit the aligned cases.
+#[cfg(test)]
+mod poly1305_alignment_regression {
+    use super::*;
+
+    fn unhex(s: &str) -> Vec<u8> {
+        (0..s.len() / 2)
+            .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap())
+            .collect()
+    }
+
+    // (tcId, key, iv, aad, msg, ct||tag, valid) — Wycheproof chacha20_poly1305_test.json
+    // (C2SP/wycheproof, ivSize 96 / keySize 256); every `valid` row was also reproduced with
+    // Python `cryptography` (OpenSSL) before embedding.
+    const WYCHEPROOF: &[(u32, &str, &str, &str, &str, &str, bool)] = &[
+        (2, "80ba3192c803ce965ea371d5ff073cf0f43b6a2ab576b208426e11409c09b9b0", "4da5bf8dfd5852c1ea12379d", "", "", "76acb342cf3166a5b63c0c0ea1383c8d", true),
+        (34, "59d4eafb4de0cfc7d3db99a8f54b15d7b39f0acc8da69763b019c1699f87674a", "2fcb1b38a99e71b84740ad9b", "", "549b365af913f3b081131ccb6b825588", "e9110e9f56ab3ca483500ceabab67a13836ccabf15a6a22a51c1071cfa68fa0c", true),
+        (66, "e1731d5854e1b70cb3ffe8b786a2b3ebf0994370954757b9dc8c7bc5354634a3", "72cfd90ef3026ca22b7e6e6a", "", "b9c554cbc36ac18ae897df7beecac1dbeb4eafa156bb60ce2e5d48f05715e678", "ea29afa49d36e8760f5fe19723b9811ed5d519934a440f5081ac430b953b0e21222541af46b86533c6b68d2ff108a7ea", true),
+        (72, "5b1d1035c0b17ee0b0444767f80a25b8c1b741f4b50a4d3052226baa1c6fb701", "d61040a313ed492823cc065b", "", "d096803181beef9e008ff85d5ddc38ddacf0f09ee5f7e07f1e4079cb64d0dc8f5e6711cd4921a7887de76e2678fdc67618f1185586bfea9d4c685d50e4bb9a82", "9a4ef22b181677b5755c08f747c0f8d8e8d4c18a9cc2405c12bb51bb1872c8e8b877678bec442cfcbb0ff464a64b74332cf072898c7e0eddf6232ea6e27efe509ff3427a0f32fa566d9ca0a78aefc013", true),
+        (106, "cb5575f5c7c45c91cf320b139fb594237560d0a3e6f865a67d4f633f2c08f016", "1a6518f02ede1da6809266d9", "89cce9fb47441d07e0245a66fe8b778b", "623b7850c321e2cf0c6fbcc8dfd1aff2", "c84c9bb7c61c1bcb17772a1c500c5095dbadf7a5138ca03459a2cd65831e092f", true),
+        (110, "3937986af86dafc1ba0c4672d8abc46c207062682d9c264ab06d6c5807205130", "8df4b15a888c33286a7b7651", "ba446f6f9a0ced22450feb10737d9007fd69abc19b1d4d9049a5551e86ec2b37", "dc9e9eaf11e314182df6a4eba17aec9c", "605bbf90aeb974f6602bc778056f0dca38ea23d99054b46b42ffe004129d2204", true),
+        (114, "991ef9a9cffc46c3816766326bde6fc2ca046970be6f7f30dceaa725e27ff37c", "5ea95baaf3740ace298074e8", "151c0676d7d742b21482fd07bc9f7b28d312b321d9ee75f4c2024e0ec39ab26ba867208fbffae06ee730de05087b16da2463eff9ab4b70801e582ad3bf83616bb9a61ed60c3074088c0be67320e26089cfc25bdf8037432a2ba490643767492a83a511bd5718a3c07b35321b42dd4ac5da398ebfef5d65637c6748932ae27fe9", "c8144d069a953138f71a5c4550283e71", "7013d5dec5bb66d15d2ecc893ab5fba99651df2f9cf77b52966a0bae6e19c135", true),
+        (1, "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f", "070000004041424344454647", "50515253c0c1c2c3c4c5c6c7", "4c616469657320616e642047656e746c656d656e206f662074686520636c617373206f66202739393a204966204920636f756c64206f6666657220796f75206f6e6c79206f6e652074697020666f7220746865206675747572652c2073756e73637265656e20776f756c642062652069742e", "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b61161ae10b594f09e26a7e902ecbd0600691", true),
+        (5, "46f0254965f769d52bdb4a70b443199f8ef207520d1220c55e4b70f0fda620ee", "ab0dca716ee051d2782f4403", "91ca6c592cbcca53", "51", "c4168310ca45b1f7c66cad4e99e43f72b9", true),
+        (146, "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f", "000102030405060708090a0b", "000102", "", "f5409bb729039d0814ac514054323f44", false),
+        (147, "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f", "000102030405060708090a0b", "000102", "", "f6409bb729039d0814ac514054323f44", false),
+        (148, "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f", "000102030405060708090a0b", "000102", "", "74409bb729039d0814ac514054323f44", false),
+        (149, "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f", "000102030405060708090a0b", "000102", "", "f4419bb729039d0814ac514054323f44", false),
+        (150, "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f", "000102030405060708090a0b", "000102", "", "f4409b3729039d0814ac514054323f44", false),
+        (151, "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f", "000102030405060708090a0b", "000102", "", "f4409bb728039d0814ac514054323f44", false),
+    ];
+    // (key, nonce24, aad, msg, ct||tag) — libsodium crypto_aead_xchacha20poly1305_ietf_encrypt
+    // via PyNaCl (independent implementation; seed-7 pseudo-random inputs).
+    const XCHACHA_LIBSODIUM: &[(&str, &str, &str, &str, &str)] = &[
+        ("a54dca182530bb1d6d132cded6237b2ed91e3f721fcb1971174494d6493c9d5c", "3460be31201e69fedaa0eee8b9997f5c7c2999fdafe59325", "", "", "b86482ab7e364afdb270470f43c40ba3"),
+        ("3cd654af4dfad71427a0aeb3fee9232f8af2211f9ee491c5b10becb5563bfc1e", "6f93427ecbc8fe2955e5cd8e46dc8ed4b7c2764d2a5a4d76", "", "7706f85d8690024ad6bda3401be9c8cb", "14839676b6576deaf8e6ae5b112fd073dbe6507f8453841c41a9cdd4f20410dd"),
+        ("ccc935f6cd1f61226ae15338ae1a34004d33ba0d246ac04c81b1baf23e3bf9ee", "f5f79f2b4934af87f5520b69b94b0d982e85bb55b672a872", "", "637acd7466fcb60e0e8ff18463b0e4b2ba29703474f064ac68f700f5b02b3dc6", "7911baa3114bb14250875a9e36dcc4051f22045db04790c0a465e21765ba361fb1fae027a4291fad75fa0600ec7b3eb2"),
+        ("66f45bdeaa2ccaedcd2b5157410e4dee4af2b34f430a073447de636c0e806c95", "7ba684d6431fb5ead7424d09e15d024c5848f23d1fa6f736", "", "1d7f61", "2d45535cb92d569af69e7936d5d812f5b5ebb8"),
+        ("8d1532e70e20e2a6668de7f47e8467e546d53ec8e2a1257bdb256c9b3e4fbb49", "8146ef7030cbf9537252dcceadd764b6a32fbb09adeae109", "c4a997203975352b878b145c8a42d884", "cf4cfda72d8e1d5dd92589082d852a71", "5358cb8aa003a9228ffa6a6223b7e64d6a7bdf830d85bcf62014bbda8232f670"),
+        ("22873ee805add58942167a385286195c679f9c6994e45b8ab1098012070961f3", "7de436ddfdc99d6e75af6547cfb11b42072482dc531c2bc3", "907c9617eb", "5e5089e40186baa8a57d119e6fb65d00", "20d8f93886639a242a35a2174a59ef399af1ed40eff4d7d4234552ca3d52b3c0"),
+        ("abc32af38e667f022e872d49cc15c90b999b772b4fc7a6fd4c914a16db470875", "2b0f1544b835c0e719097dfa8701e9232f21f28126877869", "76ebfcc327f5931765274ba9829b4406f61ff889326ffa9492edeeee3c669f2b", "", "8df11a47ef0bac600f0a1d12f80c5eaa"),
+        ("f20894ea27e689c66b6b262e4886b8438f39ba76fef8c90c5101fbe6cf9a48d5", "b0c0a13da900a6adcb3d64069481be21c9c727b8db8c188f", "", "341a924c7f88dfa161bfdb0ecc682919d2e64692f8194157f1d4af90988285cf7a9af7c93d5552266afe70e7aae6da47627c2e59af2ea37abc84670ad3c4d36b", "432e635712fa12b746071ecc294ac36e6a5191e4fbdaa98df7cbc681285761b2c89301681246aec2d664c766c71c2eab255a69a4e040fa2b59a0cf0b7637f13ca3458083e05be482b0202d8c18d837b1"),
+        ("c08aad1fff8eb8406e2f8a7fc4cce4dd9f0b4110d9f2fa0025c8efe57f37724f", "4d37ea2b14004077139b4180df3932249962c6857200059a", "eb8ea17cf3787e0ed29d1c0b63", "ffd7298374d9bd74fc11add7b9ca6503952269fd669f6376ee71879737fd5f72f8d51c4ac91b6d0c48d41a1e5e", "29589822b28db3f660c3c010f71ba42186e3989d7f894f2203cddccbe8f7f19d95d98e5841d3e896e621680a149d63c983ad5c0fb0474e8b4cce4f5b4d"),
+    ];
+
+    #[test]
+    fn wycheproof_chacha20_poly1305_aligned_lengths() {
+        for &(id, key, iv, aad, msg, ct_tag, valid) in WYCHEPROOF {
+            let mut k = [0u8; 32];
+            k.copy_from_slice(&unhex(key));
+            let mut n = [0u8; 12];
+            n.copy_from_slice(&unhex(iv));
+            let (aad, msg, ct_tag) = (unhex(aad), unhex(msg), unhex(ct_tag));
+            if valid {
+                assert_eq!(
+                    aead_chacha20poly1305_encrypt(&k, &n, &aad, &msg),
+                    ct_tag,
+                    "tcId {id}: seal (aad {} B, msg {} B)",
+                    aad.len(),
+                    msg.len()
+                );
+                assert_eq!(
+                    aead_chacha20poly1305_decrypt(&k, &n, &aad, &ct_tag).as_deref(),
+                    Ok(msg.as_slice()),
+                    "tcId {id}: open"
+                );
+            } else {
+                assert!(
+                    aead_chacha20poly1305_decrypt(&k, &n, &aad, &ct_tag).is_err(),
+                    "tcId {id}: invalid vector must be rejected"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn xchacha20_poly1305_matches_libsodium_incl_empty_and_aligned_aad() {
+        for (i, &(key, nonce, aad, msg, ct_tag)) in XCHACHA_LIBSODIUM.iter().enumerate() {
+            let mut k = [0u8; 32];
+            k.copy_from_slice(&unhex(key));
+            let mut n = [0u8; 24];
+            n.copy_from_slice(&unhex(nonce));
+            let (aad, msg, ct_tag) = (unhex(aad), unhex(msg), unhex(ct_tag));
+            assert_eq!(
+                aead_xchacha20poly1305_encrypt(&k, &n, &aad, &msg),
+                ct_tag,
+                "libsodium vector {i}: seal"
+            );
+            assert_eq!(
+                aead_xchacha20poly1305_decrypt(&k, &n, &aad, &ct_tag).as_deref(),
+                Ok(msg.as_slice()),
+                "libsodium vector {i}: open"
+            );
+        }
+    }
+
+    #[test]
+    fn mac_data_pads_with_zero_bytes_when_already_aligned() {
+        // RFC 8439 §2.8: pad16(x) is (16 - len % 16) % 16 zero bytes.
+        let total = |a: usize, c: usize| mac_data(&vec![7u8; a], &vec![9u8; c]).len();
+        assert_eq!(total(0, 0), 16, "no padding at all, only the two length words");
+        assert_eq!(total(16, 16), 16 + 16 + 16, "aligned -> NO pad bytes");
+        assert_eq!(total(5, 16), 16 + 16 + 16, "5 -> 11 pad; 16 -> 0 pad");
+        assert_eq!(total(0, 3), 16 + 16, "3 -> 13 pad");
+        assert_eq!(total(32, 17), 32 + 32 + 16, "32 -> 0; 17 -> 15 pad");
     }
 }
