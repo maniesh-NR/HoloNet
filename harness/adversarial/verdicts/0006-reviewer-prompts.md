@@ -311,3 +311,17 @@ evidence above — verify each claim in the tree; do not trust this summary).
 Re-review the SAME scope as before plus the remediation; file your verdict
 exactly as specified. BLIND: do not read other reviewers' branches, PRs, or
 verdict files, and do not read record 0005's verdict transcriptions.
+
+## Launch history addendum — A2 non-response + re-launch
+
+- Launch 1: issue #14, assigned 2026-11-30T04:55:51Z, PR #19 opened
+  ("Initial plan" bootstrap 05:01:29Z) — then NO activity for >100 min
+  (no verdict file, no commits, no comments). Recorded as a
+  NON-RESPONSE at ~06:55Z. PR #19 left open; if a late verdict appears
+  it will be archived but the re-launch verdict governs.
+- Launch 2 (RE-LAUNCH): issue #21 created with the identical single-role
+  prompt + a re-launch preamble disclosing the non-response; assigned to
+  Copilot ~2026-11-30T06:55Z; base = vibe/s2-trojan-driver-102b70
+  @ b724183 (tip includes the pre-aggregation A4-C1/C3 commits —
+  aaa9f98 + 3c8e236 + 2cd6afa + b724183; the remediation commit remains
+  aaa9f98).
