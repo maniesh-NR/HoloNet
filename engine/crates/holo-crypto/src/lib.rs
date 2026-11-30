@@ -16,6 +16,8 @@
 //!   (RFC 8017 §8.1.2/§8.2.2/§9.1/§9.2) — over the hand-written `bignum`
 //!   module (little-endian u64 limbs, CIOS Montgomery multiplication)
 //! - OpenSSL `EVP_BytesToKey` (the classic Shadowsocks password KDF)
+//! - QUIC packet-protection primitives (RFC 9001 §5.4) + packet-number
+//!   window (RFC 9000 §17.1/A.2/A.3) — S3 layer 2, `quic` module
 //!
 //! Design notes for future sessions (the pitfalls that cost time before):
 //! - Poly1305 uses 3×u64 limbs with u128 schoolbook products and the
@@ -4965,5 +4967,374 @@ const FROZEN_SIG_PSS: &str = "    ca15871f1087474b089aa0ac7f5b318b6873a315310dfa
         let p = rsa_sign::sign_pss_sha256(&n, &d, &mhash, &from_hex(FROZEN_PSS_SALT)).unwrap();
         assert_eq!(p, from_hex(FROZEN_SIG_PSS), "PSS == Python ground truth");
         rsa::verify_pss_sha256(&n, &e, 32, &mhash, &p).unwrap();
+    }
+}
+
+// ---------------------------------------------------------------------------
+// QUIC packet-protection primitives (RFC 9001 §5.4, RFC 9000 §17.1/A.2/A.3)
+// ---------------------------------------------------------------------------
+
+/// QUIC packet-protection building blocks (S3 layer 2). These helpers are
+/// shared with holo-quic: header-protection mask derivation for the AES-based
+/// and ChaCha20-based schemes, the 16-byte ciphertext sample rule, header
+/// masking/unmasking, and the packet-number encode/decode window.
+pub mod quic {
+    /// Largest valid QUIC packet number (RFC 9000 §12.3: 2^62 - 1).
+    pub const MAX_PACKET_NUMBER: u64 = (1 << 62) - 1;
+
+    /// The 16-byte header-protection sample: the ciphertext bytes starting
+    /// 4 bytes past the start of the Packet Number field (RFC 9001 §5.4.2 —
+    /// when sampling, the Packet Number field is assumed to be 4 bytes long,
+    /// its maximum possible encoded length). Returns None when the packet is
+    /// truncated.
+    pub fn sample(packet: &[u8], pn_offset: usize) -> Option<[u8; 16]> {
+        let start = pn_offset.checked_add(4)?;
+        let end = start.checked_add(16)?;
+        if packet.len() < end {
+            return None;
+        }
+        let mut out = [0u8; 16];
+        out.copy_from_slice(&packet[start..end]);
+        Some(out)
+    }
+
+    /// AES-based header protection mask (RFC 9001 §5.4.3): the first 5 bytes
+    /// of AES-ECB(hp_key, sample). Accepts 16-, 24-, or 32-byte keys
+    /// (AES-128/192/256, as negotiated by the AEAD).
+    pub fn hp_mask_aes(hp_key: &[u8], sample: &[u8; 16]) -> [u8; 5] {
+        let mut block = *sample;
+        crate::aes::Aes::new(hp_key).encrypt_block(&mut block);
+        [block[0], block[1], block[2], block[3], block[4]]
+    }
+
+    /// ChaCha20-based header protection mask (RFC 9001 §5.4.4): the first 4
+    /// sample bytes are the block counter (interpreted little-endian), the
+    /// remaining 12 bytes are the nonce, and the mask is the first 5 keystream
+    /// bytes over five zero plaintext bytes.
+    pub fn hp_mask_chacha20(hp_key: &[u8; 32], sample: &[u8; 16]) -> [u8; 5] {
+        let counter = u32::from_le_bytes([sample[0], sample[1], sample[2], sample[3]]);
+        let mut nonce = [0u8; 12];
+        nonce.copy_from_slice(&sample[4..16]);
+        let ks = crate::chacha20::block(hp_key, counter, &nonce);
+        [ks[0], ks[1], ks[2], ks[3], ks[4]]
+    }
+
+    /// Packet Number field length encoded in an unprotected first byte:
+    /// the two least significant bits plus one (RFC 9000 §17.1).
+    pub fn pn_len(first_byte: u8) -> usize {
+        ((first_byte & 0x03) as usize) + 1
+    }
+
+    /// Remove header protection in place (RFC 9001 §5.5): unmask the first
+    /// byte (4 bits for a long header, 5 bits for a short header), read the
+    /// Packet Number length, unmask the Packet Number field, and return that
+    /// length. Returns None when the packet or the Packet Number field is
+    /// truncated. `mask` is the 5-byte value produced by one of the
+    /// hp_mask_* functions for the packet's sample.
+    pub fn remove_header_protection(
+        packet: &mut [u8],
+        pn_offset: usize,
+        mask: &[u8; 5],
+    ) -> Option<usize> {
+        let first = *packet.first()?;
+        let long = first & 0x80 == 0x80;
+        packet[0] ^= mask[0] & if long { 0x0f } else { 0x1f };
+        let n = pn_len(packet[0]);
+        let end = pn_offset.checked_add(n)?;
+        if packet.len() < end {
+            return None;
+        }
+        for i in 0..n {
+            packet[pn_offset + i] ^= mask[1 + i];
+        }
+        Some(n)
+    }
+
+    /// Apply header protection in place (RFC 9001 §5.4.1) — the exact inverse
+    /// of remove_header_protection. The first byte's header-form bit (0x80) is
+    /// never masked, so the long/short decision can be made before or after.
+    /// Returns None when the packet or the Packet Number field is truncated.
+    pub fn apply_header_protection(
+        packet: &mut [u8],
+        pn_offset: usize,
+        pn_len: usize,
+        mask: &[u8; 5],
+    ) -> Option<()> {
+        if !(1..=4).contains(&pn_len) {
+            return None;
+        }
+        let first = *packet.first()?;
+        let long = first & 0x80 == 0x80;
+        packet[0] ^= mask[0] & if long { 0x0f } else { 0x1f };
+        let end = pn_offset.checked_add(pn_len)?;
+        if packet.len() < end {
+            return None;
+        }
+        for i in 0..pn_len {
+            packet[pn_offset + i] ^= mask[1 + i];
+        }
+        Some(())
+    }
+
+    /// Smallest packet number encoding length (1–4 bytes) for sending `pn`
+    /// (RFC 9000 §17.1 + A.2 sample algorithm): the encoding must represent
+    /// more than twice the range between `largest_acked` and `pn`, i.e. twice
+    /// the number of contiguous unacknowledged packet numbers must fit in the
+    /// field. `None` means nothing in this number space has been acknowledged
+    /// yet (A.2: the range is then `pn + 1`). A retransmission at or below
+    /// `largest_acked` is outside A.2's scope; it uses the smallest length the
+    /// A.3 decode window can still reconstruct. Returns 4 when even the
+    /// 4-byte encoding cannot satisfy the rule.
+    pub fn packet_number_len(pn: u64, largest_acked: Option<u64>) -> usize {
+        for len in [1usize, 2, 3, 4] {
+            let hwin = 1u64 << (8 * len - 1);
+            let fits = match largest_acked {
+                None => pn + 1 < hwin,
+                Some(la) if pn > la => pn - la < hwin,
+                Some(la) => la - pn < hwin - 1,
+            };
+            if fits {
+                return len;
+            }
+        }
+        4
+    }
+
+    /// Encode a packet number for the wire (RFC 9000 §17.1/A.2): the smallest
+    /// valid length per packet_number_len, written big-endian into `out`.
+    /// Returns the number of bytes written (1–4).
+    pub fn encode_packet_number(
+        pn: u64,
+        largest_acked: Option<u64>,
+        out: &mut [u8; 4],
+    ) -> usize {
+        let n = packet_number_len(pn, largest_acked);
+        out[..n].copy_from_slice(&pn.to_be_bytes()[8 - n..]);
+        n
+    }
+
+    /// Reconstruct a full packet number from its truncated wire encoding
+    /// (RFC 9000 A.3, transcribed verbatim; i128 stands in for the
+    /// pseudocode's unbounded integers, with the same overflow/underflow
+    /// guards). `largest_pn` is the largest packet number successfully
+    /// processed in this number space (seeded from the first packet),
+    /// `truncated_pn` is the wire value, and `pn_nbits` is the field length in
+    /// bits (8/16/24/32).
+    pub fn decode_packet_number(largest_pn: u64, truncated_pn: u64, pn_nbits: u32) -> u64 {
+        let expected_pn = largest_pn as i128 + 1;
+        let pn_win = 1i128 << pn_nbits;
+        let pn_hwin = pn_win / 2;
+        let pn_mask = pn_win - 1;
+        let candidate_pn = (expected_pn & !pn_mask) | truncated_pn as i128;
+        if candidate_pn <= expected_pn - pn_hwin && candidate_pn < (1i128 << 62) - pn_win {
+            return (candidate_pn + pn_win) as u64;
+        }
+        if candidate_pn > expected_pn + pn_hwin && candidate_pn >= pn_win {
+            return (candidate_pn - pn_win) as u64;
+        }
+        candidate_pn as u64
+    }
+}
+
+mod quic_tests {
+    use crate::from_hex;
+    use crate::quic;
+
+    const CLIENT_HP: &str = "9f50449e04a0e810283a1e9933adedd2";
+    const SERVER_HP: &str = "c206b8d9b9f0f37644430b490eeaa314";
+    const CHACHA_HP: &str = "25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4";
+
+    #[test]
+    fn hp_aes128_mask_rfc9001_vectors() {
+        // RFC 9001 A.2 (client Initial, 4-byte pn): stated sample and mask.
+        let mask = quic::hp_mask_aes(&from_hex(CLIENT_HP), &from_hex("d1b1c98dd7689fb8ec11d242b123dc9b").try_into().unwrap());
+        assert_eq!(mask, [0x43, 0x7b, 0x9a, 0xec, 0x36]);
+
+        // RFC 9001 A.3 (server Initial, 2-byte pn): sample taken 4 bytes past
+        // pn_offset of the protected packet; the mask unmasks the packet back
+        // to its unprotected header c1...0001 (pn = 1).
+        let pkt = from_hex(
+            "cf000000010008f067a5502a4262b5004075c0d95a482cd0991cd25b0aac406a\
+             5816b6394100f37a1c69797554780bb38cc5a99f5ede4cf73c3ec2493a1839b3\
+             dbcba3f6ea46c5b7684df3548e7ddeb9c3bf9c73cc3f3bded74b562bfb19fb84\
+             022f8ef4cdd93795d77d06edbb7aaf2f58891850abbdca3d20398c276456cbc4\
+             2158407dd074ee",
+        );
+        let sample = quic::sample(&pkt, 18).unwrap();
+        let want: [u8; 16] = from_hex("2cd0991cd25b0aac406a5816b6394100").try_into().unwrap();
+        assert_eq!(sample, want);
+        let mask = quic::hp_mask_aes(&from_hex(SERVER_HP), &sample);
+        assert_eq!(mask, [0x2e, 0xc0, 0xd8, 0x35, 0x6a]);
+
+        // AES-256 hp key path: no Appendix A vector exists, so this expected
+        // value is computation-verified (Python cryptography AES-ECB), same
+        // policy as the varint vectors.
+        let mask = quic::hp_mask_aes(&from_hex(CHACHA_HP), &from_hex("5e5cd55c41f69080575d7999c25a5bfb").try_into().unwrap());
+        assert_eq!(mask, [0xe5, 0x8c, 0xee, 0xaf, 0x9d]);
+    }
+
+    #[test]
+    fn hp_chacha20_mask_rfc9001_vectors() {
+        // RFC 9001 A.5 (ChaCha20-Poly1305 short header, 3-byte pn). Counter =
+        // first 4 sample bytes little-endian; nonce = remaining 12 bytes.
+        let pkt = from_hex("4cfe4189655e5cd55c41f69080575d7999c25a5bfb");
+        let sample = quic::sample(&pkt, 1).unwrap();
+        let want: [u8; 16] = from_hex("5e5cd55c41f69080575d7999c25a5bfb").try_into().unwrap();
+        assert_eq!(sample, want);
+        let mask = quic::hp_mask_chacha20(&from_hex(CHACHA_HP).try_into().unwrap(), &sample);
+        assert_eq!(mask, [0xae, 0xfe, 0xfe, 0x7d, 0x03]);
+
+        // The mask unmasks the protected header to the unprotected one:
+        // 4c -> 42 (short header, 5 bits), pn fe4189 -> 00bff4.
+        let mut pkt = from_hex("4cfe4189655e5cd55c41f69080575d7999c25a5bfb");
+        let n = quic::remove_header_protection(&mut pkt, 1, &mask).unwrap();
+        assert_eq!(n, 3);
+        assert_eq!(pkt[0], 0x42);
+        assert_eq!(&pkt[1..4], &from_hex("00bff4")[..]);
+    }
+
+    #[test]
+    fn sample_is_taken_after_pn_field() {
+        // RFC 9001 A.2: 4-byte pn; the sample is the ciphertext starting at
+        // pn_offset + 4 = 22, i.e. the RFC's stated sample bytes.
+        let mut pkt = from_hex("c000000001088394c8f03e5157080000449e7b9aec34");
+        pkt.extend_from_slice(&from_hex(
+            "d1b1c98dd7689fb8ec11d242b123dc9bd8bab936b47d92ec356c0bab7df5",
+        ));
+        let sample = quic::sample(&pkt, 18).unwrap();
+        let want: [u8; 16] = from_hex("d1b1c98dd7689fb8ec11d242b123dc9b").try_into().unwrap();
+        assert_eq!(sample, want);
+
+        // RFC 9001 A.3: 2-byte pn. The sample still starts at pn_offset + 4,
+        // NOT at the start of the ciphertext (c0d95a48...), pinning the
+        // "packet number field assumed 4 bytes long" sampling rule.
+        let pkt = from_hex(
+            "cf000000010008f067a5502a4262b5004075c0d95a482cd0991cd25b0aac406a\
+             5816b6394100f37a1c69797554780bb38cc5a99f5ede4cf73c3ec2493a1839b3\
+             dbcba3f6ea46c5b7684df3548e7ddeb9c3bf9c73cc3f3bded74b562bfb19fb84\
+             022f8ef4cdd93795d77d06edbb7aaf2f58891850abbdca3d20398c276456cbc4\
+             2158407dd074ee",
+        );
+        let want: [u8; 16] = from_hex("2cd0991cd25b0aac406a5816b6394100").try_into().unwrap();
+        assert_eq!(quic::sample(&pkt, 18).unwrap(), want);
+        assert_ne!(pkt[20..36], quic::sample(&pkt, 18).unwrap());
+
+        // Truncated packets: fewer than 16 bytes at pn_offset + 4.
+        assert!(quic::sample(&pkt[..19], 18).is_none());
+        assert!(quic::sample(&pkt[..37], 18).is_none());
+        assert!(quic::sample(&pkt, usize::MAX - 8).is_none());
+    }
+
+    #[test]
+    fn pn_cipher_roundtrip_and_window_seed_first_packet() {
+        // RFC 9001 A.2: protect the client Initial header and restore it.
+        let unprotected = from_hex("c300000001088394c8f03e5157080000449e00000002");
+        let protected = from_hex("c000000001088394c8f03e5157080000449e7b9aec34");
+        let mut pkt = protected.clone();
+        pkt.extend_from_slice(&from_hex(
+            "d1b1c98dd7689fb8ec11d242b123dc9bd8bab936b47d92ec356c0bab7df5",
+        ));
+        let mask = quic::hp_mask_aes(
+            &from_hex(CLIENT_HP),
+            &quic::sample(&pkt, 18).unwrap(),
+        );
+
+        let n = quic::remove_header_protection(&mut pkt, 18, &mask).unwrap();
+        assert_eq!(n, 4);
+        assert_eq!(&pkt[..22], &unprotected[..]);
+
+        quic::apply_header_protection(&mut pkt, 18, n, &mask).unwrap();
+        assert_eq!(&pkt[..22], &protected[..]);
+
+        // The pn cipher is self-inverse only with the same mask: applying the
+        // wrong mask must not restore the unprotected header.
+        let mut pkt2 = protected.clone();
+        pkt2.extend_from_slice(&from_hex("d1b1c98dd7689fb8ec11d242b123dc9bd8bab936"));
+        let wrong = quic::hp_mask_aes(&from_hex(SERVER_HP), &quic::sample(&pkt2, 18).unwrap());
+        quic::remove_header_protection(&mut pkt2, 18, &wrong).unwrap();
+        assert_ne!(&pkt2[..22], &unprotected[..]);
+
+        // RFC 9000 §17.1: the decode window is seeded from the first packet
+        // successfully processed in the number space. The first packet here is
+        // the A.2 Initial (pn = 2, full 4-byte encoding decodes regardless of
+        // seed); it seeds largest_pn = 2, against which the next packet
+        // decodes.
+        assert_eq!(quic::decode_packet_number(0, 2, 32), 2);
+        let mut wire = [0u8; 4];
+        let n = quic::encode_packet_number(3, Some(2), &mut wire);
+        assert_eq!(n, 1);
+        assert_eq!(quic::decode_packet_number(2, wire[0] as u64, 8), 3);
+    }
+
+    #[test]
+    fn packet_number_len_minimal_and_window_edges() {
+        // Sender minimality (RFC 9000 §17.1): 1 byte only while the packet
+        // number is within 127 of the largest acknowledged; 128 away needs
+        // 2 bytes; the 2-/3-/4-byte boundaries likewise.
+        let cases: [(u64, u64, usize); 9] = [
+            (0xdeadbeef + 127, 0xdeadbeef, 1),
+            (0xdeadbeef + 128, 0xdeadbeef, 2),
+            (0xdeadbeef + 32767, 0xdeadbeef, 2),
+            (0xdeadbeef + 32768, 0xdeadbeef, 3),
+            (0xdeadbeef + 8388607, 0xdeadbeef, 3),
+            (0xdeadbeef + 8388608, 0xdeadbeef, 4),
+            (0xdeadbeef - 126, 0xdeadbeef, 1),
+            (0xdeadbeef - 127, 0xdeadbeef, 2),
+            (0xdeadbeef - 128, 0xdeadbeef, 2),
+        ];
+        for (pn, largest, want) in cases {
+            assert_eq!(quic::packet_number_len(pn, Some(largest)), want, "pn={pn} largest={largest}");
+        }
+
+        // Every encoding roundtrips through the A.3 decoder, including the
+        // window edges, and the encoder stays minimal at the boundaries.
+        for len in [1usize, 2, 3, 4] {
+            let hwin = 1u64 << (8 * len - 1);
+            for largest in [0u64, 1, 0x7f, 0x80, 0x3ff, 0xdeadbeef, 1 << 32, quic::MAX_PACKET_NUMBER - 3] {
+                for off in [0i64, 1, -1, hwin as i64 - 2, hwin as i64, hwin as i64 + 2] {
+                    let pn = (largest as i64 + off) as u64;
+                    if pn > quic::MAX_PACKET_NUMBER {
+                        continue;
+                    }
+                    let mut wire = [0u8; 4];
+                    let n = quic::encode_packet_number(pn, Some(largest), &mut wire);
+                    if off >= 1 << 31 {
+                        // Beyond the 4-byte window: not decodable by the peer;
+                        // the encoder must still emit the largest encoding.
+                        assert_eq!(n, 4, "len={len} largest={largest} off={off}");
+                        continue;
+                    }
+                    let mut trunc = 0u64;
+                    for b in &wire[..n] {
+                        trunc = (trunc << 8) | *b as u64;
+                    }
+                    assert_eq!(quic::decode_packet_number(largest, trunc, 8 * n as u32), pn,
+                        "len={len} largest={largest} off={off}");
+                }
+            }
+        }
+        // Full first window sweep for 1-byte encodings.
+        for pn in 0..=0x1ffu64 {
+            let mut wire = [0u8; 4];
+            let n = quic::encode_packet_number(pn, Some(0x100), &mut wire);
+            let trunc = wire[..n].iter().fold(0u64, |a, b| (a << 8) | *b as u64);
+            assert_eq!(quic::decode_packet_number(0x100, trunc, 8 * n as u32), pn);
+        }
+
+        // Wrap at the packet number limit: the last valid pn decodes from a
+        // 1-byte truncation against the second-to-last as largest.
+        let mut wire = [0u8; 4];
+        let n = quic::encode_packet_number(
+            quic::MAX_PACKET_NUMBER,
+            Some(quic::MAX_PACKET_NUMBER - 1),
+            &mut wire,
+        );
+        assert_eq!(n, 1);
+        assert_eq!(
+            quic::decode_packet_number(quic::MAX_PACKET_NUMBER - 1, wire[0] as u64, 8),
+            quic::MAX_PACKET_NUMBER
+        );
+        // A retransmitted early pn decodes across the window's lower edge.
+        assert_eq!(quic::decode_packet_number(0x0100, 0xf0, 8), 0x00f0);
     }
 }

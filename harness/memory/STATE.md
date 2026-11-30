@@ -1,6 +1,28 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 19 — S3 start: test plan first + layer 1
+Last updated: 2026-11-30 (UTC, run 20 — S3 layer 2 — packet-protection
+primitives): **S3 LAYER 2 LANDED on holo-crypto** (new `pub mod quic`):
+header protection RFC 9001 §5.4 (`hp_mask_aes` = first 5 bytes of
+AES-ECB(hp_key, sample); `hp_mask_chacha20` = ChaCha20(hp_key,
+counter=LE(sample[0..4]), nonce=sample[4..16]) first 5 bytes; sample =
+16 ciphertext bytes at pn_offset+4, AFTER the worst-case pn field;
+mask[0] masks 4 bits long / 5 bits short header, pn bytes XOR mask[1..])
++ RFC 9000 §17.1/A.2/A.3 packet-number window (`packet_number_len`/
+`encode_packet_number` with `Option<u64>` largest_acked,
+`decode_packet_number` transcribed verbatim from the A.3 pseudocode with
+i128 internals). 5 green tests (test-plan names): AES-HP masks A.2
+`437b9aec36` / A.3 `2ec0d8356a` (draft-era errata value discarded) +
+AES-256 cross-check, ChaCha20-HP A.5 `aefefe7d03` (BE-vs-LE counter
+settled by computation against RFC 8439 §2.4.2), sample-after-pn-field,
+pn-cipher roundtrip + first-packet window seeding, window edges incl.
+wrap at MAX_PACKET_NUMBER. Fixture bytes AEAD-verified (A.3 packet
+decrypts to the RFC plaintext; A.5 to `01`). Counts re-pinned
+**235 countable / 221 hermetic green / 13 ignored** (README/ARCHITECTURE
+updated); graph 196/177 check green; lock v3; MSRV green.
+NEXT: layer 3 (initial secrets, RFC 9001 §5.2 — all A.1 values pinned),
+then layers 4-7 per the plan.
+
+Prior state: 2026-11-30 (UTC, run 19 — S3 start: test plan first + layer 1
 varint): **S3 (holo-quic) STARTED per the charter's binding order.** The
 binding test plan docs/S3-TEST-PLAN.md was written BEFORE implementation
 (A3-C3/A4-C3): pinned acceptance (seed-42 LCG, 10% drop + 5% pairwise

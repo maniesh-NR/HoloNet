@@ -49,7 +49,7 @@
    "docs/THREAT-MODEL.md"
   ],
   "updated": "2026-11-30",
-  "updated_by": "run 19 (S3 start: test plan first + layer-1 varint): +holo-quic +T-quic-varint +SES-2026-11-30k; S3 status in_progress."
+  "updated_by": "run 20 (S3 layer 2: packet-protection primitives): +T-quic-pnprotect +SES-2026-11-30l; S3 layers 1-2 landed."
  },
  "nodes": [
   {
@@ -283,7 +283,7 @@
    "type": "stage",
    "label": "holo-quic (QUIC v1, client-relay profile)",
    "status": "in_progress",
-   "summary": "Rescoped: no 0-RTT/migration/qlog/v2; reuses holo-net CUBIC. Test plan PINNED before implementation (run 19, docs/S3-TEST-PLAN.md; A3-C3/A4-C3). Layer 1 (varint) landed with 6 tests; layers 2-7 next per the charter order.",
+   "summary": "Rescoped: no 0-RTT/migration/qlog/v2; reuses holo-net CUBIC. Test plan PINNED before implementation (run 19, docs/S3-TEST-PLAN.md; A3-C3/A4-C3). Layer 1 (varint, 6 tests) landed run 19; layer 2 (packet-protection primitives on holo-crypto, 5 tests) landed run 20; layers 3-7 next per the charter order.",
    "refs": [
     "harness/memory/ROADMAP.md"
    ]
@@ -634,7 +634,7 @@
    "type": "component",
    "label": "holo-crypto",
    "status": "live",
-   "summary": "ChaCha20/Poly1305/AEAD/XChaCha20/AES-256-GCM/SHA-2/HMAC/HKDF/EVP; 20 vector tests incl. draft-irtf-cfrg-xchacha-03 2.2.1/A.2.1/A.1.",
+   "summary": "ChaCha20/Poly1305/AEAD/XChaCha20/AES-256-GCM/SHA-2/HMAC/HKDF/EVP + QUIC packet-protection primitives (RFC 9001 sec 5.4 hp mask, RFC 9000 sec 17.1/A.3 pn window); RFC/NIST vector tests incl. draft-irtf-cfrg-xchacha-03 2.2.1/A.2.1/A.1 and RFC 9001 A.2/A.3/A.5.",
    "refs": [
     "engine/crates/holo-crypto"
    ]
@@ -2012,6 +2012,26 @@
    "refs": [
     "harness/memory/sessions/2026-11-30-s3-start.md"
    ]
+  },
+  {
+   "id": "T-quic-pnprotect",
+   "type": "test",
+   "label": "holo-crypto quic suite (5 tests: AES-HP masks A.2/A.3 + AES-256 cross-check, ChaCha20-HP mask A.5, sample-after-pn-field, pn cipher roundtrip + window seeding, pn len/window edges)",
+   "status": "passing",
+   "summary": "Layer-2 regression pin: RFC 9001 sec 5.4 header-protection masks byte-exact (A.2 437b9aec36, A.3 2ec0d8356a with the draft-era errata value discarded, A.5 aefefe7d03, AES-256 cross-check e58ceeaf9d); sample taken at pn_offset+4; pn cipher RFC 9000 A.3 decode + sec 17.1 window edges incl. wrap at MAX_PACKET_NUMBER.",
+   "refs": [
+    "engine/crates/holo-crypto/src/lib.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30l",
+   "type": "session",
+   "label": "Run 20: S3 layer 2 — packet-protection primitives (holo-crypto quic module)",
+   "status": "recorded",
+   "summary": "Header protection (RFC 9001 sec 5.4 AES/ChaCha20 5-byte mask, sample AFTER the pn field) + pn cipher (sec 5.4.1) + RFC 9000 sec 17.1/A.2/A.3 pn window landed on holo-crypto with 5 byte-exact vector tests; counts re-pinned 230→235 / 216→221; Cargo.lock v3 held.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer2.md"
+   ]
   }
  ],
  "edges": [
@@ -2984,6 +3004,18 @@
    "rel": "authored",
    "dst": "holo-quic",
    "note": "run-19 S3 start session: test plan + crate scaffold + layer 1"
+  },
+  {
+   "src": "holo-crypto",
+   "rel": "tested_by",
+   "dst": "T-quic-pnprotect",
+   "note": "layer-2 packet-protection suite (run 20)"
+  },
+  {
+   "src": "SES-2026-11-30l",
+   "rel": "authored",
+   "dst": "holo-crypto",
+   "note": "run-20 S3 layer-2 session: quic module + 5 vector tests"
   }
  ]
 }

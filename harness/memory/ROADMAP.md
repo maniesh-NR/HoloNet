@@ -495,7 +495,7 @@ the charter amended with measurable criteria BEFORE S3 starts):**
   Linux-only RSS-bounding regression over **64 MB** relayed asserting
   growth under the **D-0015 8 MB ceiling**.
 
-**S3 status (run 19, 2026-11-30):** transition authority restored by
+**S3 status (runs 19-20, 2026-11-30):** transition authority restored by
 record 0008 (gate-0008 consensus ALL NON-BLOCK). The binding test plan
 was written BEFORE implementation per A3-C3/A4-C3: **docs/S3-TEST-PLAN.md**
 (pinned acceptance table, fixture policy, 7-layer order, named test
@@ -504,10 +504,16 @@ recorded decision). LAYER 1 (varint, RFC 9000 §16) LANDED run 19:
 `engine/crates/holo-quic/src/varint.rs` (minimal encoder,
 declared-length-form decoder, truncation-safe) + 6 green tests (RFC §16
 example vectors byte-exact); `Tests (holo-quic)` CI step added; counts
-224→230 / 210→216 re-pinned (README/ARCHITECTURE/STATE). NEXT: layer 2
-packet-protection primitives on holo-crypto (header protection RFC 9001
-§5.4 AES/ChaCha20 5-byte mask, sample AFTER the pn field; pn cipher
-§5.4.1, RFC 9001 vectors), then layers 3-7 per the order above.
+224→230 / 210→216 re-pinned (README/ARCHITECTURE/STATE). LAYER 2
+(packet-protection primitives on holo-crypto) LANDED run 20: header
+protection RFC 9001 §5.4 (AES/ChaCha20 5-byte masks, sample AFTER the
+pn field at pn_offset+4, mask[0] 4/5-bit) + pn cipher §5.4.1 + RFC 9000
+§17.1/A.2/A.3 pn window; 5 green tests with byte-exact RFC 9001 A.2/A.3
+A.5 vectors (counts 230→235 / 216→221 re-pinned). NEXT: layer 3
+initial secrets on holo-crypto (RFC 9001 §5.2: HKDF-Expand-Label with
+the "quic key"/"quic iv"/"quic hp" labels, client/server Initial
+secrets from DCID + salt `38762cf7f55934b34d179ae6a4c80cadccbb7f0a`;
+all A.1 values pinned), then layers 4-7 per the order above.
 
 **Rescoping note (progress review 0002, Green-R2): real QUIC stacks run
 3.7k–10.3k LOC with documented ongoing logic bugs (NDSS 2026); S3 is

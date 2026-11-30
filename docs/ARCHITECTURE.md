@@ -26,8 +26,10 @@ engine/crates/
                  + non-security splitmix; entropy policy D-0008)
   holo-crypto/   ChaCha20/Poly1305/AEAD/XChaCha20/AES-256-GCM/SHA-2/HMAC/
                  HKDF/EVP_BytesToKey/BLAKE2s/X25519/AES-CFB128/TLS 1.3
-                 key schedule/bignum(CIOS Montgomery)+RSA verify —
-                 RFC/NIST vectors (64 test fns: 62 default + 2
+                 key schedule/bignum(CIOS Montgomery)+RSA verify/
+                 QUIC packet-protection primitives (RFC 9001 §5.4 hp
+                 mask + RFC 9000 §17.1 pn window) —
+                 RFC/NIST vectors (69 test fns: 67 default + 2
                  release-mode-ignored per D-0032)
   holo-theme/    Material You color engine (reference, 10 tests + goldens)
   holo-proto/    driver SPI: Params, Conn/Dialer/Driver/Registry

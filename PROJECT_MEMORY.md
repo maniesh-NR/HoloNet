@@ -44,7 +44,22 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
-RUN 19 (2026-11-30, S3 start — test plan first + layer 1; roadmap stages
+RUN 20 (2026-11-30, S3 layer 2 — packet-protection primitives; roadmap
+stages pushed as PRs): **S3 LAYER 2 LANDED on holo-crypto** (new `pub mod
+quic`): header protection RFC 9001 §5.4 (AES-ECB mask, ChaCha20 mask
+with LE counter + 12-byte nonce from the sample, sample at pn_offset+4,
+mask[0] 4/5-bit unmask, pn bytes XOR mask[1..]) + pn cipher §5.4.1 +
+RFC 9000 §17.1/A.2/A.3 packet-number window (encoder with `Option<u64>`
+largest_acked; decoder transcribed verbatim from A.3 with i128
+internals). 5 green tests, byte-exact vectors: A.2 `437b9aec36`, A.3
+`2ec0d8356a` (errata `a7823d4e4a` discarded as draft-era), A.5
+`aefefe7d03` (BE-vs-LE counter settled by computation vs RFC 8439
+§2.4.2), AES-256 cross-check `e58ceeaf9d`; A.3/A.5 fixture packets
+AEAD-verified to decrypt to the RFC plaintext. Counts re-pinned
+235 countable / 221 green / 13 ignored; graph 196/177; lock v3; MSRV
+green. NEXT: layer 3 (initial secrets, RFC 9001 §5.2), then layers 4-7.
+
+Prior objective — RUN 19 (2026-11-30, S3 start — test plan first + layer 1; roadmap stages
 pushed as PRs): **S3 (holo-quic) STARTED per the charter's binding
 order.** Binding test plan docs/S3-TEST-PLAN.md written BEFORE
 implementation (A3-C3/A4-C3): pinned acceptance (seed-42 LCG, 10% drop +
