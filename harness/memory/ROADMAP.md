@@ -539,9 +539,25 @@ LCG stream — MMIX recurrence mod 2^64, top-32-bit decision value,
 drop iff out % 100 < 10, reorder swap iff out % 100 < 5 within a
 200-datagram window — with seed-42 values independently recomputed in
 Python and pinned byte-exact); 6 named tests; landing target counts
-244→250 / 230→236. NEXT: layer 6 implementation (loss module +
-cfg(test) lossy-link harness), then layer 7 (relay profile through
-holo-engine).
+244→250 / 230→236. LAYER 6 (loss recovery + the pinned lossy link)
+LANDED run 25: holo-quic `loss` module — per-pn-space sent tracking,
+A.10 DetectAndRemoveLostPackets with the exact boundaries verbatim
+(time_sent <= lost_send_time; largest_acked >= pn + kPacketThreshold 3),
+loss delay max(9/8 * max(latest, smoothed), kGranularity 1 ms) with
+integer arithmetic, retransmit ONLY unacked ranges (acked ranges are
+never re-sent), §6.2 PTO (kInitialRtt 333 ms, exponential backoff,
+expiry never marks packets lost) — plus the test-only `lossy_link`
+harness (cfg(test)): MMIX LCG link (10% drop + 5% pairwise reorder per
+200-datagram window, decisions derived only from the seed) driving a
+full simulated client exchange (scripted handshake over the §5.2
+initial secrets, RFC 9001 §5.3/§5.4 packet protection with header
+protection samples padded per §5.4.2, IW10 in-flight cap, ACK piggy-
+backing, §4.1.2 key discards after the FIN transcript is acknowledged)
+— the seed-42 100 KB charter acceptance passes at 43 rounds with 14
+drops + 3 reorders observed and 13 ApplicationData retransmissions
+against the pinned 258 ceiling; 6 green tests; counts 244→250 /
+230→236 re-pinned. NEXT: layer 7 (relay profile through holo-engine
+integration tests).
 
 **Rescoping note (progress review 0002, Green-R2): real QUIC stacks run
 3.7k–10.3k LOC with documented ongoing logic bugs (NDSS 2026); S3 is

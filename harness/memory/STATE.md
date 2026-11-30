@@ -1,6 +1,39 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 24 — S3 layer 6 test plan): **THE
+Last updated: 2026-11-30 (UTC, run 25 — S3 layer 6 landed): **S3 LAYER 6
+LANDED in holo-quic** (new `loss` + `frames` modules + cfg(test)
+`lossy_link` harness): RFC 9002 §6/A loss engine on injected logical
+time — per-pn-space tracking, A.10 boundary semantics verbatim
+(`time_sent <= lost_send_time` and `largest_acked >= pn + 3` both fire
+on equality), loss delay `max(9/8 * max(latest, smoothed), 1 ms)` in
+integer arithmetic, §5.3 RTT estimation (Initial/Handshake samples
+ignore ack_delay), PTO (kInitialRtt = 333 ms, exponential backoff)
+never marks packets lost, retransmit ranges = lost packets' carried
+ranges MINUS already-acked data, `discard_space` for key drops;
+minimal RFC 9000 §19.3 ACK + §19.8 STREAM codecs in `frames.rs`; the
+pinned charter acceptance `lossy_link_seed42_100kb_handshake_and_stream`
+passed with the pinned seed-42 stream: 43 rounds, 14 drops, 3 reorders,
+client app retransmissions 13 vs the 258 ceiling, client_initial 2 (≤6),
+client_handshake 0 (≤3), server_initial 1 (≤3), server_handshake 3 (≤9),
+100 KB workload byte-exact by SHA-256. 5 bring-up defects found and
+fixed during harness bring-up (engine logic itself was correct):
+(1) recv keys built from the peer's initial secret, not own (§5.2);
+(2) AEAD AAD must include the unprotected PN field with ciphertext
+starting after it (§5.3); (3) CRYPTO delivery point advanced only via
+`crypto_rx.take()` after frame processing; (4) `newly_lost` was
+discarded — now queued for retransmit (was a data black hole);
+(5) FIN delivery + key discard ordering — client keys dropped only
+after the server ACKs the FIN (`fin_acked`); plus loss-engine test
+scenarios rewritten (packets marked "lost" were already ACKed or above
+largest_acked — `largest_newly_acked` became `Option<(u64, u64, bool)>`
+to fix a move error). 20 holo-quic tests green; counts re-pinned
+244→250 / 230→236 (README badge + count paragraph, ARCHITECTURE,
+STATE); graph +T-quic-loss/+SES-2026-11-30q (205/185), lock v3 held.
+NEXT: layer 7 (relay profile through holo-engine:
+quic_relay_throughput_8mb_debug_floor + quic_relay_memory_bounded_64mb),
+test plan first.
+
+Prior state: 2026-11-30 (UTC, run 24 — S3 layer 6 test plan): **THE
 LAYER 6 DETAILED PLAN WAS DRAFTED INTO docs/S3-TEST-PLAN.md BEFORE
 IMPLEMENTATION** (the binding test-plan-first rule): RFC 9002 loss
 detection pinned §6.1/§6.1.1 (kPacketThreshold = 3)/§6.1.2 (kTimeThreshold

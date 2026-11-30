@@ -49,7 +49,7 @@
    "docs/THREAT-MODEL.md"
   ],
   "updated": "2026-11-30",
-  "updated_by": "run 24 (S3 layer 6 test plan drafted): +SES-2026-11-30p; layer-6 detailed plan in docs/S3-TEST-PLAN.md; implementation next."
+  "updated_by": "run 25 (S3 layer 6 landed): +SES-2026-11-30q, +T-quic-loss; counts 244->250 / 230->236; next = layer 7 (relay profile through holo-engine)."
  },
  "nodes": [
   {
@@ -2103,6 +2103,28 @@
    "refs": [
     "harness/memory/sessions/2026-11-30-s3-layer6-test-plan.md"
    ]
+  },
+  {
+   "id": "SES-2026-11-30q",
+   "type": "session",
+   "label": "Run 25: S3 layer 6 — loss recovery + pinned lossy-link charter acceptance (holo-quic)",
+   "status": "recorded",
+   "summary": "RFC 9002 sec 6/A loss engine on injected logical time (A.10 boundary semantics verbatim, retransmit-only-unacked ranges, PTO never marks packets lost) + minimal ACK/STREAM codecs + the test-only MMIX-LCG lossy-link harness landed in holo-quic; the seed-42 100 KB charter acceptance passes at 43 rounds with 13 app retransmissions (ceiling 258); 6 green tests; counts re-pinned 244->250 / 230->236; lock v3 held.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer6.md"
+   ]
+  },
+  {
+   "id": "T-quic-loss",
+   "type": "test",
+   "label": "holo-quic layer-6 suite (6 tests: packet/time threshold boundaries, retransmit-only-unacked, LCG stream pin, lossy-link determinism, seed-42 100 KB charter acceptance)",
+   "status": "passing",
+   "summary": "Layer-6 regression pin: RFC 9002 sec 6.1.1/6.1.2/6.2 + Appendix A loss detection on injected logical time (boundary equalities verbatim, loss delay max(9/8*max(latest,smoothed), 1 ms), retransmit only unacked ranges, PTO expiry never marks packets lost) + the seeded MMIX-LCG lossy link (10% drop + 5% pairwise reorder per 200-datagram window) driving the full simulated client exchange; charter ceilings: app retransmissions <= 258, handshake spaces <= 3x ideal each.",
+   "refs": [
+    "engine/crates/holo-quic/src/loss.rs",
+    "engine/crates/holo-quic/src/lossy_link.rs",
+    "engine/crates/holo-quic/src/frames.rs"
+   ]
   }
  ],
  "edges": [
@@ -3129,6 +3151,12 @@
    "rel": "authored",
    "dst": "S3",
    "note": "run-24 session drafted the layer-6 detailed plan into docs/S3-TEST-PLAN.md"
+  },
+  {
+   "src": "holo-quic",
+   "rel": "tested_by",
+   "dst": "T-quic-loss",
+   "note": "layer-6 loss-recovery + lossy-link charter suite (run 25)"
   }
  ]
 }

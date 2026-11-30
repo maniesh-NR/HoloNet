@@ -52,6 +52,10 @@ engine/crates/
                  layer 1 varint codec (6 tests) + layer 4 header
                  codecs + pn window (RFC 9000 §17, 5 tests) + layer 5
                  CRYPTO reassembly + CID alias map (§7.5/§5.1.1, 3 tests)
+                 + layer 6 loss recovery on injected logical time
+                 (RFC 9002 §6/A) + the seeded lossy-link charter
+                 harness (test-only; 6 tests, retransmission ceilings
+                 pinned at 3× ideal)
   holo-socks/    RFC 1928/1929 SOCKS5 relay, DRR shaping (10 tests)
   holo-engine/   IPC server/client, theme bridge, live SS + trojan session
                  wiring, milestone errors (2 unit + 10 integration tests:

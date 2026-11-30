@@ -7,7 +7,7 @@
 [![Rust](https://img.shields.io/badge/engine-Rust%201.77%2B-orange.svg)](engine/Cargo.toml)
 [![Platforms](https://img.shields.io/badge/platforms-Win7%20%E2%80%93%2011%20%7C%20macOS%2010.15%2B%20%7C%20Linux%20%7C%20Android%208%2B-lightgrey.svg)](#platform-matrix)
 [![Crates](https://img.shields.io/badge/dependencies-0%20third--party%20crates-success.svg)](ATTRIBUTION.md)
-[![Tests](https://img.shields.io/badge/tests-244%20fns%2C%20230%20green%20Linux-brightgreen.svg)](#status--honesty)
+[![Tests](https://img.shields.io/badge/tests-250%20fns%2C%20236%20green%20Linux-brightgreen.svg)](#status--honesty)
 
 HoloNet pairs a Rust engine (`holonetd`) with native frontends: Flutter for
 Android, Kotlin Multiplatform (Compose) for macOS, and Qt 6/QML for Windows
@@ -60,9 +60,9 @@ Flutter (Android)   Compose (macOS)   Qt6/QML (Win+Linux)
   handshake for trojan), starts the local SOCKS listener from
   `proxy_listen`, and reports honest per-driver milestone errors for every
   protocol that is not live yet.
-- **244 countable test fns in-tree** (badge and totals updated at the S3
-  layer-5, run 23 — earlier "120/120" figures below are
-  HISTORICAL stage milestones, not the current count): 230 hermetic
+- **250 countable test fns in-tree** (badge and totals updated at the S3
+  layer-6, run 25 — earlier "120/120" figures below are
+  HISTORICAL stage milestones, not the current count): 236 hermetic
   tests pass + 13 `#[ignore]`d locally on Linux (2 release-mode-only
   crypto stress, 10 R-05 interop, 1 doc guard; macOS/Windows cfg-gated
   counts differ). History: 71 at v0.3.0 → 120 at the S1→S2 gate
@@ -84,7 +84,12 @@ Flutter (Android)   Compose (macOS)   Qt6/QML (Win+Linux)
   tests; lock v3 held via the 1.77.2 toolchain) → 244 at S3 layer-5
   (run 23: holo-quic `crypto` + `cid` modules — RFC 9000 §7.5 CRYPTO
   reassembly by offset, dup/out-of-order safe, gap-held data never
-  delivered; §5.1.1/§19.15 server-CID alias map; 3 tests). Run 14 landed the R-05 subprocess-oracle
+  delivered; §5.1.1/§19.15 server-CID alias map; 3 tests) → 250 at S3
+  layer-6 (run 25: holo-quic `loss` + test-only `lossy_link` — RFC 9002
+  §6/A loss detection on injected logical time, retransmit-only-unacked
+  ranges, PTO never marks packets lost; the pinned seed-42 lossy-link
+  charter acceptance passes at 43 rounds with 13 ApplicationData
+  retransmissions against the 258 ceiling; 6 tests). Run 14 landed the R-05 subprocess-oracle
   interop harness (`holo-ss/tests/interop.rs`, 10 `#[ignore]`d tests):
   the holo-ss SIP004 wire format is verified byte-for-byte against pinned
   shadowsocks-rust v1.25.0 and sing-box v1.14.6 release binaries in CI,
@@ -166,7 +171,7 @@ owner-held key is the recorded S7 packaging criterion.
 
 ```bash
 cd engine
-cargo test                        # 230 tests green on Linux + 13 #[ignore]d (2 release-only, 10 interop-oracle, 1 doc guard; macOS/Windows cfg-gated counts differ)
+cargo test                        # 236 tests green on Linux + 13 #[ignore]d (2 release-only, 10 interop-oracle, 1 doc guard; macOS/Windows cfg-gated counts differ)
 cargo build --release -p holonetd -p holonetctl
 ./target/release/holonetd &       # data dir + IPC token auto-created
 ./target/release/holonetctl theme dark     # the full M3 role map

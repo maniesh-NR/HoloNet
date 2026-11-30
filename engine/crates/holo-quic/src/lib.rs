@@ -20,14 +20,24 @@
 //!                  (layer 5, dup/out-of-order safe, gap-held data never
 //!                  delivered).
 //! - `cid`        — the §5.1.1/§19.15 server-CID alias map (layer 5).
+//! - `frames`     — the RFC 9000 §19.3 ACK and §19.8 STREAM codecs the
+//!                  loss path needs (layer 6; minimal fail-closed forms).
+//! - `loss`       — per-packet-number-space loss recovery, RFC 9002 §6
+//!                  + Appendix A pseudocode with INJECTED logical time
+//!                  and retransmit-only-unacked ranges (layer 6; the
+//!                  seeded lossy-link harness lives in `lossy_link`,
+//!                  test-only).
 //!
-//! Later layers (in order): loss recovery (RFC 9002 §6) over the seeded
-//! lossy-link harness, and the relay profile wiring through holo-engine.
+//! The remaining layer is the relay profile wiring through holo-engine.
 
 pub mod cid;
 pub mod crypto;
+pub mod frames;
 pub mod header;
+pub mod loss;
 pub mod varint;
+#[cfg(test)]
+mod lossy_link;
 
 /// Errors surfaced by the QUIC codec layers.
 #[derive(Debug, Clone, PartialEq, Eq)]
