@@ -47,6 +47,12 @@ Flutter (Android)   Compose (macOS)   Qt6/QML (Win+Linux)
   strict-fail anti-probing (opaque errors, oversized-length rejection,
   per-peer exponential backoff, delayed slow-close — CSPRNG-jittered
   randomization is staged in S1).
+  **Known issue in v0.3.0 and v0.3.1 (HoloNet-SA-0002, fixed in v0.3.2):** the two
+  ChaCha-family methods (`chacha20-ietf-poly1305`, `xchacha20-ietf-poly1305`) did NOT
+  interoperate with other Shadowsocks implementations (HoloNet-to-HoloNet worked;
+  `aes-256-gcm` was never affected). v0.3.2 fixes both and is tested against real
+  shadowsocks-rust and sing-box; v0.3.2 and earlier peers do not interoperate on those
+  two methods — upgrade both ends or use `aes-256-gcm`.
 - **holo-socks**: RFC 1928/1929 local SOCKS5 entry point whose relay is
   pooled (steady state allocates nothing: **64 MB relayed → RSS growth
   observed +88–376 KB; asserted bound < 8 MB (D-0015), Linux CI**) and DRR-fair
