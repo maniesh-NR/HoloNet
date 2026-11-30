@@ -44,6 +44,10 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 16 (2026-11-30, claude.ai, D-0041): S3 is gate-blocked (stage-gate rule). Prepared the gate 0005
+dossier + A1-A4 reviewer prompts (`harness/adversarial/pending/`); did NOT convene (author is not
+independent) and wrote NO S3 code. Next: merge PR #2 -> #3, then convene gate 0005.
+
 RUN 15 (2026-11-29, claude.ai, stacked on PR #2, D-0040): S2 driver delivered —
 Trojan over holo-tls wired into `session.connect` (holo-trojan; SHA-224 in holo-crypto;
 ClientConn::split). Local 217/0/28-ignored, lock v3; real sing-box Trojan interop 3/3.

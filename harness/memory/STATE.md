@@ -1,5 +1,8 @@
 # HoloNet State Snapshot
 
+**2026-11-30 (D-0041):** next stage S3 is GATE-BLOCKED; gate 0005 pre-gate package prepared
+(`harness/adversarial/pending/`), NOT convened; no S3 code. Action: merge PR #2 then #3, then convene 0005.
+
 **2026-11-29 S2 driver (D-0040, stacked on PR #2):** Trojan over holo-tls is wired
 into `session.connect` (`holo-trojan`; SPKI `pin` required; connect-time pinned-handshake
 probe). Named e2e tests + real sing-box Trojan interop pass locally: workspace

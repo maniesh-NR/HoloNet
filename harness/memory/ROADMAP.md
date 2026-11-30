@@ -375,6 +375,11 @@ it; both found by the OpenSSL interop harness (`holo-tls/tests/interop_openssl.r
 
 ## S3 — holo-quic: from-scratch QUIC v1 (RFC 9000/9001/9221)
 
+> **GATE-BLOCKED (2026-11-30, D-0041):** no S3 implementation until gate 0005 (S2->S3) has a
+> recorded verdict. Pre-gate package: `harness/adversarial/pending/0005-gate-dossier.md` +
+> `0005-reviewer-prompts-DRAFT.md`. Startability questions seeded there (missing RFC 9002,
+> loopback-only interop clause, holo-tls refactor dependency, pub(crate) AES, CUBIC provenance).
+
 Initial salt, header protection (AES / ChaCha 5-byte, sample after the pn
 field), pn decode window seeded from the FIRST packet, CRYPTO reassembly
 by offset, server flight in Handshake packets, SCID alias map. ~25 tests

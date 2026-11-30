@@ -680,3 +680,28 @@
   explicit error (RFC 8446 §4.6.3 receive is open); no ECH/SNI masking
   (cut at D-0033). S2 acceptance items are now met; **gate 0005 may be
   convened.**
+- **D-0041 (2026-11-30, owner-directed claude.ai session — S3 start is
+  GATE-BLOCKED; gate 0005 package prepared, NOT convened):** the owner asked
+  to continue with the next roadmap stage (S3, holo-quic). The stage-gate rule
+  (D-0036 item 3: no implementation past a gate without its record; gate 0004
+  closed S1->S2 only) means S3 may not start until gate 0005 has a recorded
+  verdict. This session cannot convene the gate honestly: the protocol needs
+  four fresh, blind reviewers (ADVERSARIAL.md A1-A4) and this author is not
+  independent of D-0038..D-0040; a self-run gate would be exactly the
+  rubber-stamp ADVERSARIAL.md exists to prevent. NO holo-quic code was written.
+  Delivered instead (docs only, under `harness/adversarial/pending/`, outside
+  the hash-audited `verdicts/` tree): `0005-gate-dossier.md` (evidence state,
+  S2 acceptance table claim->test->status, eight honest disclosures incl. the
+  Poly1305 defect that passed gate 0004 and shipped in v0.3.0/v0.3.1, carried
+  conditions, six S3-startability questions) and `0005-reviewer-prompts-DRAFT.md`
+  (A1-A4, 0004 format; fill the <<HEAD>>/<<RUN_ID>>/<<CONCLUSION>> placeholders,
+  send blind, archive verbatim as `verdicts/0005-reviewer-prompts.md` BEFORE
+  reading verdicts). Findings the dossier seeds for the panel: S3 acceptance
+  cites loss recovery but not RFC 9002; `holo-net::Cubic` cites a 2008 TCP
+  paper; holo-tls is TCP/record-bound (QUIC needs raw handshake messages,
+  exported secrets, quic_transport_parameters/ALPN); `holo-crypto::aes` is
+  `pub(crate)` so QUIC header protection needs a designed, audited export; the
+  S3 clause "no live-network interop claim" conflicts with this stage's
+  evidence that loopback-only acceptance missed three real defects. OWNER /
+  CRON ACTION: merge PR #2 then #3 (retarget), then convene gate 0005 from the
+  pending package (the z.ai cron can launch the four subagents).

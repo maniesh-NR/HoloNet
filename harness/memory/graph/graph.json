@@ -48,8 +48,8 @@
    "harness/adversarial/verdicts/",
    "docs/THREAT-MODEL.md"
   ],
-  "updated": "2026-11-29",
-  "updated_by": "claude.ai session 2026-11-29 (S2 Trojan driver): +D-0040 +SES-2026-11-29b +holo-trojan +3 test nodes."
+  "updated": "2026-11-30",
+  "updated_by": "claude.ai session 2026-11-30 (gate 0005 prep): +D-0041 +SES-2026-11-30."
  },
  "nodes": [
   {
@@ -1935,6 +1935,28 @@
    "refs": [
     "engine/crates/holo-tls/src/client.rs"
    ]
+  },
+  {
+   "id": "D-0041",
+   "type": "decision",
+   "label": "D-0041: S3 is gate-blocked; gate 0005 package prepared, not convened; no S3 code",
+   "status": "accepted",
+   "summary": "Stage-gate rule forbids S3 implementation before gate 0005; a self-run gate would be self-review. Delivered a dossier (evidence, acceptance table, disclosures, S3 startability questions) and A1-A4 reviewer prompts under harness/adversarial/pending/. Action: merge PR #2 then #3, then convene the gate.",
+   "refs": [
+    "harness/memory/DECISIONS.md",
+    "harness/adversarial/pending/0005-gate-dossier.md",
+    "harness/adversarial/pending/0005-reviewer-prompts-DRAFT.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30",
+   "type": "session",
+   "label": "claude.ai owner-directed session: S3 gate-blocked -> gate 0005 prep package",
+   "status": "recorded",
+   "summary": "Declined to start holo-quic past an unheld gate or to self-run the gate; wrote the dossier and reviewer prompts; verified three facts cited in them; no S3 code.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-gate0005-prep.md"
+   ]
   }
  ],
  "edges": [
@@ -2885,6 +2907,24 @@
    "rel": "authored",
    "dst": "T-tls-split",
    "note": ""
+  },
+  {
+   "src": "SES-2026-11-30",
+   "rel": "authored",
+   "dst": "D-0041",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-30",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": "gate-0005 preparation"
+  },
+  {
+   "src": "D-0041",
+   "rel": "affects",
+   "dst": "S3",
+   "note": "start blocked until gate 0005"
   }
  ]
 }
