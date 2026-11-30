@@ -11,9 +11,10 @@
 //! > Transcript-Hash(M1, M2, ... Mn) = Hash(M1 || M2 || ... || Mn)
 //!
 //! The hash is SHA-256 for every cipher suite HoloNet offers
-//! (TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384 uses SHA-384 — the
-//! SHA-256 variant implemented here covers the mandatory-to-implement suite
-//! and the RFC 8448 traces).
+//! (TLS_AES_128_GCM_SHA256, TLS_CHACHA20_POLY1305_SHA256). 0x1302 formally
+//! requires SHA-384 and is deliberately NOT offered — a SHA-256-schedule
+//! 0x1302 would be non-interoperable with every compliant peer (gate-0005
+//! A2-C1).
 //!
 //! RFC 8446 §4.4.1 (lines 3489-3498) also defines the HelloRetryRequest
 //! synthetic `message_hash` replacement message:

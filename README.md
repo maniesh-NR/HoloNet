@@ -7,7 +7,7 @@
 [![Rust](https://img.shields.io/badge/engine-Rust%201.77%2B-orange.svg)](engine/Cargo.toml)
 [![Platforms](https://img.shields.io/badge/platforms-Win7%20%E2%80%93%2011%20%7C%20macOS%2010.15%2B%20%7C%20Linux%20%7C%20Android%208%2B-lightgrey.svg)](#platform-matrix)
 [![Crates](https://img.shields.io/badge/dependencies-0%20third--party%20crates-success.svg)](ATTRIBUTION.md)
-[![Tests](https://img.shields.io/badge/tests-120-green-brightgreen.svg)](#status--honesty)
+[![Tests](https://img.shields.io/badge/tests-224%20fns%2C%20210%20green%20Linux-brightgreen.svg)](#status--honesty)
 
 HoloNet pairs a Rust engine (`holonetd`) with native frontends: Flutter for
 Android, Kotlin Multiplatform (Compose) for macOS, and Qt 6/QML for Windows
@@ -60,18 +60,19 @@ Flutter (Android)   Compose (macOS)   Qt6/QML (Win+Linux)
   handshake for trojan), starts the local SOCKS listener from
   `proxy_listen`, and reports honest per-driver milestone errors for every
   protocol that is not live yet.
-- **120/120 tests green** (71 at v0.3.0 plus gate-0001 hardening tests
-  plus the S1 hardening items plus the run-8 XChaCha standardization
-  plus the run-9 BLAKE2s primitive plus the run-10 S1b crypto batch
-  (X25519 / AES-CFB128 / TLS 1.3 key schedule / bignum+RSA verify) —
-  stage-2 tree CI-verified run 45491740796: 120 Linux / 119 macOS /
-  119 Windows, cfg-gated counts differ; the gate-0004 closure push
-  adds one RSA exponent-validation test — expected 121/120/120, CI
-  rides that push) plus the S2 trojan driver (SHA-224, holo-tls split
-  halves, holo-trojan framing + loopback e2e, `session.connect` wiring) —
-  210 countable tests in-tree, CI-verified by the run-13/14 pushes;
-  run 14 additionally landed the R-05 subprocess-oracle interop harness
-  (`holo-ss/tests/interop.rs`, 10 `#[ignore]`d tests, 221 countable total):
+- **224 countable test fns in-tree** (badge and totals updated at the
+  gate-0005 remediation, A1-C1 — earlier "120/120" figures below are
+  HISTORICAL stage milestones, not the current count): 210 hermetic
+  tests pass + 13 `#[ignore]`d locally on Linux (2 release-mode-only
+  crypto stress, 10 R-05 interop, 1 doc guard; macOS/Windows cfg-gated
+  counts differ). History: 71 at v0.3.0 → 120 at the S1→S2 gate
+  (CI-verified run 45491740796: 120 Linux / 119 macOS / 119 Windows)
+  → 221 with the S2 trojan driver (SHA-224, holo-tls split halves,
+  holo-trojan framing + loopback e2e, `session.connect` wiring,
+  CI-verified by the run-13/14 pushes) → 224 at the gate-0005
+  remediation (+1 trojan parser-truncation test, +2 trojan/TLS
+  throughput/RSS regressions). Run 14 landed the R-05 subprocess-oracle
+  interop harness (`holo-ss/tests/interop.rs`, 10 `#[ignore]`d tests):
   the holo-ss SIP004 wire format is verified byte-for-byte against pinned
   shadowsocks-rust v1.25.0 and sing-box v1.14.6 release binaries in CI,
   both directions × {chacha20-ietf-poly1305, xchacha20-ietf-poly1305,
@@ -152,7 +153,7 @@ owner-held key is the recorded S7 packaging criterion.
 
 ```bash
 cd engine
-cargo test                        # 120 tests on Linux (119 macOS / 119 Windows — cfg-gated; CI-verified run 45491740796)
+cargo test                        # 210 tests green on Linux + 13 #[ignore]d (2 release-only, 10 interop-oracle, 1 doc guard; macOS/Windows cfg-gated counts differ)
 cargo build --release -p holonetd -p holonetctl
 ./target/release/holonetd &       # data dir + IPC token auto-created
 ./target/release/holonetctl theme dark     # the full M3 role map

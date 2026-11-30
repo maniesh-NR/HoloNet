@@ -43,7 +43,29 @@ The pieces below are the REST of the original engine, captured in detail
 for future sessions — each was debugged to green in the earlier sessions,
 pitfalls included.
 
-## Previously built & tested (rebuild in this order)
+## Status classification (gate-0005 remediation, A4-C4)
+
+"Previously built & tested" below is a HISTORICAL claim about sessions
+whose tree no longer exists; it is NOT evidence that any component is
+present or verified in this repository. Present-tree evidence is only
+what `engine/` contains today with its CI-run test results:
+
+| Component | Status in THIS tree |
+|---|---|
+| holo-crypto core + extensions (BLAKE2s, X25519, AES-CFB128, TLS 1.3 schedule, bignum/RSA verify, SHA-224) | PRESENT — in-tree, CI-verified |
+| holo-tls (TLS 1.3 client, SPKI pinning, loopback server) | PRESENT — in-tree, CI-verified |
+| holo-trojan (trojan-gfw over holo-tls) | PRESENT — in-tree, CI-verified |
+| holo-config importers (7 share-link schemes) | PRESENT — in-tree, CI-verified; the REST of S4 (Clash YAML, V2Ray/sing-box JSON, WireGuard INI) is REBUILD PLAN — ABSENT |
+| holo-quic | ABSENT — historical rebuild plan only; no source, no verification artifacts in this repo |
+| holo-provider | ABSENT — historical rebuild plan only; no source, no verification artifacts in this repo |
+| System crates (bonding, DNS/adblock, killswitch, split tunnel, TUN, platform classification, Salamander) | ABSENT — historical rebuild plan only; no source, no verification artifacts in this repo |
+| Frontends + packaging (Flutter/KMP/Qt ports, flatpak/AppImage/NSIS) | PARTIAL — Material You settings/ports in-tree; packaging CI ABSENT |
+
+Absent components stay classified as rebuild work until their source and
+verification evidence are restored in-tree; gate records must not treat
+the historical build claims as shipped evidence.
+
+## Previously built & tested (rebuild in this order — HISTORICAL descriptions of the pre-recycle sessions, not the current tree)
 
 1. **holo-crypto (extensions)** — BLAKE2s/b (RFC 7693 — ROTR not ROTL!),
    TLS 1.3 ExpandLabel, AES-CFB, X25519 (RFC 7748; a24 = 121665, invert
@@ -53,7 +75,9 @@ pitfalls included.
    0x1301/02/03, HRR cookie, RSA CertVerify (PKCS#1 v1.5 + PSS via a
    bignum with CIOS Montgomery — remember the final carry limb), SPKI
    pinning, SNI masking, hostname match, in-crate loopback server with an
-   embedded RSA-2048 cert. ~18 tests.
+   embedded RSA-2048 cert. ~18 tests. (HISTORICAL — the current tree's
+   holo-tls offers 0x1301/0x1303 only: 0x1302 was removed at the gate-0005
+   remediation (A2-C1) and SNI masking was CUT by D-0033.)
 3. **holo-quic** — from-scratch QUIC v1 (RFC 9000/9001/9221): Initial salt
    38762cf7f55934b34d179ae6a4c80cadccbb7f0a; header protection (AES mask /
    ChaCha 5-byte, sample after the pn field); pn decode window seeded from

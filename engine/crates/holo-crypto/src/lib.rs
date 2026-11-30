@@ -1987,6 +1987,158 @@ pub mod rsa {
 }
 
 
+
+// ---------------------------------------------------------------------------
+// Workspace grep-audit — record-0003 A2-C4 mechanical enforcement (cfb half)
+// ---------------------------------------------------------------------------
+
+/// The raw CFB128 primitive must stay private (record-0003 A2-C4: raw CFB
+/// encrypt/decrypt types are not pub outside the authenticated wrapper
+/// module). Compile-failure half: `cfb128` and its functions are
+/// `pub(crate)` in this single-file crate, so no other crate can name them
+/// at all. This test is the audit half: ANY `cfb` reference (case-
+/// insensitive) in any other workspace .rs file fails CI. When the pub
+/// authenticated wrapper arrives, its consumer files extend ALLOWLIST
+/// below — each entry with a justification comment and a DECISIONS.md
+/// record, the visible journaled path (same pattern as holo-util's
+/// rand_split_audit, gate-0001 A2-C3).
+#[cfg(test)]
+mod cfb_audit {
+    use std::path::{Path, PathBuf};
+
+    /// Paths relative to the workspace root where `cfb` may legitimately
+    /// appear. Exactly one entry: this file (primitive + KAT tests + this
+    /// audit). Extend ONLY with a justification + DECISIONS.md record.
+    const ALLOWLIST: &[&str] = &["crates/holo-crypto/src/lib.rs"];
+
+    fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) {
+        let rd = match std::fs::read_dir(dir) {
+            Ok(rd) => rd,
+            Err(_) => return,
+        };
+        for entry in rd.flatten() {
+            let p = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') {
+                continue; // hidden dirs (.git, .cargo)
+            }
+            if p.is_dir() {
+                if name == "target" {
+                    continue; // build artifacts
+                }
+                collect_rs(&p, out);
+            } else if name.ends_with(".rs") {
+                out.push(p);
+            }
+        }
+    }
+
+    /// Matches of "cfb" that sit WHOLLY inside a run of hexadecimal
+    /// characters at least `HEX_RUN` long are DATA, not code: protocol/DER
+    /// test fixtures embed certificates and vectors as hex `&str`
+    /// constants, and chance alone places "cfb" inside those nibble
+    /// streams (D-0037: three spki.rs cert fixtures tripped the raw
+    /// substring scan at lib.rs:436/439/444 of the merged tree). Real CODE
+    /// references always carry non-hex context (`::`, `_`, `mod`, a space)
+    /// and can never satisfy this predicate, so audit sensitivity is
+    /// preserved: every non-hex occurrence — including comments — still
+    /// trips the audit. Threshold 12: the shortest real identifier-shaped
+    /// false positive would be a 12+-char hex-only token, which no Rust
+    /// naming style produces and no fixture snippet shorter than a DER
+    /// span carries.
+    const HEX_RUN: usize = 12;
+
+    fn match_in_hex(line: &str, idx: usize, len: usize) -> bool {
+        let bytes = line.as_bytes();
+        let hex = |b: u8| b.is_ascii_hexdigit();
+        let mut start = idx;
+        while start > 0 && hex(bytes[start - 1]) {
+            start -= 1;
+        }
+        let mut end = idx + len;
+        while end < bytes.len() && hex(bytes[end]) {
+            end += 1;
+        }
+        end - start >= HEX_RUN
+    }
+
+    /// True when the line contains "cfb" OUTSIDE a long hex run — i.e. in
+    /// code context (imports, paths, `mod cfb128`, comments). All-hex
+    /// matches are fixture DATA and are ignored (D-0037).
+    fn line_has_code_context_cfb(line: &str) -> bool {
+        let needle = "cfb";
+        let mut pos = 0;
+        while let Some(off) = line[pos..].find(needle) {
+            let at = pos + off;
+            if !match_in_hex(line, at, needle.len()) {
+                return true;
+            }
+            pos = at + needle.len();
+        }
+        false
+    }
+
+    /// No exemptions beyond the allowlist — not even integration-test
+    /// directories: an unauthenticated raw-CFB reference is a violation
+    /// wherever it lives.
+    #[test]
+    fn cfb_usage_audit() {
+        // manifest dir = <root>/crates/holo-crypto → workspace root is two
+        // ancestors up; keeps the audit correct in any checkout path.
+        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = manifest
+            .ancestors()
+            .nth(2)
+            .expect("workspace root above crates/<name>")
+            .to_path_buf();
+
+        let mut files = Vec::new();
+        collect_rs(&root, &mut files);
+        // Guard against scanning the wrong (empty) root: the workspace has
+        // 17 .rs files today and must only grow.
+        assert!(
+            files.len() >= 15,
+            "workspace scan found only {} .rs files — wrong root?",
+            files.len()
+        );
+
+        let mut hits: Vec<String> = Vec::new();
+        for f in &files {
+            let rel = f
+                .strip_prefix(&root)
+                .expect("scanned path is under root")
+                .to_string_lossy()
+                .replace('\\', "/");
+            if ALLOWLIST.contains(&rel.as_str()) {
+                continue;
+            }
+            let src = match std::fs::read_to_string(f) {
+                Ok(s) => s,
+                Err(_) => continue,
+            };
+            for (i, line) in src.lines().enumerate() {
+                if line_has_code_context_cfb(&line.to_lowercase()) {
+                    hits.push(format!("{}:{}: matched \"cfb\" (code context)", rel, i + 1));
+                }
+            }
+        }
+
+        assert!(
+            hits.is_empty(),
+            "cfb-usage violation (record-0003 A2-C4): raw CFB128 is private to \
+             crates/holo-crypto/src/lib.rs and may only be exposed through a pub \
+             authenticated wrapper API. Offenders:\n  {}\nIf a consumer is genuinely \
+             needed, extend the audit ALLOWLIST with a justification comment and \
+             a DECISIONS.md record — never reach around the wrapper. (Matches inside \
+             long hex runs are DATA per D-0037 and do not count.)",
+            hits.join("\n  ")
+        );
+    }
+
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
     #[test]
     fn sha224_vectors() {
         assert_eq!(
@@ -2992,157 +3144,6 @@ pub mod rsa {
         );
     }
 
-// ---------------------------------------------------------------------------
-// Workspace grep-audit — record-0003 A2-C4 mechanical enforcement (cfb half)
-// ---------------------------------------------------------------------------
-
-/// The raw CFB128 primitive must stay private (record-0003 A2-C4: raw CFB
-/// encrypt/decrypt types are not pub outside the authenticated wrapper
-/// module). Compile-failure half: `cfb128` and its functions are
-/// `pub(crate)` in this single-file crate, so no other crate can name them
-/// at all. This test is the audit half: ANY `cfb` reference (case-
-/// insensitive) in any other workspace .rs file fails CI. When the pub
-/// authenticated wrapper arrives, its consumer files extend ALLOWLIST
-/// below — each entry with a justification comment and a DECISIONS.md
-/// record, the visible journaled path (same pattern as holo-util's
-/// rand_split_audit, gate-0001 A2-C3).
-#[cfg(test)]
-mod cfb_audit {
-    use std::path::{Path, PathBuf};
-
-    /// Paths relative to the workspace root where `cfb` may legitimately
-    /// appear. Exactly one entry: this file (primitive + KAT tests + this
-    /// audit). Extend ONLY with a justification + DECISIONS.md record.
-    const ALLOWLIST: &[&str] = &["crates/holo-crypto/src/lib.rs"];
-
-    fn collect_rs(dir: &Path, out: &mut Vec<PathBuf>) {
-        let rd = match std::fs::read_dir(dir) {
-            Ok(rd) => rd,
-            Err(_) => return,
-        };
-        for entry in rd.flatten() {
-            let p = entry.path();
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with('.') {
-                continue; // hidden dirs (.git, .cargo)
-            }
-            if p.is_dir() {
-                if name == "target" {
-                    continue; // build artifacts
-                }
-                collect_rs(&p, out);
-            } else if name.ends_with(".rs") {
-                out.push(p);
-            }
-        }
-    }
-
-    /// Matches of "cfb" that sit WHOLLY inside a run of hexadecimal
-    /// characters at least `HEX_RUN` long are DATA, not code: protocol/DER
-    /// test fixtures embed certificates and vectors as hex `&str`
-    /// constants, and chance alone places "cfb" inside those nibble
-    /// streams (D-0037: three spki.rs cert fixtures tripped the raw
-    /// substring scan at lib.rs:436/439/444 of the merged tree). Real CODE
-    /// references always carry non-hex context (`::`, `_`, `mod`, a space)
-    /// and can never satisfy this predicate, so audit sensitivity is
-    /// preserved: every non-hex occurrence — including comments — still
-    /// trips the audit. Threshold 12: the shortest real identifier-shaped
-    /// false positive would be a 12+-char hex-only token, which no Rust
-    /// naming style produces and no fixture snippet shorter than a DER
-    /// span carries.
-    const HEX_RUN: usize = 12;
-
-    fn match_in_hex(line: &str, idx: usize, len: usize) -> bool {
-        let bytes = line.as_bytes();
-        let hex = |b: u8| b.is_ascii_hexdigit();
-        let mut start = idx;
-        while start > 0 && hex(bytes[start - 1]) {
-            start -= 1;
-        }
-        let mut end = idx + len;
-        while end < bytes.len() && hex(bytes[end]) {
-            end += 1;
-        }
-        end - start >= HEX_RUN
-    }
-
-    /// True when the line contains "cfb" OUTSIDE a long hex run — i.e. in
-    /// code context (imports, paths, `mod cfb128`, comments). All-hex
-    /// matches are fixture DATA and are ignored (D-0037).
-    fn line_has_code_context_cfb(line: &str) -> bool {
-        let needle = "cfb";
-        let mut pos = 0;
-        while let Some(off) = line[pos..].find(needle) {
-            let at = pos + off;
-            if !match_in_hex(line, at, needle.len()) {
-                return true;
-            }
-            pos = at + needle.len();
-        }
-        false
-    }
-
-    /// No exemptions beyond the allowlist — not even integration-test
-    /// directories: an unauthenticated raw-CFB reference is a violation
-    /// wherever it lives.
-    #[test]
-    fn cfb_usage_audit() {
-        // manifest dir = <root>/crates/holo-crypto → workspace root is two
-        // ancestors up; keeps the audit correct in any checkout path.
-        let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-        let root = manifest
-            .ancestors()
-            .nth(2)
-            .expect("workspace root above crates/<name>")
-            .to_path_buf();
-
-        let mut files = Vec::new();
-        collect_rs(&root, &mut files);
-        // Guard against scanning the wrong (empty) root: the workspace has
-        // 17 .rs files today and must only grow.
-        assert!(
-            files.len() >= 15,
-            "workspace scan found only {} .rs files — wrong root?",
-            files.len()
-        );
-
-        let mut hits: Vec<String> = Vec::new();
-        for f in &files {
-            let rel = f
-                .strip_prefix(&root)
-                .expect("scanned path is under root")
-                .to_string_lossy()
-                .replace('\\', "/");
-            if ALLOWLIST.contains(&rel.as_str()) {
-                continue;
-            }
-            let src = match std::fs::read_to_string(f) {
-                Ok(s) => s,
-                Err(_) => continue,
-            };
-            for (i, line) in src.lines().enumerate() {
-                if line_has_code_context_cfb(&line.to_lowercase()) {
-                    hits.push(format!("{}:{}: matched \"cfb\" (code context)", rel, i + 1));
-                }
-            }
-        }
-
-        assert!(
-            hits.is_empty(),
-            "cfb-usage violation (record-0003 A2-C4): raw CFB128 is private to \
-             crates/holo-crypto/src/lib.rs and may only be exposed through a pub \
-             authenticated wrapper API. Offenders:\n  {}\nIf a consumer is genuinely \
-             needed, extend the audit ALLOWLIST with a justification comment and \
-             a DECISIONS.md record — never reach around the wrapper. (Matches inside \
-             long hex runs are DATA per D-0037 and do not count.)",
-            hits.join("\n  ")
-        );
-    }
-
-}
-#[cfg(test)]
-mod tests {
-    use super::*;
 
     // -----------------------------------------------------------------------
     // -----------------------------------------------------------------------

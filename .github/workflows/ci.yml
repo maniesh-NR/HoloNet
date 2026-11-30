@@ -95,9 +95,19 @@ jobs:
             macOS)   ss=shadowsocks-v1.25.0.aarch64-apple-darwin.tar.xz;    sb=sing-box-1.14.6-darwin-arm64.tar.gz ;;
             Windows) ss=shadowsocks-v1.25.0.x86_64-pc-windows-msvc.zip;     sb=sing-box-1.14.6-windows-amd64.zip ;;
           esac
+          # A3-C4 (gate-0005): pinned artifact digests. BUMP POLICY: a
+          # version bump, the hash update below, and a full three-OS interop
+          # re-run MUST land in ONE change (no hash-only or version-only PRs).
           curl -fsSL -o "$RUNNER_TEMP/ss.pkg" "https://github.com/shadowsocks/shadowsocks-rust/releases/download/v1.25.0/$ss"
           curl -fsSL -o "$RUNNER_TEMP/sb.pkg" "https://github.com/SagerNet/sing-box/releases/download/v1.14.6/$sb"
           cd "$RUNNER_TEMP"
+          case "$RUNNER_OS" in
+            Linux)   ss_sha=874f817fcf3e6d7681ec715a1c13c686c6eaae936524d102639b38364f3966ae; sb_sha=273e16c1c7881bee94d71e2e38f5bbb5e14971995fd8dd4e145394bf6d23311b ;;
+            macOS)   ss_sha=58e0caf0cc9266c4ea226f38aa20fb28c1be12efc87a73cf5903197867555208; sb_sha=86846438c4e4f1ae15dacf3567fe8cedbc33381162d0a474d921755683aa8174 ;;
+            Windows) ss_sha=882151ea5c52941d4a3360ebd12c74c6d6bd1b599596089ef1811b379c705666; sb_sha=c298c9c295d320ac838aa284a36121cd6f1450feb6768b56fa4ed59f0d24517b ;;
+          esac
+          echo "$ss_sha  ss.pkg" | sha256sum -c -
+          echo "$sb_sha  sb.pkg" | sha256sum -c -
           case "$ss" in
             *.zip) python -m zipfile -e ss.pkg extract-ss/ ;;
             *)     tar -xf ss.pkg -C extract-ss ;;
@@ -109,6 +119,8 @@ jobs:
           cp extract-ss/sslocal* extract-ss/ssserver* interop-bin/
           find extract-sb -type f -name 'sing-box*' -exec cp {} interop-bin/ \;
           echo "HOLO_INTEROP_BIN_DIR=$RUNNER_TEMP/interop-bin" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/interop-bin/"sslocal* --version 2>/dev/null | head -1 | grep -q '1.25.0'
+          "$RUNNER_TEMP/interop-bin/"sing-box* version 2>/dev/null | head -1 | grep -q '1.14.6'
       - name: Interop suite (explicit --ignored run; missing oracle = hard failure)
         working-directory: engine
         run: cargo test -p holo-ss --test interop -- --ignored --test-threads=2

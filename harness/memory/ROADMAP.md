@@ -20,7 +20,9 @@ included — the pitfalls live in `LESSONS.md`).
    pattern).
 4. Performance & memory: any new relay path gets a throughput and a
    memory-bounding regression (precedent: 64 MB relayed → observed
-   +88–376 KB RSS, asserted bound < 2 MB).
+   +88–376 KB RSS, asserted bound < 8 MB per D-0015 — the gate-0005
+   remediation reconciles this standing text with D-0015; the earlier
+   "< 2 MB" phrasing here was stale).
 5. Literature techniques with citations in `docs/TECHNIQUES.md` where they
    measurably help (precedent: CUBIC, BBR-model, CoDel, DRR, HyStart++).
 6. Honesty: not-yet-live protocols keep returning per-driver milestone
@@ -125,7 +127,8 @@ annotations: BLAKE2b cut-or-justify, constant-time bar for X25519/bignum.
    module docs = the recorded criterion. Independent verification: RFC's
    own §5 python decode code + §4 pseudocode transcription → ALL 9
    CHECKS PASSED (vectors, §6.1 both directions, u=0 zero case, iterated
-   1 + 1,000 — scripts/verify_x25519_rfc7748.py); iterated tests
+   1 + 1,000 — harness/scripts/verify/verify_x25519_rfc7748.py
+   [path corrected at gate-0005 remediation, A1-C1]); iterated tests
    #[ignore] release-mode-only per D-0032 (1,000-iter PASSED 0.12 s
    release; 1M PASS in the journal addendum). +8 tests (6 default + 2
    ignored), local 120-green, first-compile green.
@@ -274,7 +277,8 @@ Acceptance criteria (all measurable):
   cited vector sources that do not exist as vectors): CIOS Montgomery
   verified by an in-crate differential (mont_mul vs plain modmul on the
   ground-truth key) plus a limb-level Python CIOS simulation with T < 2n
-  asserted (rsa_ground_truth.py, rerun green 2026-11-25); PKCS#1 v1.5
+  asserted (harness/scripts/verify/rsa_ground_truth.py [path corrected
+  at gate-0005 remediation, A1-C1], rerun green 2026-11-25); PKCS#1 v1.5
   and PSS verify per RFC 8017 §9.2/§9.1.2 PROCEDURES (those sections
   define encodings, not vectors) with signatures ground-truthed via
   Python big-int pow + OpenSSL 3.5.7 on a deterministic key (RFC 8017
@@ -335,13 +339,28 @@ Acceptance criteria (all measurable):
 
 ## S2 — holo-tls: from-scratch TLS 1.3 client (RFC 8446)
 
-X25519, suites 0x1301/02/03, HRR cookie, RSA CertVerify (PKCS#1 v1.5 +
+X25519, suites 0x1301/0x1303 (charter amended at the gate-0005
+remediation per A2-C1: 0x1302 is NOT offered — it was implemented with
+SHA-256 only, and an unverified advertised suite is worse than an
+unadvertised one; 0x1302 falls to the catch-all UnsupportedCipherSuite),
+HRR cookie, RSA CertVerify (PKCS#1 v1.5 +
 PSS via CIOS Montgomery bignum — final carry limb!), SPKI pinning,
 hostname match, in-crate loopback server with embedded RSA-2048
 cert (self-made, labeled as such — re-scoped from S1 at gate 0004,
 A3-C3). ~18 tests. Acceptance: full handshake + application data over
 loopback; transcript-hash mismatch and pin mismatch rejected; downgrade
 attempts rejected.
+
+**Gate 0005 (S2→S3, record 0005-s2-to-s3-gate.md): HALTED** — 1x
+PROCEED_WITH_CONDITIONS (A1), 3x BLOCK (A2/A3/A4). S2→S3 transition has
+NO stage authority until the compiled binding conditions are executed and
+the three blocking reviewers re-run non-BLOCK (record 0006). Remediation
+(run 15, PR #4): A2-C1 0x1302 removal, A2-C2 threat-model amendment +
+parser bounds, A3-C1 holo-crypto test tidy, A3-C2 trojan/TLS perf/RSS
+regressions + D-0015 reconciliation, A3-C3 S3 charter measurability
+amendment (above), A3-C4 oracle digest pinning, A1-C1 README/ROADMAP
+citations, A4-C3 graph coverage-gate hardening + negative demo, A4-C4
+RESTORE reclassification, A4-C2 BACKUPS reconciliation (done).
 
 **Charter amendments (progress review 0002, A3-C2/C6/F3/F13):**
 - **~~Driver deliverable (binding condition 1, now in the charter body):
@@ -378,6 +397,38 @@ recovery over a lossy simulated link; interop-observable framing only
 (loopback) — **i.e. packets a reference QUIC endpoint can decode, tested
 via captured fixtures; no live-network interop claim (ambiguity flagged
 at progress review 0002, A3-F13, resolved by this wording).**
+
+**S3 charter amendment (gate-0005 remediation, A3-C3 — the gate ordered
+the charter amended with measurable criteria BEFORE S3 starts):**
+
+- **Loss/recovery pass criterion (deterministic):** a scripted,
+  in-process lossy link (deterministic drop pattern — seeded LCG or a
+  fixed drop list, never random-by-default) reorders and drops a known
+  percentage of packets; acceptance = the client completes the
+  handshake AND delivers N bytes of stream data uncorrupted with a
+  bounded retransmission count asserted against a fixed ceiling (exact
+  numbers pinned in the S3 tests when written; the criterion is that
+  the test is deterministic — same input, same assertions, no timing
+  or randomness flake surface).
+- **Fixture decode pass criterion (deterministic):** captured fixtures
+  (fixed hex, committed in-tree) of handshake/short/header-protected
+  packets from a reference QUIC endpoint must decode to pinned field
+  values (header form, versions, lengths, pn, SCID/DCID) — byte-exact
+  assertions, no tolerance windows. Fixtures are data, cited with their
+  provenance in the test file.
+- **Implementation dependencies/order:** holo-crypto primitives first
+  (AES-128-GCM + ChaCha20-Poly1305 exist from S1; header-protection
+  sample arithmetic is new), then packet-number cipher + header
+  protection, then framing/CRYPTO reassembly, then loss recovery, then
+  the relay profile wiring through holo-engine — each layer landing
+  with its tests before the next starts (same pattern as S1→S2).
+- **Throughput/memory acceptance:** the S3 relay profile gets the same
+  pair of regressions the SS and Trojan/TLS relays have — a loopback
+  throughput regression with a conservative debug-build floor (exact
+  floor calibrated at implementation time from the measured baseline,
+  as done for trojan/TLS at gate-0005 remediation) and a Linux-only
+  RSS-bounding regression asserting growth under the D-0015 8 MB
+  ceiling for its relay volume.
 
 **Rescoping note (progress review 0002, Green-R2): real QUIC stacks run
 3.7k–10.3k LOC with documented ongoing logic bugs (NDSS 2026); S3 is

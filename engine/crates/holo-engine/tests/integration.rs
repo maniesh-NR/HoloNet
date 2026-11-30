@@ -703,3 +703,152 @@ fn trojan_connect_refuses_profiles_without_pin() {
 // keep unused-import lints happy for the BufReader helper used above
 #[allow(dead_code)]
 fn _touch(_r: &BufReader<TcpStream>) {}
+
+/// Spawn a trojan test server + engine, import the pinned trojan profile,
+/// connect, and return (socks listen addr, ipc client, temp dir).
+fn setup_trojan_socks(
+    password: &'static str,
+    echo: u16,
+    name: &str,
+) -> (String, IpcClient, std::path::PathBuf) {
+    let server = holo_trojan::testserver::spawn(password, echo);
+    let (addr, token, _engine, dir) = spawn_engine();
+    let mut c = IpcClient::connect(&addr, &token).unwrap();
+    let pin =
+        holo_tls::spki::spki_pin_sha256(holo_tls::server::loopback_cert_der()).unwrap();
+    let pin_hex = holo_util::hex::encode(&pin);
+    let link = format!(
+        "trojan://{password}@{server}?sni=localhost&pinSHA256={pin_hex}#{name}",
+    );
+    c.request(
+        "configs.import",
+        &format!("{{\"kind\":\"auto\",\"data\":\"{}\"}}", link),
+    )
+    .unwrap();
+    let list = c.request("profiles.list", "{}").unwrap();
+    let id_start = list.find("\"id\":\"").unwrap() + 6;
+    let id = list[id_start..].split('"').next().unwrap().to_string();
+    c.request(
+        "settings.set",
+        "{\"values\":{\"proxy_listen\":\"127.0.0.1:0\"}}",
+    )
+    .unwrap();
+    let st = c
+        .request("session.connect", &format!("{{\"profileId\":\"{}\"}}", id))
+        .unwrap();
+    assert!(st.contains("\"state\":\"connected\""), "state: {st}");
+    let stats0 = c.request("stats.get", "{}").unwrap();
+    let socks = stats0
+        .split("\"socks\":\"")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap()
+        .to_string();
+    (socks, c, dir)
+}
+
+/// A3-C2 (gate-0005): the Trojan/TLS relay path gets the same throughput
+/// regression the SS path has (precedent above).
+#[test]
+fn performance_throughput_trojan_tls_loopback() {
+    let echo = spawn_echo();
+    let (socks, mut c, dir) = setup_trojan_socks("trojan-perf-pw", echo, "TrojanPerf");
+
+    let mut conn = socks_connect(&socks, &format!("127.0.0.1:{echo}"));
+    let total = 8 * 1024 * 1024; // 8 MB
+    let chunk = vec![0xA5u8; 64 * 1024];
+    let start = std::time::Instant::now();
+    let wconn = conn.try_clone().unwrap();
+    let writer = std::thread::spawn(move || {
+        let mut w = wconn;
+        for _ in 0..(total / chunk.len()) {
+            if w.write_all(&chunk).is_err() {
+                break;
+            }
+        }
+        let _ = w.flush();
+    });
+    let mut received = 0usize;
+    let mut buf = vec![0u8; 64 * 1024];
+    while received < total {
+        let n = conn.read(&mut buf).expect("trojan perf read");
+        if n == 0 {
+            break;
+        }
+        received += n;
+    }
+    let elapsed = start.elapsed();
+    let _ = writer.join();
+    let mbps = (received as f64 / 1024.0 / 1024.0) / elapsed.as_secs_f64();
+    assert!(received == total, "only {received}/{total} bytes echoed");
+    // loopback TLS 1.3, DEBUG build — software record encryption dominates
+    // (measured 0.6 MB/s solo, 0.2 MB/s under full-suite parallel debug
+    // load; release builds run several times faster). The SS floor (>1.0)
+    // does not transfer; 0.4 failed under parallel load. Purpose is catching
+    // ORDER-OF-MAGNITUDE collapse (broken pooling, double encryption), so a
+    // 0.1 MB/s debug floor tolerates runner variance while still failing a
+    // 2-5x+ regression; release-mode precision follows the D-0032
+    // ignored-release precedent.
+    assert!(
+        mbps > 0.1,
+        "trojan/tls throughput too low: {mbps:.1} MB/s in {elapsed:?}"
+    );
+    eprintln!("perf(trojan): {received} bytes in {elapsed:?} = {mbps:.1} MB/s");
+    drop(conn);
+    let _ = c.request("session.disconnect", "{}").unwrap();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A3-C2 (gate-0005): memory-bounding regression over the Trojan/TLS relay
+/// path, mirroring the SS one above. Linux-only (reads /proc/self/status).
+#[test]
+#[cfg(target_os = "linux")]
+fn memory_stays_bounded_under_trojan_tls_relay() {
+    let echo = spawn_echo();
+    let (socks, mut c, dir) = setup_trojan_socks("trojan-mem-pw", echo, "TrojanMem");
+
+    let rss_before = read_self_rss_kb();
+
+    let mut conn = socks_connect(&socks, &format!("127.0.0.1:{echo}"));
+    let total = 64 * 1024 * 1024; // 64 MB through the full trojan/TLS chain
+    let chunk = vec![0x5Au8; 16 * 1024];
+    let wconn = conn.try_clone().unwrap();
+    let writer = std::thread::spawn(move || {
+        let mut w = wconn;
+        for _ in 0..(total / chunk.len()) {
+            if w.write_all(&chunk).is_err() {
+                break;
+            }
+        }
+        let _ = w.flush();
+    });
+    let mut received = 0usize;
+    let mut buf = vec![0u8; 16 * 1024];
+    while received < total {
+        let n = conn.read(&mut buf).expect("trojan mem read");
+        if n == 0 {
+            break;
+        }
+        received += n;
+    }
+    let _ = writer.join();
+    assert_eq!(received, total);
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let rss_after = read_self_rss_kb();
+    let growth = rss_after.saturating_sub(rss_before);
+    eprintln!(
+        "mem(trojan): rss {rss_before} \u{2192} {rss_after} KB (+{growth} KB) over 64MB relayed"
+    );
+    // Same budget rationale as the SS regression: the D-0015 8 MB ceiling
+    // (12.5% of the relayed volume) fails catastrophically wrong per-chunk
+    // allocation while tolerating shared-runner page-accounting variance.
+    assert!(
+        growth < 8 * 1024,
+        "trojan/tls RSS grew {growth} KB \u{2014} pooling/regression failure"
+    );
+    drop(conn);
+    let _ = c.request("session.disconnect", "{}").unwrap();
+    let _ = std::fs::remove_dir_all(dir);
+}

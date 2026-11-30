@@ -44,9 +44,24 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
-## Current objective
+RUN 15 (2026-11-30, gate-0005 remediation; roadmap stages pushed as
+PRs): **ALL RECORD-0005 BINDING CONDITIONS EXECUTED** — A2-C1 (0x1302
+removed, offered = [0x1301, 0x1303]), A2-C2 (trojan parser bounds +
+prefix-fuzz test; threat model amended to D-0033), A3-C1 (holo-crypto
+top-level test tidy into `mod tests`, counts unchanged), A3-C2 (trojan/TLS
+throughput + RSS regressions; ROADMAP standing text reconciled to D-0015's
+8 MB), A3-C3 (S3 charter measurability amendment BEFORE S3 starts), A3-C4
+(6 oracle artifacts sha256-pinned in ci.yml + version checks + one-change
+bump policy), A1-C1 (README badge/totals 224 countable, 120/120 marked
+HISTORICAL; ARCHITECTURE counts; ROADMAP script citations fixed), A4-C3
+(coverage gate: full journal identity + required tested_by links, negative
+demos FAIL as required; SES-2026-11-20g backfilled; GATE-0005 node), A4-C4
+(RESTORE.md status classification). Hermetic 210/0/13, countable 224,
+graph 180/156, lock v3, MSRV green. **S2 REMAINING: re-launch A2/A3/A4 as
+fresh blind Copilot issues citing remediation SHAs → aggregate record 0006
+→ only then does S2→S3 have transition authority.**
 
-RUN 14 (2026-11-30, owner-directed continuation; roadmap stages pushed as
+Prior objective — RUN 14 (2026-11-30, owner-directed continuation; roadmap stages pushed as
 PRs): **R-05 SUBPROCESS-ORACLE INTEROP HARNESS LANDED** (the last S2
 binding condition) — NEW `engine/crates/holo-ss/tests/interop.rs`: 10
 `#[ignore]`d tests against pinned release binaries (shadowsocks-rust

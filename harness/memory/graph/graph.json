@@ -1849,6 +1849,56 @@
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
+  },
+  {
+   "id": "SES-2026-11-20g",
+   "type": "session",
+   "label": "Cross-validation progress review 0003 (REVIEW-0003)",
+   "status": "recorded",
+   "summary": "Independent adversarial cross-validation run (owner charge): baseline re-verified 75/75 green; orphan triage of a non-compiling BLAKE2 file (E0422 scoping, KAT failures diagnosed); sandbox-recycle lessons folded into WORKFLOW; produced the record-0003 cross-validation review. Journal previously absent from the graph — gap caught by the hardened coverage gate (gate-0005 A4-C3) and backfilled here.",
+   "refs": [
+    "harness/memory/sessions/2026-11-20-cross-validation.md"
+   ]
+  },
+  {
+   "id": "GATE-0005",
+   "type": "gate_record",
+   "label": "Record 0005: the S2->S3 gate — HALTED (1x PROCEED_WITH_CONDITIONS, 3x BLOCK)",
+   "status": "blocked",
+   "summary": "Four blind parallel reviewers convened via Copilot cloud agents (issues #5/#8/#9/#10, base 70f76fd; launch history disclosed in-record). A1 PROCEED_WITH_CONDITIONS; A2, A3, A4 BLOCK — transition HALTED, no stage authority. Verdicts transcribed verbatim; prompts archived; chain 55f3f989 (0004's verified hash). Binding remediation conditions compiled in-record: A2-C1/C2 (0x1302 + threat model + parser), A3-C1..C4, A4-C3/C4. Remediation runs as run-15 on PR #4; blocking reviewers re-launch afterwards (record 0006).",
+   "refs": [
+    "harness/adversarial/verdicts/0005-s2-to-s3-gate.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30c",
+   "type": "session",
+   "label": "Run 15: gate-0005 remediation — all binding conditions executed",
+   "status": "recorded",
+   "summary": "Remediation of every compiled condition in record 0005 (S2->S3 HALTED: 1x PWC, 3x BLOCK). A2-C1: 0x1302 removed (offered [0x1301,0x1303], catch-all UnsupportedCipherSuite, replaced test 1:1, flight digest re-pinned 530a2b24). A2-C2: holo-trojan parse_request bounds + prefix-fuzz test; THREAT-MODEL amended to D-0033. A3-C1: ~1004 lines of crate-scope holo-crypto tests moved into mod tests (counts unchanged 62+2i). A3-C2: trojan/TLS throughput (8 MB, 0.1 MB/s debug floor) + RSS (64 MB -> +788 KB < 8 MB D-0015) regressions; ROADMAP standing text reconciled to D-0015. A3-C3: S3 charter amended with deterministic loss/fixture criteria, dependency order, perf/mem acceptance. A3-C4: 6 oracle artifact sha256s pinned in ci.yml + staged-version checks + one-change bump policy. A1-C1: README badge/totals -> 224 countable (210 green + 13 ignored), 120/120 marked HISTORICAL, ARCHITECTURE counts, ROADMAP script paths. A4-C3: coverage gate hardened (full journal identity via refs, required tested_by links; negative demos: removing run-14 node or interop edge FAILS check); SES-2026-11-20g backfilled; 8 missing tested_by edges added; GATE-0005 node added. A4-C4: RESTORE.md status-classification table. 210/0/13 hermetic, countable 224, interop 10/10 local, graph 180+/15x check+smoke, lock v3, MSRV green. REMAINS: re-launch A2/A3/A4 -> record 0006.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-gate0005-remediation.md"
+   ]
+  },
+  {
+   "id": "T-trojan-parser-truncation",
+   "type": "test",
+   "label": "holo-trojan parse_request_truncated_inputs_return_none_never_panic (A2-C2/F3 pin)",
+   "status": "passing",
+   "summary": "Every strict prefix of a valid trojan request parses to None (never panics); bare ATYP cases and unknown ATYP covered. Pins the A2-F3 fix: ATYP 0x03 guards rest.len()<2, domain bound consumed+4 (port 2 bytes + CRLF).",
+   "refs": [
+    "engine/crates/holo-trojan/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-trojan-relay-perf",
+   "type": "test",
+   "label": "trojan/TLS relay throughput + RSS regressions (grouped; A3-C2)",
+   "status": "passing",
+   "summary": "performance_throughput_trojan_tls_loopback: 8 MB through SOCKS5 -> trojan/TLS -> echo, 0.1 MB/s debug floor (measured 0.6 solo / 0.2 under parallel debug load; release-mode precision per D-0032 precedent). memory_stays_bounded_under_trojan_tls_relay (Linux): 64 MB relayed, RSS growth +788 KB observed, asserted < 8 MB per D-0015. Both via setup_trojan_socks (pinned SPKI, runtime-computed).",
+   "refs": [
+    "engine/crates/holo-engine/tests/integration.rs"
+   ]
   }
  ],
  "edges": [
@@ -2655,6 +2705,82 @@
    "rel": "tested_by",
    "dst": "T-aead-empty-aad-pin",
    "note": "mac_data empty-AAD pin; defect found live by T-ss-interop-oracle"
+  },
+  {
+   "src": "holo-util",
+   "rel": "tested_by",
+   "dst": "T-entropy-fail-closed"
+  },
+  {
+   "src": "holo-util",
+   "rel": "tested_by",
+   "dst": "T-entropy-win-success"
+  },
+  {
+   "src": "holo-util",
+   "rel": "tested_by",
+   "dst": "T-entropy-win-fail-closed"
+  },
+  {
+   "src": "holonetd",
+   "rel": "tested_by",
+   "dst": "T-datadir-no-cwd"
+  },
+  {
+   "src": "holo-engine",
+   "rel": "tested_by",
+   "dst": "T-mem-bounded"
+  },
+  {
+   "src": "holo-ss",
+   "rel": "tested_by",
+   "dst": "T-ss-probe-tests"
+  },
+  {
+   "src": "holo-ss",
+   "rel": "tested_by",
+   "dst": "T-salt-replay"
+  },
+  {
+   "src": "holo-socks",
+   "rel": "tested_by",
+   "dst": "T-loopback-refusal"
+  },
+  {
+   "src": "GATE-0005",
+   "rel": "gates",
+   "dst": "S3",
+   "note": "S2->S3 transition HALTED (1x PWC, 3x BLOCK); remediation in progress"
+  },
+  {
+   "src": "GATE-0005",
+   "rel": "reviewed_in",
+   "dst": "SES-2026-11-30b",
+   "note": "review exercised the run-14 S2 tree"
+  },
+  {
+   "src": "SES-2026-11-30c",
+   "rel": "satisfies",
+   "dst": "GATE-0005",
+   "note": "all binding conditions executed; re-review (record 0006) pending"
+  },
+  {
+   "src": "SES-2026-11-30c",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "tested_by",
+   "dst": "T-trojan-parser-truncation",
+   "note": "gate-0005 A2-C2 remediation"
+  },
+  {
+   "src": "holo-engine",
+   "rel": "tested_by",
+   "dst": "T-trojan-relay-perf",
+   "note": "gate-0005 A3-C2 remediation"
   }
  ]
 }

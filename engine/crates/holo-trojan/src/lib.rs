@@ -357,7 +357,11 @@ pub mod testserver {
     }
 
     /// `hex-hash CRLF ATYP addr port CRLF` → ((hash, target), tail).
-    fn parse_request(buf: &[u8]) -> Option<(String, Target)> {
+    /// Truncated/hostile inputs return None — NEVER panic (the server thread
+    /// must survive; gate-0005 A2-F3: the old bound `consumed + 3` allowed
+    /// indexing one past the end on a request ending at the CR byte, and a
+    /// bare ATYP-0x03 byte indexed rest[1] unguarded).
+    pub(crate) fn parse_request(buf: &[u8]) -> Option<(String, Target)> {
         let i = buf.windows(2).position(|w| w == b"\r\n")?;
         if i != 56 {
             return None;
@@ -367,10 +371,16 @@ pub mod testserver {
         let (atyp, host_len, consumed) = match rest.first()? {
             0x01 => (1usize, 4usize, 5usize),
             0x04 => (4, 16, 17),
-            0x03 => (3, rest[1] as usize, 2 + rest[1] as usize),
+            0x03 => {
+                if rest.len() < 2 {
+                    return None;
+                }
+                (3, rest[1] as usize, 2 + rest[1] as usize)
+            }
             _ => return None,
         };
-        if rest.len() < consumed + 3 || rest[consumed + 2] != b'\r' || rest[consumed + 3] != b'\n' {
+        // need rest[consumed..=consumed+3]: port (2) + CRLF (2)
+        if rest.len() < consumed + 4 || rest[consumed + 2] != b'\r' || rest[consumed + 3] != b'\n' {
             return None;
         }
         let port = u16::from_be_bytes([rest[consumed], rest[consumed + 1]]);
@@ -406,6 +416,35 @@ mod tests {
     #[test]
     fn auth_hash_matches_python_hashlib() {
         assert_eq!(request_hash_hex(PASSWORD), PASSWORD_SHA224_HEX);
+    }
+
+    #[test]
+    fn parse_request_truncated_inputs_return_none_never_panic() {
+        // gate-0005 A2-F3: every truncated prefix of a valid request must
+        // yield None — especially one ending EXACTLY at the final CR byte
+        // (the old bound indexed one past the end) and a bare ATYP-0x03
+        // byte (the old code read the domain length unguarded).
+        let t = Target::parse("example.com:443").unwrap();
+        let mut full = request_hash_hex(PASSWORD).into_bytes();
+        full.extend_from_slice(b"\r\n");
+        full.extend_from_slice(&t.encode());
+        full.extend_from_slice(b"\r\n");
+        assert!(testserver::parse_request(&full).is_some());
+        for n in 0..full.len() {
+            assert!(
+                testserver::parse_request(&full[..n]).is_none(),
+                "prefix of length {n} must not parse"
+            );
+        }
+        // a bare ATYP byte (domain) and a bare ATYP + length byte
+        assert!(testserver::parse_request(&full[..58]).is_none()); // ..=CR
+        assert!(testserver::parse_request(&[0x68, 0x61, 0x73, 0x68, b'\r', b'\n', 0x03]).is_none());
+        assert!(testserver::parse_request(&[0x68, 0x61, 0x73, 0x68, b'\r', b'\n', 0x03, 0x0b]).is_none());
+        // unknown ATYP
+        assert!(testserver::parse_request(&[
+            0x68, 0x61, 0x73, 0x68, b'\r', b'\n', 0x02, 1, 2, 3, 4, 0, 0, b'\r', b'\n'
+        ])
+        .is_none());
     }
 
     #[test]

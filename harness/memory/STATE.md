@@ -1,6 +1,31 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 14 — owner-directed continuation
+Last updated: 2026-11-30 (UTC, run 15 — gate-0005 remediation): **ALL
+BINDING CONDITIONS FROM RECORD 0005 EXECUTED.** The S2→S3 gate HALTED
+(1x PWC, 3x BLOCK — A2/A3/A4); remediation (full details in the run-15
+journal): A2-C1 0x1302 removed (offered = [0x1301, 0x1303], catch-all
+UnsupportedCipherSuite, replaced test 1:1, flight digest re-pinned
+530a2b24…); A2-C2 trojan parser bounds (prefix-fuzz test) + threat model
+amended to D-0033; A3-C1 holo-crypto top-level test tidy (~1004 lines →
+`mod tests`, counts unchanged); A3-C2 trojan/TLS throughput + RSS
+regressions (8 MB @ 0.1 MB/s debug floor; 64 MB → +788 KB < 8 MB D-0015)
++ ROADMAP standing text reconciled to D-0015; A3-C3 S3 charter amended
+BEFORE S3 starts (deterministic loss/fixture criteria, dependency order,
+perf/mem acceptance); A3-C4 the 6 oracle artifacts sha256-pinned in ci.yml
++ staged-version checks + one-change bump policy; A1-C1 README
+badge/totals corrected (224 countable; 120/120 marked HISTORICAL) +
+ARCHITECTURE counts + both ROADMAP script citations fixed;
+A4-C3 coverage gate hardened (full journal identity via refs + required
+tested_by links; NEGATIVE DEMOS: removing run-14 node or the interop edge
+now FAILS check) + backfilled SES-2026-11-20g + 8 missing tested_by edges
++ GATE-0005 node; A4-C4 RESTORE.md status-classification table.
+Workspace hermetic 210/0/13-ignored, countable 224 (test count never
+drops: 221 → 224), interop 10/10 local, graph 183/160 check+smoke green,
+lock v3 held, MSRV 1.77.2 green. **S2 REMAINING: re-launch A2/A3/A4
+(fresh blind Copilot issues citing remediation SHAs) → record 0006 → only
+then S2→S3 authority.** CI verification rides the run-15 push (PR #4).
+
+Prior state: 2026-11-30 (UTC, run 14 — owner-directed continuation
 session): **R-05 SUBPROCESS-ORACLE INTEROP HARNESS LANDED** (the last S2
 binding condition). NEW `engine/crates/holo-ss/tests/interop.rs`: 10
 `#[ignore]`d interop tests against pinned release binaries —
