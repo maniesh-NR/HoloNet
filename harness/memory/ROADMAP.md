@@ -531,8 +531,16 @@ cap → CRYPTO_BUFFER_EXCEEDED) + §5.1.1/§19.15 `ScidAliasMap`
 checks → FRAME_ENCODING_ERROR, CID-value reuse / out-of-order
 sequence → PROTOCOL_VIOLATION, exact-duplicate frame idempotent,
 limit → CONNECTION_ID_LIMIT_ERROR); 3 green tests; counts 241→244 /
-227→230 re-pinned. NEXT: layer 6 (loss recovery + the pinned
-lossy-link acceptance), then layer 7 (relay profile through
+227→230 re-pinned). The LAYER 6 DETAILED PLAN was drafted into
+docs/S3-TEST-PLAN.md BEFORE implementation (run 24): RFC 9002 §6/§A
+pinned from quicwg/base-drafts (rfc9002.md, sha256 e8897b05…6ed; the
+RFC publishes no wire vectors, so byte-exact pinning = the lossy-link
+LCG stream — MMIX recurrence mod 2^64, top-32-bit decision value,
+drop iff out % 100 < 10, reorder swap iff out % 100 < 5 within a
+200-datagram window — with seed-42 values independently recomputed in
+Python and pinned byte-exact); 6 named tests; landing target counts
+244→250 / 230→236. NEXT: layer 6 implementation (loss module +
+cfg(test) lossy-link harness), then layer 7 (relay profile through
 holo-engine).
 
 **Rescoping note (progress review 0002, Green-R2): real QUIC stacks run

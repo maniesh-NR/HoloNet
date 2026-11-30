@@ -49,7 +49,7 @@
    "docs/THREAT-MODEL.md"
   ],
   "updated": "2026-11-30",
-  "updated_by": "run 23 (S3 layer 5: CRYPTO reassembly + CID alias map): +T-quic-crypto-cid +SES-2026-11-30o; S3 layers 1-5 landed."
+  "updated_by": "run 24 (S3 layer 6 test plan drafted): +SES-2026-11-30p; layer-6 detailed plan in docs/S3-TEST-PLAN.md; implementation next."
  },
  "nodes": [
   {
@@ -2093,6 +2093,16 @@
    "refs": [
     "harness/memory/sessions/2026-11-30-s3-layer5.md"
    ]
+  },
+  {
+   "id": "SES-2026-11-30p",
+   "type": "session",
+   "label": "Run 24: S3 layer 6 test plan drafted (loss recovery + seeded lossy link)",
+   "status": "recorded",
+   "summary": "Layer 6 detailed plan drafted into docs/S3-TEST-PLAN.md BEFORE implementation per the binding test-plan-first rule: RFC 9002 sec 6.1/6.1.1/6.1.2/6.2 + Appendix A pinned (rfc9002.md sha256 e8897b05...6ed); RFC 9002 has no wire vectors, so byte-exact pinning = the lossy-link MMIX LCG stream (seed 42, first 20 decision values pinned, independently recomputed in Python); loss engine pinned to injected logical time, per-pn-space tracking, A.10 boundary semantics verbatim, retransmit-only-unacked; 6 named tests; counts 244->250 / 230->236 expected at landing. No code changed this run (244/230 held).",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer6-test-plan.md"
+   ]
   }
  ],
  "edges": [
@@ -3113,6 +3123,12 @@
    "rel": "authored",
    "dst": "holo-quic",
    "note": "run-23 S3 layer-5 session: CRYPTO reassembly + CID alias map"
+  },
+  {
+   "src": "SES-2026-11-30p",
+   "rel": "authored",
+   "dst": "S3",
+   "note": "run-24 session drafted the layer-6 detailed plan into docs/S3-TEST-PLAN.md"
   }
  ]
 }

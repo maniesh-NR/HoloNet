@@ -44,7 +44,22 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
-RUN 23 (2026-11-30, S3 layer 5 — CRYPTO reassembly + CID alias map;
+RUN 24 (2026-11-30, S3 layer 6 TEST PLAN — drafted before
+implementation): docs/S3-TEST-PLAN.md gained the layer-6 detailed plan:
+RFC 9002 §6/A pinned (source sha256 e8897b05…6ed from quicwg/
+base-drafts; RFC publishes no wire vectors), loss engine = INJECTED
+logical time + per-pn-space tracking + A.10 boundary semantics verbatim
++ retransmit-only-unacked + PTO never marks packets lost + holo-net
+CUBIC; lossy-link harness = MMIX LCG (6364136223846793005,
+1442695040888963407) mod 2^64, decision = top 32 bits, drop iff
+out%100<10, reorder swap iff out%100<5 within a 200-datagram window,
+decision list derived only from seed 42 with first 20 values pinned
+byte-exact (independently recomputed in Python). 6 named tests; counts
+244→250 / 230→236 at landing. No code changed this run. NEXT: layer 6
+implementation, then layer 7.
+
+Prior objective — RUN 23 (2026-11-30, S3 layer 5 — CRYPTO reassembly +
+CID alias map;
 roadmap stages pushed as PRs): **S3 LAYER 5 LANDED in holo-quic** (new
 `crypto` + `cid` modules): RFC 9000 §19.6 CRYPTO frame parser (type
 0x06, truncation + offset-limit fail-closed) + §7.5 `CryptoBuffer`

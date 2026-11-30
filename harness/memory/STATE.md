@@ -1,6 +1,32 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 23 — S3 layer 5 — CRYPTO reassembly
+Last updated: 2026-11-30 (UTC, run 24 — S3 layer 6 test plan): **THE
+LAYER 6 DETAILED PLAN WAS DRAFTED INTO docs/S3-TEST-PLAN.md BEFORE
+IMPLEMENTATION** (the binding test-plan-first rule): RFC 9002 loss
+detection pinned §6.1/§6.1.1 (kPacketThreshold = 3)/§6.1.2 (kTimeThreshold
+= 9/8, kGranularity = 1 ms)/§6.2 PTO (kInitialRtt = 333 ms; PTO expiry
+MUST NOT mark packets lost)/Appendix A pseudocode, source quicwg/
+base-drafts rfc9002.md (77,380 bytes, sha256 e8897b05…6ed, fetched via
+gh api) — RFC 9002 publishes NO wire vectors, so byte-exact pinning for
+this layer = the LCG stream + derived decision list, independently
+recomputed in Python: MMIX recurrence (6364136223846793005,
+1442695040888963407) mod 2^64, decision value = top 32 bits, drop iff
+out % 100 < 10 (10%), reorder swap with next datagram iff out % 100 < 5
+(5%, never across a 200-datagram window boundary), one drop + one
+reorder draw per datagram in chronological order, seed 42 first 20
+decision values pinned byte-exact (drops fire on draws #4 and #11 only;
+8 drops + 2 swaps over the first 86 workload datagrams). Loss engine
+design pinned: INJECTED logical time (no wall clock), per-pn-space
+tracking, A.10 boundary semantics verbatim (time_sent <= lost_send_time,
+largest_acked >= pn + 3), retransmit ONLY unacked ranges, PTO probes
+never mark packets lost, holo-net CUBIC bounds in-flight. 6 named tests
+(the 3 charter acceptance names + LCG stream pin + packet-threshold +
+time-threshold boundary tests); landing raises counts 244→250 /
+230→236, re-pinned at landing. No code changed in this run (doc +
+memory only; counts stay 244/230). NEXT: layer 6 implementation (loss
+module + cfg(test) lossy-link harness), then layer 7.
+
+Prior state: 2026-11-30 (UTC, run 23 — S3 layer 5 — CRYPTO reassembly
 + CID alias map): **S3 LAYER 5 LANDED in holo-quic** (new `crypto` +
 `cid` modules): RFC 9000 §19.6 CRYPTO frame parser (type 0x06,
 truncation + offset-limit fail-closed) + §7.5 `CryptoBuffer`
