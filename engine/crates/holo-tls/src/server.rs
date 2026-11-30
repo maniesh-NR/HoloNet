@@ -106,7 +106,7 @@ static LOOPBACK_RSA_N: OnceLock<Vec<u8>> = OnceLock::new();
 /// Decoded fixture RSA private exponent (TEST-ONLY material).
 static LOOPBACK_RSA_D: OnceLock<Vec<u8>> = OnceLock::new();
 
-pub(crate) fn loopback_cert_der() -> &'static [u8] {
+pub fn loopback_cert_der() -> &'static [u8] {
     LOOPBACK_CERT_DER.get_or_init(|| unhex(LOOPBACK_CERT_DER_HEX))
 }
 pub(crate) fn loopback_rsa_n() -> &'static [u8] {
@@ -587,57 +587,7 @@ impl ServerEchoSession {
 
     /// Read ONE application item (data, or close_notify).
     pub fn read_app(&mut self) -> Result<AppItem, ServerError> {
-        loop {
-            let mut hdr = [0u8; 5];
-            match self.stream.read_exact(&mut hdr) {
-                Ok(()) => {}
-                Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
-                    return Ok(AppItem::CloseNotify); // peer vanished — treat as close
-                }
-                Err(e) => return Err(ServerError::Io(e)),
-            }
-            match hdr[0] {
-                20 => {
-                    // Middlebox compatibility CCS (§5.1 / Appendix D.4): skip.
-                    let len = u16::from_be_bytes([hdr[3], hdr[4]]) as usize;
-                    let mut skip = vec![0u8; len];
-                    self.stream.read_exact(&mut skip).map_err(ServerError::Io)?;
-                }
-                21 => {
-                    let len = u16::from_be_bytes([hdr[3], hdr[4]]) as usize;
-                    let mut payload = vec![0u8; len];
-                    self.stream.read_exact(&mut payload).map_err(ServerError::Io)?;
-                    if payload.len() == 2 && payload[0] == 1 && payload[1] == 0 {
-                        return Ok(AppItem::CloseNotify);
-                    }
-                    return Err(ServerError::ClientAlert(alert_text(&payload)));
-                }
-                22 => return Err(ServerError::UnexpectedRecord(22)),
-                23 => {
-                    let len = u16::from_be_bytes([hdr[3], hdr[4]]) as usize;
-                    let mut payload = vec![0u8; len];
-                    self.stream.read_exact(&mut payload).map_err(ServerError::Io)?;
-                    let (ct, content) = open_record(self.aead, &mut self.c_read, &hdr, &payload)
-                        .map_err(map_client_err)?;
-                    match ct {
-                        ContentType::ApplicationData => return Ok(AppItem::Data(content)),
-                        ContentType::Alert => {
-                            if content.len() == 2 && content[0] == 1 && content[1] == 0 {
-                                return Ok(AppItem::CloseNotify);
-                            }
-                            return Err(ServerError::ClientAlert(alert_text(&content)));
-                        }
-                        ContentType::Handshake => {
-                            // NewSessionTicket / KeyUpdate etc. are out of
-                            // scope by charter — distinct error, abort.
-                            return Err(ServerError::UnexpectedRecord(content[0]));
-                        }
-                        ContentType::ChangeCipherSpec => {}
-                    }
-                }
-                other => return Err(ServerError::UnexpectedRecord(other)),
-            }
-        }
+        read_server_app(&mut self.stream, self.aead, &mut self.c_read)
     }
 
     /// Encrypt and send one application-data record.
@@ -659,6 +609,159 @@ impl ServerEchoSession {
             ContentType::Alert,
             &[1, 0], // warning(1) close_notify(0) — RFC 8446 §6.1
         )
+    }
+
+    /// Split into independent read/write halves for two-thread relaying (the
+    /// trojan driver's loopback test server pumps both directions live).  The
+    /// socket is duplicated (`try_clone`); the read half keeps the client-read
+    /// keys, the write half the server-write keys.
+    pub fn split_rw(self) -> (ServerReadHalf, ServerWriteHalf) {
+        let rstream = self.stream.try_clone().expect("tls: stream try_clone");
+        (
+            ServerReadHalf {
+                stream: rstream,
+                aead: self.aead,
+                c_read: self.c_read,
+                pending: Vec::new(),
+                done: false,
+            },
+            ServerWriteHalf {
+                stream: self.stream,
+                aead: self.aead,
+                s_write: self.s_write,
+            },
+        )
+    }
+}
+
+/// The read half of [`ServerEchoSession::split_rw`] (std `io::Read`).
+#[derive(Debug)]
+pub struct ServerReadHalf {
+    stream: TcpStream,
+    aead: AeadAlg,
+    c_read: ReadKeys,
+    pending: Vec<u8>,
+    done: bool,
+}
+
+impl Read for ServerReadHalf {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        loop {
+            if !self.pending.is_empty() {
+                let n = buf.len().min(self.pending.len());
+                buf[..n].copy_from_slice(&self.pending[..n]);
+                self.pending.drain(..n);
+                return Ok(n);
+            }
+            if self.done {
+                return Ok(0);
+            }
+            match read_server_app(&mut self.stream, self.aead, &mut self.c_read) {
+                Ok(AppItem::Data(d)) => {
+                    if d.is_empty() {
+                        continue;
+                    }
+                    self.pending = d;
+                }
+                Ok(AppItem::CloseNotify) => {
+                    self.done = true;
+                    return Ok(0);
+                }
+                Err(e) => return Err(server_io_err(e)),
+            }
+        }
+    }
+}
+
+/// The write half of [`ServerEchoSession::split_rw`] (std `io::Write`).
+#[derive(Debug)]
+pub struct ServerWriteHalf {
+    stream: TcpStream,
+    aead: AeadAlg,
+    s_write: WriteKeys,
+}
+
+impl Write for ServerWriteHalf {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        if data.is_empty() {
+            return Ok(0);
+        }
+        write_sealed_record(
+            &mut self.stream,
+            self.aead,
+            &mut self.s_write,
+            ContentType::ApplicationData,
+            data,
+        )
+        .map_err(server_io_err)?;
+        Ok(data.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.stream.flush()
+    }
+}
+
+fn server_io_err(e: ServerError) -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::ConnectionAborted, e.to_string())
+}
+
+/// The record-reading core of [`ServerEchoSession::read_app`], shared with
+/// [`ServerReadHalf`].
+fn read_server_app(
+    stream: &mut TcpStream,
+    aead: AeadAlg,
+    c_read: &mut ReadKeys,
+) -> Result<AppItem, ServerError> {
+    loop {
+        let mut hdr = [0u8; 5];
+        match stream.read_exact(&mut hdr) {
+            Ok(()) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => {
+                return Ok(AppItem::CloseNotify); // peer vanished — treat as close
+            }
+            Err(e) => return Err(ServerError::Io(e)),
+        }
+        match hdr[0] {
+            20 => {
+                // Middlebox compatibility CCS (§5.1 / Appendix D.4): skip.
+                let len = u16::from_be_bytes([hdr[3], hdr[4]]) as usize;
+                let mut skip = vec![0u8; len];
+                stream.read_exact(&mut skip).map_err(ServerError::Io)?;
+            }
+            21 => {
+                let len = u16::from_be_bytes([hdr[3], hdr[4]]) as usize;
+                let mut payload = vec![0u8; len];
+                stream.read_exact(&mut payload).map_err(ServerError::Io)?;
+                if payload.len() == 2 && payload[0] == 1 && payload[1] == 0 {
+                    return Ok(AppItem::CloseNotify);
+                }
+                return Err(ServerError::ClientAlert(alert_text(&payload)));
+            }
+            22 => return Err(ServerError::UnexpectedRecord(22)),
+            23 => {
+                let len = u16::from_be_bytes([hdr[3], hdr[4]]) as usize;
+                let mut payload = vec![0u8; len];
+                stream.read_exact(&mut payload).map_err(ServerError::Io)?;
+                let (ct, content) = open_record(aead, c_read, &hdr, &payload)
+                    .map_err(map_client_err)?;
+                match ct {
+                    ContentType::ApplicationData => return Ok(AppItem::Data(content)),
+                    ContentType::Alert => {
+                        if content.len() == 2 && content[0] == 1 && content[1] == 0 {
+                            return Ok(AppItem::CloseNotify);
+                        }
+                        return Err(ServerError::ClientAlert(alert_text(&content)));
+                    }
+                    ContentType::Handshake => {
+                        // NewSessionTicket / KeyUpdate etc. are out of
+                        // scope by charter — distinct error, abort.
+                        return Err(ServerError::UnexpectedRecord(content[0]));
+                    }
+                    ContentType::ChangeCipherSpec => {}
+                }
+            }
+            other => return Err(ServerError::UnexpectedRecord(other)),
+        }
     }
 }
 

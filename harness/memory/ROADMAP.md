@@ -344,10 +344,15 @@ loopback; transcript-hash mismatch and pin mismatch rejected; downgrade
 attempts rejected.
 
 **Charter amendments (progress review 0002, A3-C2/C6/F3/F13):**
-- **Driver deliverable (binding condition 1, now in the charter body):
+- **~~Driver deliverable (binding condition 1, now in the charter body):
   S2 delivers ONE TLS-based driver wired into `session.connect` with
   named end-to-end tests (import → connect → tunnel → echo → stats),
-  not just the library.**
+  not just the library.~~** **DONE run 13 (2026-11-30): holo-trojan —
+  trojan-gfw framing over the holo-tls client, SPKI-pinned fail-closed,
+  wired into `session.connect` with the named end-to-end integration
+  test (import → connect → tunnel → 300 KB echo → stats → disconnect);
+  sha224 (the auth digest) + split-halves relay support landed with it.
+  CI verification rides the run-13 push.**
 - **No X.509 parser — SPKI pinning operates on raw DER; hidden ASN.1
   dependencies are a charter violation if any appear.**
 - ~~**"SNI masking" must be defined-and-tested or cut before S2 starts**~~

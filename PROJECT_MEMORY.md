@@ -44,6 +44,27 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+## Current objective
+
+RUN 13 (2026-11-30, owner-directed continuation; roadmap stages pushed as
+PRs): **S2 DRIVER DELIVERABLE (binding condition 1, D-0014/D-0035)
+LANDED** — new **holo-trojan** crate: trojan-gfw framing
+(hex(SHA224(password)) CRLF + SOCKS5-address request CRLF, then raw
+relay) over the S2 holo-tls client, SPKI-pinned FAIL-CLOSED, UDP refused
+as v0.4; `TrojanDialer`/`TrojanConn` implement the holo-proto SPI;
+`testserver` = shipped loopback test infrastructure. With it:
+**sha224** in holo-crypto (shared SHA-2 compression extraction; Python
+ground truth + domain-separation pin), **split-halves two-thread relay**
+in holo-tls (ClientConn + ServerEchoSession `split_rw`), trojan links
+import `pinSHA256`, and **holo-engine session.connect dispatches ss +
+trojan** through a shared SOCKS/shaper tail — the trojan reachability
+probe is the full pinned TLS handshake (the SS-style plain-TCP probe was
+found mid-run to poison a TLS server; replaced). Workspace local
+206/0/2-ignored, countable 210, lock v3 HELD (v4 rewrite caught +
+restored), MSRV 1.77.2 check green, Tests (holo-trojan) added to CI.
+CI verification + per-OS ledger reconciliation ride the run-13 PR push.
+**S2 REMAINING: R-05 subprocess-oracle interop harness, then gate 0005.**
+
 S1 server-path hardening RUN 5 (2026-11-20): ProbeGuard decay (N=1024)
 + CSPRNG-jittered slow-close (ceiling 2 s, D-0023) + A2-F6 auth read
 deadline (10 s) SHIPPED, local 86-green; backup push LANDED
@@ -304,7 +325,5 @@ bignum/RSA~~ ALL DONE run 10.
 ## Recent Progress & Git Activity
 
 ```text
-### Commit: da7aa42 - backup: run 12 stage 2c: CI gap fix — holo-tls tests were NOT in the workflow's per-package list (compiled but never run; caught by ledger reconciliation); added Tests (holo-tls) step; workspace 194/0/3 loc (maniesh-NR, 2026-11-26)
-### Commit: 0ff442d - backup: run 12 stage 2b: MSRV fix — LazyLock(1.80)->OnceLock across holo-tls server+rfc8448 accessors, unused E static removed; 1.77.2 canary red->fix; workspace 194/0/3 lock v3 (maniesh-NR, 2026-11-26)
-### Commit: b8e37b3 - backup: run 12 stage 2: S2 batch 2 lead takeover: fixed flight double-wrap + server transcript + Debug; holo-tls 63T e2e loopback (3 suites, HRR, rejections); 194/0/3 lock v3 --allow-untracked (maniesh-NR, 2026-11-26)
+### Commit: 93838e1 - backup: run 12 closure: batches 1+2 CI-VERIFIED 45886693866 @ da7aa42 6/6, ledger 194/193/193 reconciled; D-0037; MSRV LazyLock fix; CI-gap fix (holo-tls step); cron chain 549467->550825 (maniesh-NR, 2026-11-26)
 ```

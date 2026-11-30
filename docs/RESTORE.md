@@ -30,7 +30,8 @@ plane — 71 workspace tests, all green:
    ver+ulen in ONE 2-byte read — a second ulen read consumes the username
    as a length and deadlocks), DRR-fair shaping over a shared token
    bucket, pooled relay. 5 tests incl. a full auth+refusal roundtrip.
-5. **holo-engine wiring** — `session.connect` starts the live SS data
+5. **holo-engine wiring** — `session.connect` starts the live SS (and, since
+   S2, trojan-over-holo-tls) data
    plane (reachability probe, then local SOCKS on `proxy_listen`),
    `stats.get`, honest per-driver milestone errors for everything else.
    6 end-to-end integration tests over real loopback TCP (import →

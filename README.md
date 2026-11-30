@@ -47,13 +47,19 @@ Flutter (Android)   Compose (macOS)   Qt6/QML (Win+Linux)
   strict-fail anti-probing (opaque errors, oversized-length rejection,
   per-peer exponential backoff, delayed slow-close — CSPRNG-jittered
   randomization is staged in S1).
+- **holo-trojan**: the second live protocol (D-0014/D-0035) — trojan-gfw
+  framing (hex(SHA224(password)) CRLF + SOCKS5-address request + raw relay)
+  over the S2 `holo-tls` TLS 1.3 client, SPKI-pinned fail-closed (no insecure
+  mode), split-halves two-thread relay, UDP honestly refused as a v0.4
+  milestone.
 - **holo-socks**: RFC 1928/1929 local SOCKS5 entry point whose relay is
   pooled (steady state allocates nothing: **64 MB relayed → RSS growth
   observed +88–376 KB; asserted bound < 8 MB (D-0015), Linux CI**) and DRR-fair
   under a user-configured rate limit (`relay.max_rate_kbps`).
-- **Engine wiring**: `session.connect` probes the server, starts the local
-  SOCKS listener from `proxy_listen`, and reports honest per-driver
-  milestone errors for every protocol that is not live yet.
+- **Engine wiring**: `session.connect` probes the server (a full pinned TLS
+  handshake for trojan), starts the local SOCKS listener from
+  `proxy_listen`, and reports honest per-driver milestone errors for every
+  protocol that is not live yet.
 - **120/120 tests green** (71 at v0.3.0 plus gate-0001 hardening tests
   plus the S1 hardening items plus the run-8 XChaCha standardization
   plus the run-9 BLAKE2s primitive plus the run-10 S1b crypto batch
@@ -61,10 +67,13 @@ Flutter (Android)   Compose (macOS)   Qt6/QML (Win+Linux)
   stage-2 tree CI-verified run 45491740796: 120 Linux / 119 macOS /
   119 Windows, cfg-gated counts differ; the gate-0004 closure push
   adds one RSA exponent-validation test — expected 121/120/120, CI
-  rides that push),
-  including 6 end-to-end integration tests over real loopback TCP
-  (IPC → import → connect → SOCKS → AEAD tunnel → echo → stats →
-  disconnect) plus throughput and memory-bounding regressions.
+  rides that push) plus the S2 trojan driver (SHA-224, holo-tls split
+  halves, holo-trojan framing + loopback e2e, `session.connect` wiring) —
+  210 countable tests in-tree; CI verification rides the run-13 push,
+  including 8 end-to-end integration tests over real loopback TCP
+  (IPC → import → connect → SOCKS → tunnel → echo → stats →
+  disconnect, for both the SS and trojan data planes) plus throughput
+  and memory-bounding regressions.
 
 ## The Material You pipeline (v0.2.0's centerpiece)
 

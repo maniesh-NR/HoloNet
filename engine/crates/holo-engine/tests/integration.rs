@@ -574,6 +574,132 @@ fn aes256gcm_profile_via_ipc_full_chain() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+
+#[test]
+fn full_chain_ipc_socks_trojan_upstream() {
+    let echo = spawn_echo();
+    let server = holo_trojan::testserver::spawn("trojan-e2e-password", echo);
+    let (addr, token, _engine, dir) = spawn_engine();
+
+    let mut c = IpcClient::connect(&addr, &token).unwrap();
+
+    // import the trojan profile via share link (SPKI pin of the holo-tls
+    // loopback fixture — computed at runtime, never hard-coded)
+    let pin =
+        holo_tls::spki::spki_pin_sha256(holo_tls::server::loopback_cert_der()).unwrap();
+    let pin_hex = holo_util::hex::encode(&pin);
+    let link = format!(
+        "trojan://trojan-e2e-password@{}?sni=localhost&pinSHA256={}#TrojanNode",
+        server,
+        pin_hex
+    );
+    let imp = c
+        .request(
+            "configs.import",
+            &format!("{{\"kind\":\"auto\",\"data\":\"{}\"}}", link),
+        )
+        .unwrap();
+    assert!(imp.contains("TrojanNode"), "import: {imp}");
+    let list = c.request("profiles.list", "{}").unwrap();
+    assert!(list.contains("TrojanNode"));
+    let id_start = list.find("\"id\":\"").unwrap() + 6;
+    let id = list[id_start..].split('"').next().unwrap().to_string();
+
+    c.request(
+        "settings.set",
+        "{\"values\":{\"proxy_listen\":\"127.0.0.1:0\"}}",
+    )
+    .unwrap();
+
+    // connect → data plane up (driver: trojan)
+    let st = c
+        .request("session.connect", &format!("{{\"profileId\":\"{}\"}}", id))
+        .unwrap();
+    assert!(st.contains("\"state\":\"connected\""), "state: {st}");
+    assert!(st.contains("TrojanNode"), "profile echoed: {st}");
+
+    // full chain: SOCKS5 → trojan TLS tunnel → echo
+    let stats0 = c.request("stats.get", "{}").unwrap();
+    let socks = stats0
+        .split("\"socks\":\"")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap()
+        .to_string();
+    let mut conn = socks_connect(&socks, &format!("127.0.0.1:{echo}"));
+    let payload: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    conn.write_all(&payload).unwrap();
+    conn.flush().unwrap();
+    let back = read_n(&mut conn, payload.len());
+    assert_eq!(back.len(), payload.len(), "echo length");
+    assert_eq!(back, payload, "echo content");
+    drop(conn);
+
+    // stats must have counted the traffic
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    let stats = c.request("stats.get", "{}").unwrap();
+    assert!(stats.contains("\"connections\":1"), "stats: {stats}");
+    let bi: u64 = stats
+        .split("\"bytesIn\":")
+        .nth(1)
+        .unwrap()
+        .split(',')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    let bo: u64 = stats
+        .split("\"bytesOut\":")
+        .nth(1)
+        .unwrap()
+        .split(',')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(bi >= 300_000, "bytesIn {bi}");
+    assert!(bo >= 300_000, "bytesOut {bo}");
+
+    // disconnect stops the data plane
+    let st = c.request("session.disconnect", "{}").unwrap();
+    assert!(st.contains("\"state\":\"disconnected\""), "state: {st}");
+
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn trojan_connect_refuses_profiles_without_pin() {
+    let echo = spawn_echo();
+    let server = holo_trojan::testserver::spawn("trojan-e2e-password", echo);
+    let (addr, token, _engine, dir) = spawn_engine();
+    let mut c = IpcClient::connect(&addr, &token).unwrap();
+    let link = format!(
+        "trojan://trojan-e2e-password@{}?sni=localhost#NoPin",
+        server
+    );
+    c.request(
+        "configs.import",
+        &format!("{{\"kind\":\"auto\",\"data\":\"{}\"}}", link),
+    )
+    .unwrap();
+    let list = c.request("profiles.list", "{}").unwrap();
+    let id_start = list.find("\"id\":\"").unwrap() + 6;
+    let id = list[id_start..].split('"').next().unwrap().to_string();
+    c.request(
+        "settings.set",
+        "{\"values\":{\"proxy_listen\":\"127.0.0.1:0\"}}",
+    )
+    .unwrap();
+    let resp = c
+        .request("session.connect", &format!("{{\"profileId\":\"{}\"}}", id))
+        .expect("rpc transport ok");
+    assert!(resp.contains("\"error\""), "rpc error expected: {resp}");
+    assert!(resp.contains("pin_sha256"), "error: {resp}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 // keep unused-import lints happy for the BufReader helper used above
 #[allow(dead_code)]
 fn _touch(_r: &BufReader<TcpStream>) {}

@@ -1,6 +1,35 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-26 (UTC, run 12 — cron-fired 18:00 UTC session,
+Last updated: 2026-11-30 (UTC, run 13 — owner-directed continuation
+session): **S2 DRIVER DELIVERABLE LANDED** (binding condition 1,
+D-0014/D-0035). SHA-224 added to holo-crypto (shared SHA-2 compression
+extracted; Python-hashlib ground truth + domain-separation pin, +2).
+holo-tls gained split-halves two-thread relay support:
+`ClientConn::split_rw` / `ServerEchoSession::split_rw` (socket
+try_clone; per-direction key state; read state extracted to shared free
+fns; existing 63 tests unchanged-green). NEW CRATE **holo-trojan**:
+trojan-gfw framing (hex(SHA224(password)) CRLF + SOCKS5-address request
+CRLF) over the holo-tls client, SPKI-pinned FAIL-CLOSED (no insecure
+mode), UDP honestly refused as v0.4; 8 named tests incl. 300 KB loopback
+e2e relay, wrong-password refusal (server closes, never relays) and
+wrong-pin refusal; `holo-trojan::testserver` = shipped loopback test
+infrastructure (holo-tls::server precedent). holo-config trojan links
+accept `pinSHA256=`. holo-engine `start_data_plane` now dispatches ss +
+trojan through a shared SOCKS/shaper tail; the trojan reachability probe
+is the full pinned TLS handshake itself (honest "connected" semantics —
+the SS-style plain-TCP probe was found to poison a TLS server mid-run and
+was replaced); missing `pin_sha256` refuses connect with an actionable
+error. +2 engine integration tests (import → connect → tunnel → echo →
+stats → disconnect over the trojan plane; pin-less profile refused).
+Workspace local 206/0/2-ignored, static countable 210, Cargo.lock v3
+HELD (v4 rewrite caught + restored, --locked green), MSRV canary
++1.77.2 check green, Tests (holo-trojan) step added to ci.yml. CI
+verification rides the run-13 push (PR-based per owner instruction —
+per-OS ledger to be reconciled at closure). **S2 REMAINING: R-05
+subprocess-oracle interop harness, then gate 0005.** Graph 175/142
+check+smoke green.
+
+Prior state: 2026-11-26 (UTC, run 12 — cron-fired 18:00 UTC session,
 job 549467 per D-0036): **S2 BATCHES 1+2 LANDED**. Batch 1 (four
 parallel agents): the NEW holo-tls crate (record layer + handshake
 codec + transcript + alerts, RFC 8448 traces byte-identical, 21
@@ -31,7 +60,8 @@ the session.connect DRIVER deliverable (trojan framing, binding
 condition 1) + R-05 interop harness, then gate 0005. Graph 170/135
 check+smoke green.
 
-Prior state: 2026-11-26 (UTC, run 11 — OWNER DECISIONS EXECUTED,
+Prior state: 2026-11-26 (UTC, run 12 details) — BATCHES 1+2 as recorded
+above; further prior state: 2026-11-26 (UTC, run 11 — OWNER DECISIONS EXECUTED,
 D-0035: D-0014 trojan descope default RATIFIED unchanged — the descope
 rule is now owner-ratified, ROADMAP annotated, graph OD-d0014 decided;
 PAT rotation DECLINED this round — old token kept, exposure window

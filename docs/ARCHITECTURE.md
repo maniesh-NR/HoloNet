@@ -35,9 +35,13 @@ engine/crates/
   holo-net/      RTT/RTO, token bucket, DRR, CoDel, CUBIC+HyStart++, BBR-
                  model, padding, ProbeGuard, BufferPool (9 tests)
   holo-ss/       Shadowsocks AEAD SIP004 data plane + anti-probing (7)
+  holo-tls/      TLS 1.3 client (RFC 8446), SPKI pinning, loopback test
+                 server (63 tests)
+  holo-trojan/   trojan-gfw framing over holo-tls, SPKI-pinned fail-closed
+                 (8 tests incl. loopback e2e)
   holo-socks/    RFC 1928/1929 SOCKS5 relay, DRR shaping (5 tests)
-  holo-engine/   IPC server/client, theme bridge, live SS session wiring,
-                 milestone errors (2 unit + 6 integration tests)
+  holo-engine/   IPC server/client, theme bridge, live SS + trojan session
+                 wiring, milestone errors (2 unit + 8 integration tests)
   holonetd/      daemon binary
   holonetctl/    CLI (state/list/import/theme/seed/connect)
 app_flutter/     Android: material_you.dart + M3 UI + Monet channel
@@ -48,10 +52,10 @@ docs/            MATERIAL_YOU.md · RESTORE.md · TECHNIQUES.md ·
                  THREAT-MODEL.md · BUILDING.md · this file
 ```
 
-The first data plane is LIVE: `session.connect` → reachability probe →
-local SOCKS5 → Shadowsocks AEAD tunnel (end-to-end integration tests
-over real loopback TCP; 120 Linux / 119 macOS / 119 Windows tests, all
-green on CI — run 45491740796; platform-gated). The remaining planes (TLS 1.3, QUIC,
+The live data planes: `session.connect` → reachability probe (full
+pinned TLS handshake for trojan) → local SOCKS5 → Shadowsocks AEAD or
+trojan-over-holo-tls tunnel (end-to-end integration tests over real
+loopback TCP for both drivers). The remaining planes (TLS 1.3, QUIC,
 provider-fed profiles, system crates) are staged in
 `harness/memory/ROADMAP.md`; every not-yet-live protocol honestly
 reports a per-driver milestone error at connect — nothing fakes

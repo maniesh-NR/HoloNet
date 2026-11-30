@@ -28,10 +28,12 @@
 #![forbid(unsafe_code)]
 
 // ---------------------------------------------------------------------------
-// SHA-256 (FIPS 180-4)
+// SHA-2 (SHA-256 / SHA-224, FIPS 180-4)
 // ---------------------------------------------------------------------------
 
-pub mod sha256 {
+/// The SHA-2 (SHA-256 family) message-schedule + compression round for one
+/// 64-byte block (FIPS 180-4 §6.2.2) — shared by SHA-256 and SHA-224.
+fn sha2_compress(h: &mut [u32; 8], block: &[u8]) {
     const K: [u32; 64] = [
         0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
         0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
@@ -44,72 +46,106 @@ pub mod sha256 {
         0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
         0xc67178f2,
     ];
+    let mut w = [0u32; 64];
+    for i in 0..16 {
+        w[i] = u32::from_be_bytes([
+            block[4 * i],
+            block[4 * i + 1],
+            block[4 * i + 2],
+            block[4 * i + 3],
+        ]);
+    }
+    for i in 16..64 {
+        let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+        let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+        w[i] = w[i - 16]
+            .wrapping_add(s0)
+            .wrapping_add(w[i - 7])
+            .wrapping_add(s1);
+    }
+    let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
+        (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
+    for i in 0..64 {
+        let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+        let ch = (e & f) ^ ((!e) & g);
+        let t1 = hh
+            .wrapping_add(s1)
+            .wrapping_add(ch)
+            .wrapping_add(K[i])
+            .wrapping_add(w[i]);
+        let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+        let maj = (a & b) ^ (a & c) ^ (b & c);
+        let t2 = s0.wrapping_add(maj);
+        hh = g;
+        g = f;
+        f = e;
+        e = d.wrapping_add(t1);
+        d = c;
+        c = b;
+        b = a;
+        a = t1.wrapping_add(t2);
+    }
+    h[0] = h[0].wrapping_add(a);
+    h[1] = h[1].wrapping_add(b);
+    h[2] = h[2].wrapping_add(c);
+    h[3] = h[3].wrapping_add(d);
+    h[4] = h[4].wrapping_add(e);
+    h[5] = h[5].wrapping_add(f);
+    h[6] = h[6].wrapping_add(g);
+    h[7] = h[7].wrapping_add(hh);
+}
 
+/// Message padding (FIPS 180-4 §5.1.1): 0x80, zeros to ≡56 (mod 64), then the
+/// 64-bit big-endian bit length.
+fn sha2_pad(data: &[u8]) -> Vec<u8> {
+    let mut msg = data.to_vec();
+    let bitlen = (data.len() as u64) * 8;
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bitlen.to_be_bytes());
+    msg
+}
+
+pub mod sha256 {
     pub fn digest(data: &[u8]) -> [u8; 32] {
         let mut h: [u32; 8] = [
             0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
             0x5be0cd19,
         ];
-        // padded message
-        let mut msg = data.to_vec();
-        let bitlen = (data.len() as u64) * 8;
-        msg.push(0x80);
-        while msg.len() % 64 != 56 {
-            msg.push(0);
-        }
-        msg.extend_from_slice(&bitlen.to_be_bytes());
-
-        for block in msg.chunks(64) {
-            let mut w = [0u32; 64];
-            for i in 0..16 {
-                w[i] = u32::from_be_bytes([
-                    block[4 * i],
-                    block[4 * i + 1],
-                    block[4 * i + 2],
-                    block[4 * i + 3],
-                ]);
-            }
-            for i in 16..64 {
-                let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
-                let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
-                w[i] = w[i - 16]
-                    .wrapping_add(s0)
-                    .wrapping_add(w[i - 7])
-                    .wrapping_add(s1);
-            }
-            let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
-                (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
-            for i in 0..64 {
-                let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
-                let ch = (e & f) ^ ((!e) & g);
-                let t1 = hh
-                    .wrapping_add(s1)
-                    .wrapping_add(ch)
-                    .wrapping_add(K[i])
-                    .wrapping_add(w[i]);
-                let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
-                let maj = (a & b) ^ (a & c) ^ (b & c);
-                let t2 = s0.wrapping_add(maj);
-                hh = g;
-                g = f;
-                f = e;
-                e = d.wrapping_add(t1);
-                d = c;
-                c = b;
-                b = a;
-                a = t1.wrapping_add(t2);
-            }
-            h[0] = h[0].wrapping_add(a);
-            h[1] = h[1].wrapping_add(b);
-            h[2] = h[2].wrapping_add(c);
-            h[3] = h[3].wrapping_add(d);
-            h[4] = h[4].wrapping_add(e);
-            h[5] = h[5].wrapping_add(f);
-            h[6] = h[6].wrapping_add(g);
-            h[7] = h[7].wrapping_add(hh);
+        for block in crate::sha2_pad(data).chunks(64) {
+            crate::sha2_compress(&mut h, block);
         }
         let mut out = [0u8; 32];
         for i in 0..8 {
+            out[4 * i..4 * i + 4].copy_from_slice(&h[i].to_be_bytes());
+        }
+        out
+    }
+
+    pub fn hex(data: &[u8]) -> String {
+        crate::to_hex(&digest(data))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// SHA-224 (FIPS 180-4: the §5.3.2 IV with §6.2.2 compression, 28-byte
+// truncation) — the trojan password digest (trojan-gfw/trojan: the request
+// header opens with hex(SHA224(password))).
+// ---------------------------------------------------------------------------
+
+pub mod sha224 {
+    pub fn digest(data: &[u8]) -> [u8; 28] {
+        let mut h: [u32; 8] = [
+            0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, 0xffc00b31, 0x68581511, 0x64f98fa7,
+            0xbefa4fa4,
+        ];
+        for block in crate::sha2_pad(data).chunks(64) {
+            crate::sha2_compress(&mut h, block);
+        }
+        let mut out = [0u8; 28];
+        for i in 0..7 {
             out[4 * i..4 * i + 4].copy_from_slice(&h[i].to_be_bytes());
         }
         out
@@ -1944,6 +1980,38 @@ pub mod rsa {
     }
 }
 
+
+    #[test]
+    fn sha224_vectors() {
+        assert_eq!(
+            sha224::hex(b"abc"),
+            "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"
+        );
+        assert_eq!(
+            sha224::hex(b""),
+            "d14a028c2a3a2bc9476102bb288234c415a2b01f828ea62ac5b3e42f"
+        );
+        assert_eq!(
+            sha224::hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+            "75388b16512776cc5dba5da1fd890150b0c6455cb4f58b1952522525"
+        );
+        // FIPS 180-4 multi-million-'a' stress vector (1e6 × 'a')
+        assert_eq!(
+            sha224::hex(&vec![b'a'; 1_000_000]),
+            "20794655980c91d8bbb4c1ea97618a4bf03f42581948b2ee4ee7ad67"
+        );
+    }
+
+    #[test]
+    fn sha224_is_truncated_sha256_domain_separation() {
+        // SHA-224 is NOT a truncation of SHA-256: the IV differs (FIPS 180-4
+        // §5.3.2 vs §5.3.3). Pin that property so the two can never be
+        // conflated (a hex(SHA256(pw)[..28]) trojan hash would fail auth).
+        assert_ne!(
+            &sha224::digest(b"x")[..],
+            &sha256::digest(b"x")[..28]
+        );
+    }
 
     #[test]
     fn sha256_vectors() {

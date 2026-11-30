@@ -48,8 +48,8 @@
    "harness/adversarial/verdicts/",
    "docs/THREAT-MODEL.md"
   ],
-  "updated": "2026-11-21",
-  "updated_by": "run 2026-11-21a (XChaCha wire fix): +D-0029 +SES-2026-11-21a +3 test nodes; GAP-xchacha closed; component/stage/condition summaries refreshed; stale planned-test nodes flipped to shipped."
+  "updated": "2026-11-30",
+  "updated_by": "run 13 (S2 driver deliverable): +SES-2026-11-30 +holo-trojan component +3 test nodes (trojan suite, sha224, engine trojan e2e); holo-tls summary updated (split halves); S2 driver deliverable implemented, gate 0005 pending R-05 + ledger."
  },
  "nodes": [
   {
@@ -273,7 +273,7 @@
    "type": "stage",
    "label": "holo-tls (TLS 1.3 client)",
    "status": "chartered",
-   "summary": "From-scratch RFC 8446; SPKI pinning on raw DER (no X.509 parser); SNI masking defined-or-cut; ONE TLS driver wired into session.connect.",
+   "summary": "From-scratch RFC 8446; SPKI pinning on raw DER (no X.509 parser); ONE TLS driver (trojan, D-0014/D-0035) wired into session.connect — LANDED run 13 (2026-11-30). REMAINS: R-05 interop harness + gate 0005.",
    "refs": [
     "harness/memory/ROADMAP.md"
    ]
@@ -1713,7 +1713,7 @@
    "type": "component",
    "label": "holo-tls — TLS 1.3 client (RFC 8446), S2",
    "status": "in_progress",
-   "summary": "S2 crate: record/codec/transcript/alerts + spki pinning + key schedule + client handshake state machine + loopback test server (63 tests, CI-verified 194/193/193 ledger incl. e2e over real loopback TCP). REMAINS for S2 closure: the session.connect driver deliverable (trojan framing, binding condition 1) + R-05 interop harness, then gate 0005.",
+   "summary": "S2 crate: record/codec/transcript/alerts + spki pinning + key schedule + client handshake state machine + loopback test server + split-halves two-thread relay support (ClientConn/ServerEchoSession split_rw; 63 tests, CI-verified 194/193/193 ledger). The driver deliverable (holo-trojan wired into session.connect) landed run 13.",
    "refs": [
     "engine/crates/holo-tls/src/lib.rs"
    ]
@@ -1767,6 +1767,56 @@
    "refs": [
     "engine/crates/holo-tls/src/client.rs",
     "engine/crates/holo-tls/src/server.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30",
+   "type": "session",
+   "label": "Run 13: S2 driver deliverable — trojan wired into session.connect",
+   "status": "recorded",
+   "summary": "SHA-224 in holo-crypto (shared SHA-2 compression); holo-tls ClientConn/ServerEchoSession split_rw halves for two-thread relay; NEW holo-trojan crate (trojan-gfw framing over holo-tls, SPKI-pinned fail-closed, 8 tests incl. 300 KB loopback e2e + wrong-password/wrong-pin refusals) with shipped testserver; trojan link pinSHA256 import; holo-engine start_data_plane dispatches ss+trojan with a full-handshake probe. 206 green local, 210 countable, lock v3 held, MSRV 1.77.2 green. REMAINS: R-05 interop harness + gate 0005.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s2-trojan-driver.md"
+   ]
+  },
+  {
+   "id": "holo-trojan",
+   "type": "component",
+   "label": "holo-trojan — trojan-gfw framing over holo-tls (D-0014/D-0035)",
+   "status": "shipped",
+   "summary": "The ONE TLS-based driver the S2 charter delivers: hex(SHA224(password)) CRLF + SOCKS5-address request CRLF over the holo-tls TLS 1.3 client; SPKI pin required (fail-closed, no insecure mode); UDP refused as v0.4 milestone; TrojanConn implements TunnelConn via split halves; testserver = shipped loopback test infrastructure.",
+   "refs": [
+    "engine/crates/holo-trojan/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-trojan-driver-suite",
+   "type": "test",
+   "label": "holo-trojan suite (8 tests incl. loopback e2e)",
+   "status": "passing",
+   "summary": "Auth hash vs Python hashlib ground truth; strict 64-hex pin parsing; request framing bytes (domain/v4/v6); UDP milestone error; probe-then-dial; 300 KB loopback e2e relay; wrong-password refusal (server closes, never relays); wrong-pin refusal (handshake aborts).",
+   "refs": [
+    "engine/crates/holo-trojan/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-sha224-suite",
+   "type": "test",
+   "label": "sha224 suite (2 tests)",
+   "status": "passing",
+   "summary": "FIPS 180-4 vectors cross-checked against Python hashlib (incl. the 1e6-'a' stress vector); domain-separation pin sha224(m) != sha256(m)[:28].",
+   "refs": [
+    "engine/crates/holo-crypto/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-engine-trojan-e2e",
+   "type": "test",
+   "label": "holo-engine trojan integration (2 tests, full IPC chain)",
+   "status": "passing",
+   "summary": "full_chain_ipc_socks_trojan_upstream: import trojan:// link (pinSHA256) → session.connect → SOCKS5 → trojan TLS tunnel → 300 KB echo → stats → disconnect; trojan_connect_refuses_profiles_without_pin: missing pin_sha256 refuses connect (fail-closed).",
+   "refs": [
+    "engine/crates/holo-engine/tests/integration.rs"
    ]
   }
  ],
@@ -2507,6 +2557,48 @@
    "src": "holo-tls",
    "rel": "tested_by",
    "dst": "T-tls-handshake-e2e",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-30",
+   "rel": "implements",
+   "dst": "S2",
+   "note": "binding condition 1: the driver deliverable (trojan framing, D-0014/D-0035)"
+  },
+  {
+   "src": "SES-2026-11-30",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "implements",
+   "dst": "D-0014",
+   "note": "trojan over holo-tls, ratified D-0035"
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "tested_by",
+   "dst": "T-trojan-driver-suite",
+   "note": ""
+  },
+  {
+   "src": "holo-crypto",
+   "rel": "tested_by",
+   "dst": "T-sha224-suite",
+   "note": ""
+  },
+  {
+   "src": "holo-engine",
+   "rel": "tested_by",
+   "dst": "T-engine-trojan-e2e",
    "note": ""
   }
  ]

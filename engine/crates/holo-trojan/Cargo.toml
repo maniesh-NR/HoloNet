@@ -1,0 +1,12 @@
+[package]
+name = "holo-trojan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HoloNet trojan driver (D-0014): trojan-gfw framing over the S2 holo-tls client — pure std"
+
+[dependencies]
+holo-proto = { path = "../holo-proto" }
+holo-tls = { path = "../holo-tls" }
+holo-crypto = { path = "../holo-crypto" }
+holo-util = { path = "../holo-util" }
