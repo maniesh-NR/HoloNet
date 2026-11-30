@@ -341,3 +341,18 @@ verdict files, and do not read record 0005's verdict transcriptions.
   external chat and paste the verdict back for verbatim transcription
   (the owner's original "option 1" mechanism from gate 0005); the A2
   prompt + remediation evidence is archived above in "prompt-A2".
+
+## Launch history addendum 3 — A2 launches 2b/3 FAILED: same credit error
+
+- Re-assignment of issue #21 (~07:45Z) did NOT spawn a new session (the
+  failed attempt blocks session re-use; no new timeline events).
+- Launch 3: fresh issue #22, assigned 07:5xZ — Copilot errored at session
+  start AGAIN: "You don't have sufficient GitHub AI Credits to start a
+  session" (comment 07:57:52Z). Owner reports ~42 credits remaining,
+  expiring tomorrow — the cloud-agent session starter is not consuming
+  from that balance (likely a premium-requests budget/feature setting on
+  the account blocking paid session starts), not an empty balance.
+- Status: A2 verdict still unavailable; three launch mechanisms exhausted
+  for now. Fallback: run the prompt-A2 section (above) in an external
+  chat and paste the verdict back for verbatim transcription, or fix the
+  Copilot premium-request setting and assign #22 again.
