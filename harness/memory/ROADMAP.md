@@ -449,7 +449,7 @@ gate consensus reached; delivered via PR #4 commits).
   parts (chain building, tickets, 0-RTT) are exactly what
   pinning+loopback honestly skip.
 
-## S3 — holo-quic: from-scratch QUIC v1 (RFC 9000/9001/9221)
+## S3 — holo-quic: from-scratch QUIC v1 (RFC 9000/9001/9221) — IN PROGRESS (run 19: test plan pinned + layer 1 varint landed)
 
 Initial salt, header protection (AES / ChaCha 5-byte, sample after the pn
 field), pn decode window seeded from the FIRST packet, CRYPTO reassembly
@@ -494,6 +494,20 @@ the charter amended with measurable criteria BEFORE S3 starts):**
   measured baselines recorded in the S3 tests when written) and a
   Linux-only RSS-bounding regression over **64 MB** relayed asserting
   growth under the **D-0015 8 MB ceiling**.
+
+**S3 status (run 19, 2026-11-30):** transition authority restored by
+record 0008 (gate-0008 consensus ALL NON-BLOCK). The binding test plan
+was written BEFORE implementation per A3-C3/A4-C3: **docs/S3-TEST-PLAN.md**
+(pinned acceptance table, fixture policy, 7-layer order, named test
+inventory; numbers stay pinned in THIS section — relaxing requires a
+recorded decision). LAYER 1 (varint, RFC 9000 §16) LANDED run 19:
+`engine/crates/holo-quic/src/varint.rs` (minimal encoder,
+declared-length-form decoder, truncation-safe) + 6 green tests (RFC §16
+example vectors byte-exact); `Tests (holo-quic)` CI step added; counts
+224→230 / 210→216 re-pinned (README/ARCHITECTURE/STATE). NEXT: layer 2
+packet-protection primitives on holo-crypto (header protection RFC 9001
+§5.4 AES/ChaCha20 5-byte mask, sample AFTER the pn field; pn cipher
+§5.4.1, RFC 9001 vectors), then layers 3-7 per the order above.
 
 **Rescoping note (progress review 0002, Green-R2): real QUIC stacks run
 3.7k–10.3k LOC with documented ongoing logic bugs (NDSS 2026); S3 is

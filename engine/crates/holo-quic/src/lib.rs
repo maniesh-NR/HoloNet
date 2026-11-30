@@ -1,0 +1,45 @@
+//! holo-quic — HoloNet QUIC v1 client-relay profile (RFC 9000/9001/9221).
+//!
+//! Chartered scope (ROADMAP §S3, Green-R2 rescoping at progress review
+//! 0002): CLIENT-RELAY PROFILE ONLY — no 0-RTT, no connection migration,
+//! no qlog, no QUIC v2; congestion control reuses holo-net's CUBIC.
+//! Interoperability is interop-observable framing only: packets a
+//! reference QUIC endpoint can decode, pinned via committed fixtures —
+//! no live-network interop claim.
+//!
+//! Layer order is fixed by the charter amendment (each layer lands with
+//! its tests before the next starts; see docs/S3-TEST-PLAN.md):
+//!
+//! - `varint`     — the RFC 9000 §16 variable-length integer codec
+//!                  (layer 1, landed in this commit with its tests).
+//!
+//! Later layers (in order): frame codecs (§19), packet protection
+//! primitives on holo-crypto (RFC 9001 §5.4), initial secrets (§5.2),
+//! header codecs + packet-number window (§17), CRYPTO reassembly + CID
+//! aliasing (§5.1.1), loss recovery (RFC 9002 §6) over the seeded
+//! lossy-link harness, and the relay profile wiring through holo-engine.
+
+pub mod varint;
+
+/// Errors surfaced by the QUIC codec layers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Error {
+    /// A fixed-size or length-prefixed field ran past the end of the buffer.
+    Truncated,
+    /// A field value is structurally invalid under RFC 9000 (e.g. a
+    /// varint needing more than 8 bytes is unrepresentable).
+    Malformed(&'static str),
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::Truncated => write!(f, "truncated QUIC input"),
+            Error::Malformed(what) => write!(f, "malformed QUIC input: {what}"),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+pub type Result<T> = std::result::Result<T, Error>;

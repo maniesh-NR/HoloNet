@@ -49,7 +49,7 @@
    "docs/THREAT-MODEL.md"
   ],
   "updated": "2026-11-30",
-  "updated_by": "run 18 (gate-0008 A4-only re-review + record-0008 aggregation): +GATE-0008 +SES-2026-11-30j; GATE-0008 gates S3 (consensus ALL NON-BLOCK — transition authority restored; D-0039 escalation rule consolidated)."
+  "updated_by": "run 19 (S3 start: test plan first + layer-1 varint): +holo-quic +T-quic-varint +SES-2026-11-30k; S3 status in_progress."
  },
  "nodes": [
   {
@@ -282,8 +282,8 @@
    "id": "S3",
    "type": "stage",
    "label": "holo-quic (QUIC v1, client-relay profile)",
-   "status": "chartered",
-   "summary": "Rescoped: no 0-RTT/migration/qlog/v2; reuses holo-net CUBIC.",
+   "status": "in_progress",
+   "summary": "Rescoped: no 0-RTT/migration/qlog/v2; reuses holo-net CUBIC. Test plan PINNED before implementation (run 19, docs/S3-TEST-PLAN.md; A3-C3/A4-C3). Layer 1 (varint) landed with 6 tests; layers 2-7 next per the charter order.",
    "refs": [
     "harness/memory/ROADMAP.md"
    ]
@@ -1981,6 +1981,37 @@
    "refs": [
     "harness/memory/sessions/2026-11-30-gate0008-a4-rereview.md"
    ]
+  },
+  {
+   "id": "holo-quic",
+   "type": "component",
+   "label": "holo-quic — QUIC v1 client-relay profile (RFC 9000/9001/9221; S3)",
+   "status": "in_progress",
+   "summary": "Client-relay profile ONLY: no 0-RTT, no connection migration, no qlog, no v2; reuses holo-net CUBIC. Layer order fixed by the charter amendment; each layer lands with its tests before the next starts. Layer 1 (varint, RFC 9000 §16) landed run 19 with 6 tests; acceptance = the pinned lossy-link 100 KB criteria + fixture byte-exact decode + 8 MB/64 MB relay regressions (docs/S3-TEST-PLAN.md).",
+   "refs": [
+    "engine/crates/holo-quic/src/lib.rs",
+    "docs/S3-TEST-PLAN.md"
+   ]
+  },
+  {
+   "id": "T-quic-varint",
+   "type": "test",
+   "label": "holo-quic varint suite (6 tests: roundtrip, RFC 9000 §16 vectors, minimality, truncation, length forms, trailing bytes)",
+   "status": "passing",
+   "summary": "Layer-1 regression pin: minimal encoder; decoder accepts all four declared-length forms and rejects truncated input without panicking; RFC §16 example byte patterns (0x7bbd→15293, 0x9d7f3e7d→494878333, 0xc2197c5eff14d889→151288809941948553) pinned byte-exact.",
+   "refs": [
+    "engine/crates/holo-quic/src/varint.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30k",
+   "type": "session",
+   "label": "Run 19: S3 start — test plan first (docs/S3-TEST-PLAN.md) + layer 1 varint",
+   "status": "recorded",
+   "summary": "First S3 run after record 0008 restored transition authority. Binding test plan written BEFORE implementation with the pinned quantitative acceptance; holo-quic crate scaffolded; layer 1 (varint) landed with 6 green tests; ci.yml + README/ARCHITECTURE counts updated (224→230 / 210→216).",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-start.md"
+   ]
   }
  ],
  "edges": [
@@ -2935,6 +2966,24 @@
    "rel": "cites",
    "dst": "D-0039",
    "note": "A4-only design per owner consent; escalation rule consolidated into D-0039 at run 18"
+  },
+  {
+   "src": "holo-quic",
+   "rel": "part_of",
+   "dst": "S3",
+   "note": ""
+  },
+  {
+   "src": "holo-quic",
+   "rel": "tested_by",
+   "dst": "T-quic-varint",
+   "note": "layer-1 varint suite (run 19)"
+  },
+  {
+   "src": "SES-2026-11-30k",
+   "rel": "authored",
+   "dst": "holo-quic",
+   "note": "run-19 S3 start session: test plan + crate scaffold + layer 1"
   }
  ]
 }

@@ -44,6 +44,9 @@ engine/crates/
                  server (63 tests)
   holo-trojan/   trojan-gfw framing over holo-tls, SPKI-pinned fail-closed
                  (9 tests incl. loopback e2e + parser-truncation fuzz)
+  holo-quic/     QUIC v1 client-relay profile (RFC 9000/9001/9221;
+                 S3, in progress — test plan docs/S3-TEST-PLAN.md),
+                 layer 1 varint codec (6 tests)
   holo-socks/    RFC 1928/1929 SOCKS5 relay, DRR shaping (10 tests)
   holo-engine/   IPC server/client, theme bridge, live SS + trojan session
                  wiring, milestone errors (2 unit + 10 integration tests:
