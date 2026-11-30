@@ -49,7 +49,7 @@
    "docs/THREAT-MODEL.md"
   ],
   "updated": "2026-11-30",
-  "updated_by": "run 17 (gate-0007 A4-only re-review + record-0007 aggregation): +D-0039 +GATE-0007 +SES-2026-11-30i; GATE-0007 gates S3 (halt stands, A4-0007-C1..C4 satisfied, gate 0008 A4-only next)."
+  "updated_by": "run 18 (gate-0008 A4-only re-review + record-0008 aggregation): +GATE-0008 +SES-2026-11-30j; GATE-0008 gates S3 (consensus ALL NON-BLOCK — transition authority restored; D-0039 escalation rule consolidated)."
  },
  "nodes": [
   {
@@ -1961,6 +1961,26 @@
    "refs": [
     "harness/memory/sessions/2026-11-30-gate0007-a4-rereview.md"
    ]
+  },
+  {
+   "id": "GATE-0008",
+   "type": "gate_record",
+   "label": "Record 0008: S2->S3 A4-only re-review — PROCEED; consensus ALL NON-BLOCK; S2->S3 transition authority restored",
+   "status": "passed",
+   "summary": "A4-only re-review via D-0038 (OpenRouter nemotron-3-ultra-550b, base = run-17 closure d0927a7; records 0006+0007 blindness-redacted; CI appendix (suspected)). Verdict PROCEED, 9 findings, NO conditions; aggregator mechanically verified all claims (F5/F7 paraphrase-not-verbatim substance true; F3 one misattributed sub-claim; F7 resolved by consolidating the escalation rule into D-0039; F9 correctly suspected). Dissent recorded verbatim: rubber-stamp risk of a third consecutive A4-only external-LLM re-review. Standing: D-0038's limit bars wholesale panel replacement; full gates convene the full panel with live-evidence mechanisms; D-0039 escalation rule governs future repeat-BLOCKs. S2 COMPLETE; next = S3 holo-quic, test plan first (A3-C2/A4-C3 thresholds binding).",
+   "refs": [
+    "harness/adversarial/verdicts/0008-s2-to-s3-re-review.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30j",
+   "type": "session",
+   "label": "Run 18: gate-0008 A4-only re-review (D-0038) — S2->S3 authority restored",
+   "status": "recorded",
+   "summary": "A4 re-review executed via the external-LLM mechanism on blindness-redacted records 0006+0007 packages with an orchestrator-provided CI appendix. Verdict PROCEED (9 findings, no conditions); every claim mechanically verified; two quote-style paraphrases and one misattribution recorded without altering substance; the D-0039 escalation rule consolidated into DECISIONS.md so the reviewer's citation resolves. Consensus all non-BLOCK -> S2->S3 transition authority restored (gate-0005 halt lifted). Next: S3 holo-quic implementation, test plan first.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-gate0008-a4-rereview.md"
+   ]
   }
  ],
  "edges": [
@@ -2891,6 +2911,30 @@
    "rel": "cites",
    "dst": "D-0039",
    "note": "A4-only design per owner consent; standing re-launch + escalation rules"
+  },
+  {
+   "src": "GATE-0008",
+   "rel": "gates",
+   "dst": "S3",
+   "note": "S2->S3 A4-only re-review: consensus ALL NON-BLOCK — transition authority restored; gate-0005 halt lifted"
+  },
+  {
+   "src": "GATE-0008",
+   "rel": "reviewed_in",
+   "dst": "SES-2026-11-30j",
+   "note": "review exercised the record-0007 tree @ d0927a7"
+  },
+  {
+   "src": "SES-2026-11-30j",
+   "rel": "authored",
+   "dst": "GATE-0008",
+   "note": "run-18 aggregation session produced the record"
+  },
+  {
+   "src": "GATE-0008",
+   "rel": "cites",
+   "dst": "D-0039",
+   "note": "A4-only design per owner consent; escalation rule consolidated into D-0039 at run 18"
   }
  ]
 }

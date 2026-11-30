@@ -622,4 +622,10 @@
   decision section specified it. Standing rule for future gates: an
   A2/A3-style non-BLOCK verdict with satisfied conditions is NOT
   re-launched; only the blocking reviewer(s) re-run, each launch
-  mechanism failure recorded as in gate 0006.
+  mechanism failure recorded as in gate 0006. ESCALATION RULE
+  (consolidated here at run 18 from record 0007's decision section so
+  the rule is citable from DECISIONS.md — gate-0008 F7 cited it from
+  this entry): a repeat BLOCK whose only grounds repeat resolved items,
+  rely on paraphrased evidence, or rest on contested protocol
+  interpretations escalates to the owner with the dissent quoted
+  verbatim instead of auto-remediation.

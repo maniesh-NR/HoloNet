@@ -337,7 +337,7 @@ Acceptance criteria (all measurable):
   WORKFLOW §2.6, D-0011; do NOT hardcode record numbers) required
   before starting TLS.
 
-## S2 — holo-tls: from-scratch TLS 1.3 client (RFC 8446)
+## S2 — holo-tls: from-scratch TLS 1.3 client (RFC 8446) — COMPLETE (gate 0008 consensus; delivered via PR #4)
 
 X25519, suites 0x1301/0x1303 (charter amended at the gate-0005
 remediation per A2-C1: 0x1302 is NOT offered — it was implemented with
@@ -405,6 +405,24 @@ BLOCK re-raising resolved items, relying on paraphrased evidence, or
 resting on contested interpretations ⇒ escalate to the owner with the
 dissent verbatim instead of auto-remediating. A2/A3 remain not
 re-launched (non-BLOCK verdicts in hand, conditions satisfied).
+
+**Gate 0008 (S2→S3 A4-ONLY RE-REVIEW, record 0008-s2-to-s3-re-review.md):
+CONSENSUS ALL NON-BLOCK — S2→S3 TRANSITION AUTHORITY RESTORED; gate-0005
+halt LIFTED.** A4 re-ran alone (Consensus rule + D-0039) via D-0038
+(OpenRouter free-tier nemotron-3-ultra-550b, one-shot no-execution,
+verbatim-quote rules, records 0006+0007 blindness-redacted, CI appendix
+(suspected)): **VERDICT PROCEED, 9 findings, NO conditions.** Aggregator
+mechanical verification: F1/F2/F3/F4/F6/F8 founded (F5/F7
+paraphrase-not-verbatim, substance true; F3 one misattributed sub-claim —
+negative demos are gate-0005 A4-C3; F7 resolved by consolidating the
+escalation rule into D-0039 at run 18); F9 correctly (suspected).
+A4-0007-C1..C4 confirmed satisfied in-tree. Dissent recorded verbatim:
+rubber-stamp risk (third consecutive A4-only external-LLM re-review);
+standing consequences: D-0038's standing limit bars wholesale panel
+replacement — FULL gates convene the full panel with live-evidence
+mechanisms; D-0039's escalation rule governs future repeat-BLOCKs.
+S2 status: **COMPLETE** (all charter items + driver deliverable shipped;
+gate consensus reached; delivered via PR #4 commits).
 
 **Charter amendments (progress review 0002, A3-C2/C6/F3/F13):**
 - **~~Driver deliverable (binding condition 1, now in the charter body):

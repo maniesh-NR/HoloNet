@@ -1,6 +1,27 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 17 — gate-0007 A4-only re-review + record
+Last updated: 2026-11-30 (UTC, run 18 — gate-0008 A4-only re-review):
+**S2→S3 TRANSITION AUTHORITY RESTORED — CONSENSUS ALL NON-BLOCK (A2
+PROCEED + A3 PROCEED_WITH_CONDITIONS + A4 PROCEED).** Gate 0008 re-ran
+A4 alone per the Consensus rule and D-0039, via the D-0038 external-LLM
+mechanism (OpenRouter free-tier nemotron-3-ultra-550b, one-shot
+no-execution, verbatim-quote rules, records 0006+0007 blindness-redacted,
+CI appendix (suspected)): **VERDICT PROCEED, 9 findings, NO conditions**
+(all claims mechanically verified; F5/F7 paraphrase-not-verbatim substance
+true, F3 one misattributed sub-claim, F7 resolved by consolidating the
+escalation rule into D-0039). Record 0008 (0008-s2-to-s3-re-review.md,
+chain = 0007's blob 598bc7fc…) lifts the gate-0005 halt as of the record.
+Dissent recorded verbatim: rubber-stamp risk of a third consecutive
+A4-only external-LLM re-review; standing consequences — full gates convene
+the full panel with live-evidence mechanisms (D-0038 standing limit),
+D-0039 escalation rule governs future repeat-BLOCKs. NEXT: S3 (holo-quic)
+implementation, TEST PLAN FIRST (A3-C2/A4-C3 quantitative thresholds
+binding: seed-42 LCG, 10% drop + 5% pairwise reorder per 200-packet
+window, 100 KB workload, retransmissions ≤ 3× ideal, 8 MB loopback @
+0.1 MB/s debug floor, 64 MB RSS @ D-0015 ceiling). 224 countable / 210
+green unchanged; graph 191/172 check+smoke green; lock v3; MSRV green.
+
+Prior state: 2026-11-30 (UTC, run 17 — gate-0007 A4-only re-review + record
 aggregation): **RECORD 0007 AGGREGATED — S2→S3 REMAINS HALTED (A4 BLOCK,
 GROUNDS NARROWED); A4-0007-C1..C4 SATISFIED; GATE-0008 A4-ONLY RE-REVIEW IS
 THE NEXT STEP.** A4 re-ran alone per the Consensus rule and D-0039 (owner

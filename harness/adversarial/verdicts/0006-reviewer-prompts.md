@@ -515,3 +515,43 @@ verdict files, and do not read record 0005's verdict transcriptions.
   ground conditions; C1-C4 rest entirely on founded findings.
 - This addendum + the record's verbatim transcription constitute the
   exact-prompt and raw-reply archive for gate 0007.
+
+## Launch history addendum 10 — gate-0008 A4-only re-review via D-0038: PROCEED; S2→S3 authority restored
+
+- Mechanism (D-0038, unchanged): gate 0008 ran as a ONE-SHOT, NO-EXECUTION
+  LLM review of the A4 role via OpenRouter free-tier
+  nvidia/nemotron-3-ultra-550b-a55b (usage: 139,884 prompt + 7,922
+  completion tokens [6,496 reasoning], cost 0, ~206 s). Keys env-only.
+  Base = the run-17 closure commit d0927a7; verbatim-quote evidence rules
+  binding; the verdict block was required as the LAST section.
+- Context package (orchestrator-assembled, read-only, ~431KB): adapted
+  prompt-A4 (task GATE-0008-A4: audit record-0007 condition satisfaction
+  A4-0007-C1..C4 + the carried A4 attacks + D-0038 audit incl. its new
+  adequacy assessment + D-0039 + the third-consecutive-A4-only design's
+  rubber-stamp risk) + the same verbatim in-scope files as gate 0007
+  (updated tree) PLUS the run-17 journal and addendum 9 + records 0006
+  AND 0007 each PARTIALLY REDACTED FOR BLINDNESS (verdict transcriptions,
+  aggregator-verification sections, and consensus computations withheld;
+  condition-satisfaction + decision sections kept as auditable claims) +
+  ORCHESTRATOR-PROVIDED CI appendix (6 runs; appendix-only findings
+  forced to (suspected)).
+- Raw reply: VERDICT: PROCEED with 9 findings and NO conditions
+  (transcribed verbatim into record 0008-s2-to-s3-re-review.md; format
+  deviation disclosed: verdict block again at TOP). DISSENT/NOTES
+  recorded verbatim: rubber-stamp risk of a third consecutive A4-only
+  external-LLM re-review for a live-evidence role.
+- Aggregator verification (mechanical): F1/F2/F3/F4/F6/F8 FOUNDED (F5
+  and F7 paraphrase-not-verbatim, substance true; F3 carries one
+  misattributed sub-claim — negative demos are gate-0005 A4-C3, not
+  run-17; F7's escalation-rule citation resolved by consolidating the
+  rule into D-0039 at run 18); F9 correctly (suspected) on the
+  orchestrator-provided appendix. No finding rejected; no conditions
+  filed.
+- CONSENSUS: A2 PROCEED + A3 PROCEED_WITH_CONDITIONS + A4 PROCEED ⇒ ALL
+  NON-BLOCK ⇒ S2→S3 TRANSITION AUTHORITY RESTORED (halt from gate 0005
+  lifted). Standing consequences recorded in-record: D-0038's standing
+  limit bars wholesale panel replacement (full gates convene the full
+  panel with live-evidence mechanisms); D-0039's escalation rule governs
+  future repeat-BLOCKs.
+- This addendum + the record's verbatim transcription constitute the
+  exact-prompt and raw-reply archive for gate 0008.

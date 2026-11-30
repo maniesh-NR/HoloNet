@@ -44,8 +44,24 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
-RUN 17 (2026-11-30, gate-0007 A4-only re-review + aggregation; roadmap stages
-pushed as PRs): **RECORD 0007 AGGREGATED — S2→S3 REMAINS HALTED (A4 BLOCK,
+RUN 18 (2026-11-30, gate-0008 A4-only re-review; roadmap stages
+pushed as PRs): **S2→S3 TRANSITION AUTHORITY RESTORED — CONSENSUS ALL
+NON-BLOCK (A2 PROCEED + A3 PWC + A4 PROCEED).** Gate 0008 re-ran A4 alone
+(Consensus rule + D-0039) via D-0038 (OpenRouter nemotron-3-ultra-550b,
+one-shot no-execution, verbatim-quote rules, records 0006+0007
+blindness-redacted, CI appendix (suspected)): PROCEED, 9 findings, NO
+conditions (all mechanically verified; F5/F7 paraphrase substance true,
+F3 one misattributed sub-claim, F7 resolved by consolidating the
+escalation rule into D-0039). Record 0008 (chain = 0007 blob 598bc7fc…)
+lifts the gate-0005 halt. Dissent verbatim: rubber-stamp risk (third
+consecutive A4-only external-LLM re-review) — standing consequences:
+full gates convene the full panel with live-evidence mechanisms; D-0039
+escalation rule governs future repeat-BLOCKs. NEXT: S3 (holo-quic)
+implementation, TEST PLAN FIRST (A3-C2/A4-C3 thresholds binding). 224
+countable / 210 green unchanged; graph 191/172; lock v3; MSRV green.
+
+Prior objective — RUN 17 (2026-11-30, gate-0007 A4-only re-review + aggregation; roadmap stages pushed as
+PRs): **RECORD 0007 AGGREGATED — S2→S3 REMAINS HALTED (A4 BLOCK,
 GROUNDS NARROWED); A4-0007-C1..C4 SATISFIED; NEXT = GATE-0008 A4-ONLY
 RE-REVIEW.** A4 re-ran alone (Consensus rule + D-0039 owner consent) via
 D-0038 (OpenRouter nemotron-3-ultra-550b, one-shot no-execution, verbatim-
@@ -57,21 +73,6 @@ labels, C2 D-0039, C3 BACKUPS clarification, C4 D-0038 adequacy assessment.
 Chain = 0006 blob 482155479e… Escalation rule: repeat BLOCK on resolved
 grounds ⇒ owner, dissent verbatim. 224 countable / 210 green unchanged;
 graph 189/168; lock v3; MSRV green.
-
-Prior objective — RUN 16 (2026-11-30, gate-0006 A2 mechanism + aggregation; roadmap stages
-pushed as PRs): **RECORD 0006 AGGREGATED — S2→S3 REMAINS HALTED (A4
-BLOCK); NEXT = GATE-0007 A4-ONLY RE-REVIEW.** A2 verdict obtained via
-D-0038 external-LLM mechanism (owner-approved keys, OpenRouter free-tier
-nemotron-3-ultra-550b, one-shot no-execution; pass 1 rejected for
-non-resolving citations, pass 2 accepted — all 12 findings mechanically
-verified in-tree): **A2 PROCEED**. Verdicts: A2 PROCEED, A3
-PROCEED_WITH_CONDITIONS (C1 satisfied by the record via run 46356239320
-@ aaa9f989 9/9; C2 satisfied by b724183), A4 BLOCK (C1 b724183, C2 the
-record's disclosure, C3 b724183 — every BLOCK ground remediated). Chain
-= 0005 blob 9450950de… Launched: A4-only gate-0007 (base = record-0006
-commit, citing b724183 + record commit); non-BLOCK ⇒ all-non-BLOCK
-consensus ⇒ S3 authority. A2/A3 not re-launched. 224
-countable / 210 green unchanged; graph 186/163; lock v3; MSRV green.
 
 Prior objective — RUN 14 (2026-11-30, owner-directed continuation; roadmap stages pushed as
 PRs): **R-05 SUBPROCESS-ORACLE INTEROP HARNESS LANDED** (the last S2
