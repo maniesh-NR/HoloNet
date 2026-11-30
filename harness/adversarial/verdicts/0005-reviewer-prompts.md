@@ -1,16 +1,19 @@
-# Record 0005 (S2→S3 gate) — reviewer prompts, DRAFT (panel NOT yet convened)
+# Record 0005 (S2→S3 gate) — reviewer prompts (verbatim archive)
 
-STATUS (honest): the panel was NOT convened from the run-14 sandbox session.
-Both available mechanisms failed at launch on 2026-11-30:
+STATUS (honest, full launch history): the panel was NOT convened by the
+first two mechanisms attempted from the run-14 sandbox session.
+Both failed at launch on 2026-11-30:
 - 4 × Copilot coding-agent reviewer tasks (A1–A4, blind, parallel,
   base_ref vibe/s2-trojan-driver-102b70 @ 70f76fd) → API 401 Unauthorized
   (connector lacks coding-agent permission; NOT worked around).
 - Copilot PR review on #4 → accepted ("requested") then returned:
   "unable to review ... insufficient remaining quota".
-The prompts below are byte-faithful to what WAS STAGED for those launches.
-Verdicts must come from real agents before record 0005 can aggregate
-consensus; until then this file is a DRAFT and confers NO transition
-authority (cf. D-0011 on records without transition authority).
+The first section below is byte-faithful to what WAS STAGED for those
+failed launches (kept as part of the honest launch history). The panel
+WAS subsequently convened by the third mechanism — see the STATUS UPDATE
+section mid-file, which archives the verbatim issue bodies that were
+actually sent. Verdicts came from real agents and are transcribed in
+0005-s2-to-s3-gate.md.
 
 ---
 
