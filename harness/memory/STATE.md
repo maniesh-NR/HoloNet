@@ -1,6 +1,32 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 13 — owner-directed continuation
+Last updated: 2026-11-30 (UTC, run 14 — owner-directed continuation
+session): **R-05 SUBPROCESS-ORACLE INTEROP HARNESS LANDED** (the last S2
+binding condition). NEW `engine/crates/holo-ss/tests/interop.rs`: 10
+`#[ignore]`d interop tests against pinned release binaries —
+shadowsocks-rust v1.25.0 (ssserver/sslocal) + sing-box v1.14.6 — driven as
+subprocesses over loopback TCP only (D-0002 intact, zero workspace
+dependencies); both directions × {chacha20, xchacha20 (sing-box only),
+aes-256-gcm}; missing oracle = hard failure in the explicit suite (never a
+silent pass). New CI job `Interop oracle` (all 3 OSes) stages the pinned
+binaries and runs the explicit suite. **The harness caught a real shipped
+wire defect on its first live run: holo-crypto `mac_data` prepended 16
+spurious zero bytes for every EMPTY AAD (= every shadowsocks AEAD chunk),
+making chacha20/xchacha20 incompatible with every reference peer while all
+51 existing vectors stayed green (§2.8.2 has a 12-byte AAD).** Fixed
+(pad16 adds zero when len % 16 == 0) + pinned by
+`aead_chacha20poly1305_empty_and_aligned_aad` (Python RFC 8439 ground
+truth). Second defect: reference servers send their salt only AFTER the
+client's first authenticated chunk — holo-ss ClientConn read-half init made
+LAZY on first read (eager init deadlocked every oracle dial). The holo-ss
+loopback server (`serve_conn`) now has live reference peers in direction B.
+Workspace hermetic 207/0/13-ignored, interop suite 10/10 vs real oracles,
+static countable 221, lock v3 held, MSRV 1.77.2 check green (zero new
+warnings). CI + per-OS ledger reconciliation ride the run-14 push.
+**S2 REMAINING: gate 0005 (S2→S3) once the run-14 ledger is reconciled.**
+Graph 178/146 check+smoke green.
+
+Prior state: 2026-11-30 (UTC, run 13 — owner-directed continuation
 session): **S2 DRIVER DELIVERABLE LANDED** (binding condition 1,
 D-0014/D-0035). SHA-224 added to holo-crypto (shared SHA-2 compression
 extracted; Python-hashlib ground truth + domain-separation pin, +2).

@@ -484,7 +484,11 @@ From Green-R1 (fixes/improvements; full table + citations in the run's
 report, summarized in the 0002 session journal): R-01 salt-replay cache
 (= A2-C1, S1), R-02 ProbeGuard bounding + randomized slow-close (S1),
 R-05 subprocess-oracle interop harness against shadowsocks-rust/sing-box
-binaries in CI (S1 backlog — CI-side only, D-0002 intact), R-07 OpenSSL
+binaries in CI (S1 backlog — CI-side only, D-0002 intact) — **LANDED run 14
+(2026-11-30): `engine/crates/holo-ss/tests/interop.rs` (10 `#[ignore]`d
+tests, both directions × chacha20/xchacha20/aes-256-gcm, pinned
+shadowsocks-rust v1.25.0 + sing-box v1.14.6) + CI job `Interop oracle`;
+caught + fixed the mac_data empty-AAD wire defect on its first live run**, R-07 OpenSSL
 CLI differential + NIST ACVP fixtures (S1 backlog; also closes the
 OpenSSL process-evidence debt honestly), R-09 DNS-leak hardening /
 remote resolution default (S1 backlog), R-13 write_vectored + zero-copy

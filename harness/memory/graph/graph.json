@@ -1818,6 +1818,37 @@
    "refs": [
     "engine/crates/holo-engine/tests/integration.rs"
    ]
+  },
+  {
+   "id": "SES-2026-11-30b",
+   "type": "session",
+   "label": "Run 14: R-05 subprocess-oracle interop harness (last S2 binding condition)",
+   "status": "recorded",
+   "summary": "NEW holo-ss/tests/interop.rs: 10 #[ignore]d interop tests vs pinned shadowsocks-rust v1.25.0 (ssserver/sslocal) + sing-box v1.14.6 release binaries as subprocesses (D-0002 intact), both directions x chacha20/xchacha20(sing-box only)/aes-256-gcm, 300 KiB echo roundtrips; missing oracle = hard failure in the explicit suite. New CI job 'Interop oracle' (3 OSes). Caught + fixed real shipped defect: holo-crypto mac_data prepended 16 zero bytes for empty AAD (every ss AEAD chunk) -> incompatible with all reference peers while 2.8.2 (12-byte AAD) vectors stayed green; pinned by aead_chacha20poly1305_empty_and_aligned_aad. holo-ss ClientConn read-half init made LAZY (reference servers send salt only after first authenticated chunk; eager init deadlocked). 207/0/13 hermetic, interop 10/10, countable 221, lock v3, MSRV green. REMAINS: gate 0005.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-r05-interop-harness.md"
+   ]
+  },
+  {
+   "id": "T-ss-interop-oracle",
+   "type": "test",
+   "label": "holo-ss R-05 interop suite (10 #[ignore]d tests vs real oracles)",
+   "status": "passing",
+   "summary": "Direction A (our client -> oracle server): ssserver chacha20/aes-256-gcm, sing-box chacha20/xchacha20/aes-256-gcm. Direction B (oracle client -> our server via serve_conn loopback): sslocal chacha20/aes-256-gcm, sing-box chacha20/xchacha20/aes-256-gcm. 300 KiB deterministic echo roundtrip each; explicit --ignored run only; missing oracle binary = hard failure.",
+   "refs": [
+    "engine/crates/holo-ss/tests/interop.rs",
+    ".github/workflows/ci.yml"
+   ]
+  },
+  {
+   "id": "T-aead-empty-aad-pin",
+   "type": "test",
+   "label": "holo-crypto aead_chacha20poly1305_empty_and_aligned_aad (mac_data pin)",
+   "status": "passing",
+   "summary": "pad16 must add ZERO bytes when len % 16 == 0 (empty AAD = every shadowsocks AEAD chunk). Empty-AAD + 16-byte-AAD ciphertexts cross-verified against an independent Python RFC 8439 reference; asserts identical ciphertext + distinct tags. The 2.8.2 vector (12-byte AAD) could not catch this.",
+   "refs": [
+    "engine/crates/holo-crypto/src/lib.rs"
+   ]
   }
  ],
  "edges": [
@@ -2600,6 +2631,30 @@
    "rel": "tested_by",
    "dst": "T-engine-trojan-e2e",
    "note": ""
+  },
+  {
+   "src": "SES-2026-11-30b",
+   "rel": "implements",
+   "dst": "S2",
+   "note": "R-05 interop harness, the last S2 binding condition"
+  },
+  {
+   "src": "SES-2026-11-30b",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "holo-ss",
+   "rel": "tested_by",
+   "dst": "T-ss-interop-oracle",
+   "note": "R-05 subprocess-oracle suite (ignored in the default run; CI job 'Interop oracle')"
+  },
+  {
+   "src": "holo-crypto",
+   "rel": "tested_by",
+   "dst": "T-aead-empty-aad-pin",
+   "note": "mac_data empty-AAD pin; defect found live by T-ss-interop-oracle"
   }
  ]
 }

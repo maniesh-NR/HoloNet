@@ -27,19 +27,22 @@ engine/crates/
   holo-crypto/   ChaCha20/Poly1305/AEAD/XChaCha20/AES-256-GCM/SHA-2/HMAC/
                  HKDF/EVP_BytesToKey/BLAKE2s/X25519/AES-CFB128/TLS 1.3
                  key schedule/bignum(CIOS Montgomery)+RSA verify —
-                 RFC/NIST vectors (51 countable tests)
+                 RFC/NIST vectors (62 countable tests)
   holo-theme/    Material You color engine (reference, 10 tests + goldens)
   holo-proto/    driver SPI: Params, Conn/Dialer/Driver/Registry
   holo-config/   Profile/Settings/Store + share-link importer for all 7
                  schemes, 0600 at rest (10 tests)
   holo-net/      RTT/RTO, token bucket, DRR, CoDel, CUBIC+HyStart++, BBR-
-                 model, padding, ProbeGuard, BufferPool (9 tests)
-  holo-ss/       Shadowsocks AEAD SIP004 data plane + anti-probing (7)
+                 model, padding, ProbeGuard, BufferPool (10 tests)
+  holo-ss/       Shadowsocks AEAD SIP004 data plane + anti-probing (7 unit
+                 tests + R-05 subprocess-oracle interop suite: 10 #[ignore]d
+                 tests vs shadowsocks-rust v1.25.0 + sing-box v1.14.6,
+                 both directions × chacha20/xchacha20/aes-256-gcm)
   holo-tls/      TLS 1.3 client (RFC 8446), SPKI pinning, loopback test
                  server (63 tests)
   holo-trojan/   trojan-gfw framing over holo-tls, SPKI-pinned fail-closed
                  (8 tests incl. loopback e2e)
-  holo-socks/    RFC 1928/1929 SOCKS5 relay, DRR shaping (5 tests)
+  holo-socks/    RFC 1928/1929 SOCKS5 relay, DRR shaping (10 tests)
   holo-engine/   IPC server/client, theme bridge, live SS + trojan session
                  wiring, milestone errors (2 unit + 8 integration tests)
   holonetd/      daemon binary

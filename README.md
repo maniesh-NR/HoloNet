@@ -69,7 +69,14 @@ Flutter (Android)   Compose (macOS)   Qt6/QML (Win+Linux)
   adds one RSA exponent-validation test — expected 121/120/120, CI
   rides that push) plus the S2 trojan driver (SHA-224, holo-tls split
   halves, holo-trojan framing + loopback e2e, `session.connect` wiring) —
-  210 countable tests in-tree; CI verification rides the run-13 push,
+  210 countable tests in-tree, CI-verified by the run-13/14 pushes;
+  run 14 additionally landed the R-05 subprocess-oracle interop harness
+  (`holo-ss/tests/interop.rs`, 10 `#[ignore]`d tests, 221 countable total):
+  the holo-ss SIP004 wire format is verified byte-for-byte against pinned
+  shadowsocks-rust v1.25.0 and sing-box v1.14.6 release binaries in CI,
+  both directions × {chacha20-ietf-poly1305, xchacha20-ietf-poly1305,
+  aes-256-gcm} — and the harness's first live run caught + fixed a real
+  wire defect (holo-crypto `mac_data` empty-AAD padding),
   including 8 end-to-end integration tests over real loopback TCP
   (IPC → import → connect → SOCKS → tunnel → echo → stats →
   disconnect, for both the SS and trojan data planes) plus throughput

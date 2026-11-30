@@ -977,13 +977,19 @@ fn poly_key(key: &[u8; 32], nonce: &[u8; 12]) -> [u8; 32] {
     pk
 }
 
-/// RFC 8439 §2.8 MAC input: aad || pad16 || ct || pad16 || le64(len_aad) || le64(len_ct)
+/// RFC 8439 §2.8 MAC input: aad || pad16 || ct || pad16 || le64(len_aad) || le64(len_ct).
+/// pad16 pads to a multiple of 16 — for an input that IS a multiple of 16
+/// (including empty) it adds NOTHING. Indexing PAD16[len % 16..] instead
+/// prepended 16 spurious zero bytes for every empty AAD — which is every
+/// shadowsocks AEAD chunk — breaking wire compat with every reference
+/// peer for chacha20/xchacha20 while passing the §2.8.2 vector (whose AAD
+/// is 12 bytes). Found by the R-05 subprocess-oracle interop harness.
 fn mac_data(aad: &[u8], ct: &[u8]) -> Vec<u8> {
     let mut m = Vec::with_capacity(aad.len() + ct.len() + 32);
     m.extend_from_slice(aad);
-    m.extend(PAD16[aad.len() % 16..].iter().copied());
+    m.extend_from_slice(&PAD16[..(16 - aad.len() % 16) % 16]);
     m.extend_from_slice(ct);
-    m.extend(PAD16[ct.len() % 16..].iter().copied());
+    m.extend_from_slice(&PAD16[..(16 - ct.len() % 16) % 16]);
     m.extend_from_slice(&(aad.len() as u64).to_le_bytes());
     m.extend_from_slice(&(ct.len() as u64).to_le_bytes());
     m
@@ -2162,6 +2168,39 @@ pub mod rsa {
         assert_eq!(to_hex(tag), "1ae10b594f09e26a7e902ecbd0600691");
         let back = aead_chacha20poly1305_decrypt(&key, &nonce, &aad, &out).unwrap();
         assert_eq!(back.as_slice(), &pt[..]);
+    }
+
+    #[test]
+    fn aead_chacha20poly1305_empty_and_aligned_aad() {
+        // pad16(∅) and pad16(16-byte AAD) must add ZERO bytes. The §2.8.2
+        // vector (12-byte AAD) cannot catch a pad16 defect that fires only
+        // when len % 16 == 0 — exactly the case of every shadowsocks AEAD
+        // chunk (empty AAD). Ground truth cross-verified against an
+        // independent RFC 8439 reference implementation (Python); the
+        // defect shipped until the R-05 interop harness caught it live
+        // (shadowsocks-rust 1.25.0: "decrypt length failed").
+        let key: [u8; 32] = core::array::from_fn(|i| 0x80 + i as u8);
+        let nonce = [
+            0x07, 0x00, 0x00, 0x00, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47,
+        ];
+        let pt = b"Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the future, sunscreen would be it.";
+        let out = aead_chacha20poly1305_encrypt(&key, &nonce, b"", pt);
+        assert_eq!(
+            to_hex(&out),
+            "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b61166a23a4681fd59456aea1d29f82477216"
+        );
+        let aad16 = [
+            0x50, 0x51, 0x52, 0x53, 0xc0, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0x50, 0x51,
+            0x52, 0x53,
+        ];
+        let out16 = aead_chacha20poly1305_encrypt(&key, &nonce, &aad16, pt);
+        assert_eq!(
+            to_hex(&out16),
+            "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9de576d26586cec64b6116ebf9a59fdcecf97aa9a6f0fec8b09c20"
+        );
+        // identical ciphertext (same keystream), distinct tags — the AAD
+        // length block is the only domain separation
+        assert_eq!(&out[..pt.len()], &out16[..pt.len()]);
     }
 
     #[test]
