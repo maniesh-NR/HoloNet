@@ -393,3 +393,25 @@ verdict files, and do not read record 0005's verdict transcriptions.
 - Status unchanged: A2 verdict unavailable. Remaining path: external
   chat (prompt-A2 section above) with verbatim transcription into
   record 0006, or an account-settings fix by the owner.
+
+## Launch history addendum 6 — A2 launch 7 FAILED: alternate mechanism 401 Unauthorized
+
+- Launch 7 (~09:1xZ): alternate launch endpoint
+  (create_pull_request_with_copilot, PR-first instead of issue-first,
+  same A2 prompt, base vibe/s2-trojan-driver-102b70) returned
+  HTTP 401 Unauthorized — a DIFFERENT failure class from the credit
+  error (the connector/app lacks that endpoint's scope), so it did not
+  test the model-availability hypothesis.
+- Owner hypothesis under investigation: the visible 42-credit balance is
+  real, but the coding agent's session-creation is blocked by a
+  model-policy/availability gate (community precedent: session.create
+  fails when the account's selected/default agent model is not available
+  on the plan, even with credits — github.com/orgs/community/discussions/200689).
+  Neither launch tool exposes a model parameter; the model comes from the
+  owner's account Copilot settings. Owner-side checks: (1) Copilot
+  settings -> Features/Model policy — confirm the agent's selected model
+  is available on the plan or switch to an available default;
+  (2) settings -> Copilot -> usage/budgets — confirm the additional
+  spending budget is not 0; (3) try assigning Copilot to an issue from
+  the github.com web UI, which exposes the model picker directly.
+- Status unchanged: A2 verdict unavailable; 7 failed launches recorded.
