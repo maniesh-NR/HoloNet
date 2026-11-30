@@ -369,3 +369,27 @@ verdict files, and do not read record 0005's verdict transcriptions.
 - A2 verdict remains unavailable via Copilot. Remaining path: external
   chat (prompt-A2 section above) with verbatim transcription into
   record 0006, or an account-settings fix by the owner.
+
+## Launch history addendum 5 — A2 launch 6 FAILED: identical session error; prompt-figures correction
+
+- Launch 6 (fresh issue #24, assigned 09:06:14Z, base
+  vibe/s2-trojan-driver-102b70 @ 290ddbf): SAME session-start error
+  "You don't have sufficient GitHub AI Credits to start a session"
+  (Copilot comment 09:06:17Z). Sixth failed attempt overall (1
+  non-response + 5 session-start errors across fresh issues
+  #21/#22/#23/#24 + one re-assignment). The Copilot cloud-agent path is
+  EXHAUSTED for record 0006; the account-level gate (not the visible
+  credit balance) is blocking session starts.
+- PROMPT-FIGURES CORRECTION (aggregator note): the preamble of this
+  archive claims the prompts' claimed-verification figures were updated
+  to 210/0/13 hermetic + 224 countable; in fact the prompt bodies
+  actually launched (A2 l1-l5, A3, A4) carried the STALE gate-0005
+  figures (207 passed / 221 countable / CI runs 46344515000 + 46345305290
+  only). Launch 6's prompt carried the corrected figures (210/0/13,
+  224 countable, + CI run 46356239320 @ aaa9f98). The stale figures
+  understate the claims (210 > 207 passed, 224 > 221 countable) and do
+  not invalidate A3/A4 verdicts — both reviewers verify claims in-tree —
+  but the discrepancy is disclosed here for the record-0006 aggregation.
+- Status unchanged: A2 verdict unavailable. Remaining path: external
+  chat (prompt-A2 section above) with verbatim transcription into
+  record 0006, or an account-settings fix by the owner.
