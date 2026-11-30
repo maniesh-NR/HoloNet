@@ -47,6 +47,8 @@ jobs:
         run: cargo test -p holo-ss
       - name: Tests (holo-tls)
         run: cargo test -p holo-tls
+      - name: Tests (holo-trojan)
+        run: cargo test -p holo-trojan
       - name: Tests (holo-socks)
         run: |
           cargo test -p holo-socks -- --nocapture --test-threads=1 > socks-test.log 2>&1 || true
