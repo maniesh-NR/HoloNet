@@ -325,3 +325,19 @@ verdict files, and do not read record 0005's verdict transcriptions.
   @ b724183 (tip includes the pre-aggregation A4-C1/C3 commits —
   aaa9f98 + 3c8e236 + 2cd6afa + b724183; the remediation commit remains
   aaa9f98).
+
+## Launch history addendum 2 — A2 launch 2 FAILED: credits exhausted
+
+- Launch 2 (issue #21, assigned 06:54:54Z): Copilot errored at session
+  start — "You don't have sufficient GitHub AI Credits to start a
+  session" (Copilot comment on #21, 06:54:59Z). This also retroactively
+  explains launch 1's silence: the #14 agent bootstrap-completed
+  (05:01:29Z) and then died without output — credit exhaustion
+  mid-session. NO Copilot capacity remains for the A2 re-review.
+- Consequence: record 0006 CANNOT aggregate consensus yet — A2 has no
+  verdict; the protocol forbids treating a missing verdict as non-BLOCK.
+- Fallback options (owner's choice): (a) top up Copilot AI credits and
+  re-assign #21; (b) run the A2 single-role prompt (section below) in an
+  external chat and paste the verdict back for verbatim transcription
+  (the owner's original "option 1" mechanism from gate 0005); the A2
+  prompt + remediation evidence is archived above in "prompt-A2".
