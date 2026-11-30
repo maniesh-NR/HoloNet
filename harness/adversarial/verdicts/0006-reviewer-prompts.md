@@ -434,3 +434,34 @@ verdict files, and do not read record 0005's verdict transcriptions.
   settings (model policy / usage budgets at
   github.com/settings/copilot/features) or the external-chat fallback
   are the only remaining routes to an A2 verdict.
+
+## Launch history addendum 8 — A2 RESOLVED via external-LLM mechanism (D-0038); package manifest
+
+- Mechanism (D-0038, owner-approved alternative provider keys): A2 ran as
+  a ONE-SHOT, NO-EXECUTION LLM review via OpenRouter free-tier
+  nvidia/nemotron-3-ultra-550b-a55b (pass 1 and pass 2 identical model;
+  usage: ~144.8k prompt + ~7.5k completion tokens, cost 0). Keys were held
+  in env vars only, never in tracked files.
+- Context package (orchestrator-assembled, read-only): verbatim prompt-A2
+  as in launch 6 (corrected figures) + VERBATIM full sources of
+  engine/crates/holo-tls/src/{client,handshake,record,alert,spki,transcript,lib}.rs,
+  engine/crates/holo-trojan/src/lib.rs, engine/crates/holo-ss/src/lib.rs,
+  docs/THREAT-MODEL.md; EXCERPTS: harness/memory/DECISIONS.md lines
+  415-567 (D-0030..D-0037), engine/crates/holo-crypto/src/lib.rs lines
+  900-1016 (aead fns, mac_data, ct_eq) + lines 2280-2360 (AEAD test
+  region). Every elision was marked inline with its line range; nothing
+  in A2's WHERE-TO-LOOK scope was elided silently. Total ~144.8k tokens.
+  NOT archived in-tree (size); reproducible from the listed files at the
+  record-0006 base commit.
+- PASS 1 REJECTED by the aggregator: 17 findings, but line-number
+  citations mostly did not resolve and one cited file
+  (engine/crates/holo-trojan/src/testserver.rs) does not exist — evidence
+  invalid under the protocol's findings-need-evidence rule.
+- PASS 2 ACCEPTED: the prompt was re-issued with binding verbatim-quote
+  evidence rules (quotes resolved mechanically by the aggregator; line
+  numbers forbidden). Raw reply VERDICT: PROCEED with 12 findings —
+  transcribed verbatim into record 0006-s2-to-s3-gate.md. The aggregator
+  then verified every finding in-tree (all resolve; resolved line numbers
+  attached in the record's convening-mechanism section).
+- This addendum + the record's verbatim transcription constitute the
+  exact-prompt and raw-reply archive required by gate-0006 A4-C2.

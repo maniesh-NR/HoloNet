@@ -1,6 +1,22 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 15 — gate-0005 remediation): **ALL
+Last updated: 2026-11-30 (UTC, run 16 — gate-0006 A2 mechanism + record
+aggregation): **RECORD 0006 AGGREGATED — S2→S3 REMAINS HALTED (A4 BLOCK);
+GATE-0007 A4-ONLY RE-REVIEW IS THE NEXT STEP.** A2's verdict was obtained
+after Copilot exhaustion via the external-LLM mechanism (D-0038,
+owner-approved keys; OpenRouter free-tier nemotron-3-ultra-550b,
+one-shot no-execution, verbatim-transcribed, all 12 findings mechanically
+verified in-tree after a rejected pass 1): **A2 PROCEED, 12 findings**.
+Record 0006 (0006-s2-to-s3-gate.md, chain = 0005's blob 9450950de…):
+A2 PROCEED, A3 PROCEED_WITH_CONDITIONS (C1 satisfied by the record — run
+46356239320 @ aaa9f989 9/9 SUCCESS; C2 satisfied by b724183 S3
+thresholds), A4 BLOCK with every ground remediated (C1 b724183, C2 the
+record's disclosure section, C3 b724183). Consensus rule ⇒ halt stands;
+next = A4-only re-review citing b724183 + the record commit; non-BLOCK ⇒
+S3 authority. 224 countable / 210 green unchanged; graph 186/163
+check+smoke green; lock v3; MSRV green.
+
+Prior state: 2026-11-30 (UTC, run 15 — gate-0005 remediation): **ALL
 BINDING CONDITIONS FROM RECORD 0005 EXECUTED.** The S2→S3 gate HALTED
 (1x PWC, 3x BLOCK — A2/A3/A4); remediation (full details in the run-15
 journal): A2-C1 0x1302 removed (offered = [0x1301, 0x1303], catch-all

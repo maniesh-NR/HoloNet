@@ -44,7 +44,22 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
-RUN 15 (2026-11-30, gate-0005 remediation; roadmap stages pushed as
+RUN 16 (2026-11-30, gate-0006 A2 mechanism + aggregation; roadmap stages
+pushed as PRs): **RECORD 0006 AGGREGATED — S2→S3 REMAINS HALTED (A4
+BLOCK); NEXT = GATE-0007 A4-ONLY RE-REVIEW.** A2 verdict obtained via
+D-0038 external-LLM mechanism (owner-approved keys, OpenRouter free-tier
+nemotron-3-ultra-550b, one-shot no-execution; pass 1 rejected for
+non-resolving citations, pass 2 accepted — all 12 findings mechanically
+verified in-tree): **A2 PROCEED**. Verdicts: A2 PROCEED, A3
+PROCEED_WITH_CONDITIONS (C1 satisfied by the record via run 46356239320
+@ aaa9f989 9/9; C2 satisfied by b724183), A4 BLOCK (C1 b724183, C2 the
+record's disclosure, C3 b724183 — every BLOCK ground remediated). Chain
+= 0005 blob 9450950de… Next: launch A4-only gate-0007 (fresh issue,
+base = record-0006 commit, citing b724183 + record commit); non-BLOCK ⇒
+all-non-BLOCK consensus ⇒ S3 authority. A2/A3 not re-launched. 224
+countable / 210 green unchanged; graph 186/163; lock v3; MSRV green.
+
+Prior objective — RUN 15 (2026-11-30, gate-0005 remediation; roadmap stages pushed as
 PRs): **ALL RECORD-0005 BINDING CONDITIONS EXECUTED** — A2-C1 (0x1302
 removed, offered = [0x1301, 0x1303]), A2-C2 (trojan parser bounds +
 prefix-fuzz test; threat model amended to D-0033), A3-C1 (holo-crypto

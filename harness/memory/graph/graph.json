@@ -49,7 +49,7 @@
    "docs/THREAT-MODEL.md"
   ],
   "updated": "2026-11-30",
-  "updated_by": "run 13 (S2 driver deliverable): +SES-2026-11-30 +holo-trojan component +3 test nodes (trojan suite, sha224, engine trojan e2e); holo-tls summary updated (split halves); S2 driver deliverable implemented, gate 0005 pending R-05 + ledger."
+  "updated_by": "run 16 (gate-0006 A2 mechanism + record-0006 aggregation): +D-0038 +GATE-0006 +SES-2026-11-30h; GATE-0006 gates S3 (halt stands, A4-only gate 0007 next)."
  },
  "nodes": [
   {
@@ -1899,6 +1899,37 @@
    "refs": [
     "engine/crates/holo-engine/tests/integration.rs"
    ]
+  },
+  {
+   "id": "D-0038",
+   "type": "decision",
+   "label": "D-0038: external-LLM reviewer mechanism for adversarial gates",
+   "status": "active",
+   "summary": "When the Copilot cloud-agent launcher is exhausted (gate-0006: 8 recorded attempts), a reviewer role may be conducted as a one-shot no-execution LLM review through an external model API (owner-approved keys; OpenRouter free-tier nvidia/nemotron-3-ultra-550b-a55b for A2 at gate 0006). Binding rules: verbatim prompt + verbatim in-scope sources with marked elisions; keys env-only, never tracked; raw reply transcribed verbatim with mechanism disclosed; aggregator mechanically verifies every evidence claim and REJECTS non-resolving citations (A2 pass 1 was rejected on exactly these grounds).",
+   "refs": [
+    "harness/memory/DECISIONS.md",
+    "harness/adversarial/verdicts/0006-reviewer-prompts.md"
+   ]
+  },
+  {
+   "id": "GATE-0006",
+   "type": "gate_record",
+   "label": "Record 0006: S2->S3 re-review gate — HALTED STANDS (A2 PROCEED, A3 PWC, A4 BLOCK); A4-only gate 0007 next",
+   "status": "blocked",
+   "summary": "Re-review of the gate-0005 remediation at aaa9f989 (base CI run 46356239320 9/9 SUCCESS). A2 PROCEED via D-0038 external-LLM mechanism (12 findings, all mechanically verified; 8 failed Copilot launches disclosed in-record). A3 PROCEED_WITH_CONDITIONS (C1 satisfied by the record's completed-run citation; C2 satisfied by b724183 S3 thresholds). A4 BLOCK (C1 b724183; C2 the record's disclosure; C3 b724183). Consensus rule => BLOCK stands. Next: gate 0007 = A4-only re-review citing b724183 + the record commit; non-BLOCK => all-non-BLOCK consensus => S3 authority.",
+   "refs": [
+    "harness/adversarial/verdicts/0006-s2-to-s3-gate.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30h",
+   "type": "session",
+   "label": "Run 16: gate-0006 A2 mechanism (D-0038) + record-0006 aggregation",
+   "status": "recorded",
+   "summary": "Copilot A2 path exhausted (8 attempts recorded); owner supplied alternative provider keys and approved the external-LLM fallback. A2 verdict PROCEED obtained via OpenRouter free-tier nemotron-3-ultra-550b (pass 1 rejected for non-resolving citations, pass 2 accepted with verbatim-quote evidence; all 12 findings mechanically verified in-tree). Record 0006 aggregated: consensus BLOCK — transition REMAINS HALTED; A3-C1/A4-C2 satisfied by the record, A3-C2/A4-C1/A4-C3 by b724183. Next: gate-0007 A4-only re-review.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-gate0006-review-aggregation.md"
+   ]
   }
  ],
  "edges": [
@@ -2781,6 +2812,30 @@
    "rel": "tested_by",
    "dst": "T-trojan-relay-perf",
    "note": "gate-0005 A3-C2 remediation"
+  },
+  {
+   "src": "GATE-0006",
+   "rel": "gates",
+   "dst": "S3",
+   "note": "S2->S3 re-review: consensus BLOCK — halt stands; A4-only gate 0007 next"
+  },
+  {
+   "src": "GATE-0006",
+   "rel": "reviewed_in",
+   "dst": "SES-2026-11-30h",
+   "note": "review exercised the run-15 remediation tree @ aaa9f989"
+  },
+  {
+   "src": "SES-2026-11-30h",
+   "rel": "authored",
+   "dst": "GATE-0006",
+   "note": "run-16 aggregation session produced the record"
+  },
+  {
+   "src": "GATE-0006",
+   "rel": "cites",
+   "dst": "D-0038",
+   "note": "A2 verdict obtained via the external-LLM mechanism"
   }
  ]
 }

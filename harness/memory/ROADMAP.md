@@ -362,6 +362,23 @@ amendment (above), A3-C4 oracle digest pinning, A1-C1 README/ROADMAP
 citations, A4-C3 graph coverage-gate hardening + negative demo, A4-C4
 RESTORE reclassification, A4-C2 BACKUPS reconciliation (done).
 
+**Gate 0006 (S2→S3 RE-REVIEW, record 0006-s2-to-s3-gate.md): HALTED
+STANDS — A4-only re-review (gate 0007) next.** Reviewing the gate-0005
+remediation at aaa9f989 (base CI run 46356239320 9/9 SUCCESS): A2
+PROCEED (12 findings, obtained via the D-0038 external-LLM mechanism
+after Copilot launch exhaustion — 8 recorded attempts; all findings
+mechanically verified in-tree; one-shot no-execution limitation
+disclosed), A3 PROCEED_WITH_CONDITIONS (C1 satisfied by the record —
+the completed 9/9 run cited; C2 satisfied by the S3 quantitative
+amendment at b724183), A4 BLOCK (C1 satisfied by b724183 ledger/RESTORE
+reconciliation, C2 satisfied by the record's disclosure section, C3
+satisfied by b724183 thresholds). Consensus rule ⇒ BLOCK stands. NEXT:
+gate 0007 = A4-only re-review, base = the record-0006 commit, citing
+b724183 (A4-C1, A3-C2/A4-C3) and the record commit (A4-C2, A3-C1); a
+non-BLOCK verdict completes the all-non-BLOCK consensus and restores S2→S3
+transition authority. A2/A3 are not re-launched (non-BLOCK verdicts in
+hand, conditions satisfied).
+
 **Charter amendments (progress review 0002, A3-C2/C6/F3/F13):**
 - **~~Driver deliverable (binding condition 1, now in the charter body):
   S2 delivers ONE TLS-based driver wired into `session.connect` with

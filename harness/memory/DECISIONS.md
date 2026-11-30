@@ -565,3 +565,26 @@
   hex-only token; real fixture hex runs are hundreds of chars.
   ALLOWLIST unchanged (exactly one entry). The three false-positive
   lines are quoted in the run-12 journal.
+- **D-0038 (2026-11-30, run 16 — external-LLM reviewer mechanism for
+  adversarial gates):** the Copilot cloud-agent launcher was exhausted
+  for record 0006 (8 attempts: 1 non-response + 5 identical
+  session-start credit errors + 1 alternate-endpoint 401 + 1 silent
+  mention — account-level gate, not the visible balance; full history
+  in 0006-reviewer-prompts.md addenda 1–7). Owner supplied alternative
+  provider keys (OpenRouter / NVIDIA NIM / Google AI Studio) and
+  approved the fallback. Mechanism: a reviewer role may be conducted as
+  a ONE-SHOT, NO-EXECUTION LLM review through an external model API;
+  the orchestrator assembles a read-only context package (verbatim
+  single-role prompt + full verbatim in-scope sources with elisions
+  marked inline; elisions restricted to out-of-scope regions); keys
+  travel via env vars only and are NEVER written to tracked files; the
+  raw reply is transcribed verbatim into the gate record with the
+  mechanism disclosed; the aggregator MECHANICALLY VERIFIES every
+  evidence claim in-tree and REJECTS the reply if citations do not
+  resolve (pass 1 of the A2 review was rejected on exactly these
+  grounds — fabricated line numbers + a nonexistent file — and pass 2
+  with verbatim-quote evidence rules was accepted after all 12 findings
+  verified). Record: gate 0006 A2 (PROCEED) ran on OpenRouter free-tier
+  nvidia/nemotron-3-ultra-550b-a55b under this decision. Limits
+  disclosed: no command execution, orchestrator-curated package,
+  same-orchestrator conflict already disclosed in-record.
