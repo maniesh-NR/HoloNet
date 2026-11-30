@@ -97,8 +97,8 @@ jobs:
           esac
           curl -fsSL -o "$RUNNER_TEMP/ss.pkg" "https://github.com/shadowsocks/shadowsocks-rust/releases/download/v1.25.0/$ss"
           curl -fsSL -o "$RUNNER_TEMP/sb.pkg" "https://github.com/SagerNet/sing-box/releases/download/v1.14.6/$sb"
-          tar -xf "$RUNNER_TEMP/ss.pkg" -C "$RUNNER_TEMP/extract-ss"
-          tar -xf "$RUNNER_TEMP/sb.pkg" -C "$RUNNER_TEMP/extract-sb"
+          tar --force-local -xf "$RUNNER_TEMP/ss.pkg" -C "$RUNNER_TEMP/extract-ss"
+          tar --force-local -xf "$RUNNER_TEMP/sb.pkg" -C "$RUNNER_TEMP/extract-sb"
           cp "$RUNNER_TEMP"/extract-ss/sslocal* "$RUNNER_TEMP"/extract-ss/ssserver* "$RUNNER_TEMP/interop-bin/"
           find "$RUNNER_TEMP/extract-sb" -type f -name 'sing-box*' -exec cp {} "$RUNNER_TEMP/interop-bin/" \;
           echo "HOLO_INTEROP_BIN_DIR=$RUNNER_TEMP/interop-bin" >> "$GITHUB_ENV"
