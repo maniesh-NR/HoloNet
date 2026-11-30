@@ -63,7 +63,10 @@ what `engine/` contains today with its CI-run test results:
 
 Absent components stay classified as rebuild work until their source and
 verification evidence are restored in-tree; gate records must not treat
-the historical build claims as shipped evidence.
+the historical build claims as shipped evidence. Scope note (gate-0006
+A4-C1): in this table, "CI-verified" means verified at the run-15
+remediation HEAD `aaa9f98` (CI run 46356239320, 9/9 SUCCESS) — any later
+tree state is evidenced by ITS OWN green CI run, not by this label.
 
 ## Previously built & tested (rebuild in this order — HISTORICAL descriptions of the pre-recycle sessions, not the current tree)
 

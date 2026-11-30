@@ -401,15 +401,17 @@ at progress review 0002, A3-F13, resolved by this wording).**
 **S3 charter amendment (gate-0005 remediation, A3-C3 — the gate ordered
 the charter amended with measurable criteria BEFORE S3 starts):**
 
-- **Loss/recovery pass criterion (deterministic):** a scripted,
-  in-process lossy link (deterministic drop pattern — seeded LCG or a
-  fixed drop list, never random-by-default) reorders and drops a known
-  percentage of packets; acceptance = the client completes the
-  handshake AND delivers N bytes of stream data uncorrupted with a
-  bounded retransmission count asserted against a fixed ceiling (exact
-  numbers pinned in the S3 tests when written; the criterion is that
-  the test is deterministic — same input, same assertions, no timing
-  or randomness flake surface).
+- **Loss/recovery pass criterion (deterministic — quantitative values
+  PINNED here per gate-0006 A4-C3, not deferred to the tests):** a
+  scripted, in-process lossy link with a SEEDED LCG (fixed seed 42) —
+  10% drop + 5% pairwise reorder applied over each 200-packet window —
+  never random-by-default. Acceptance: the client completes the
+  handshake AND delivers **100 KB** of stream data uncorrupted, with
+  total retransmissions ≤ **3×** the ideal packet count for the
+  workload (ideal = ceil(workload / packet-payload)); the test is
+  deterministic (same seed → same drop/reorder list → same assertions;
+  no timing or randomness flake surface). Relaxing ANY of these numbers
+  later requires a recorded decision, not a silent test edit.
 - **Fixture decode pass criterion (deterministic):** captured fixtures
   (fixed hex, committed in-tree) of handshake/short/header-protected
   packets from a reference QUIC endpoint must decode to pinned field
@@ -422,13 +424,14 @@ the charter amended with measurable criteria BEFORE S3 starts):**
   protection, then framing/CRYPTO reassembly, then loss recovery, then
   the relay profile wiring through holo-engine — each layer landing
   with its tests before the next starts (same pattern as S1→S2).
-- **Throughput/memory acceptance:** the S3 relay profile gets the same
-  pair of regressions the SS and Trojan/TLS relays have — a loopback
-  throughput regression with a conservative debug-build floor (exact
-  floor calibrated at implementation time from the measured baseline,
-  as done for trojan/TLS at gate-0005 remediation) and a Linux-only
-  RSS-bounding regression asserting growth under the D-0015 8 MB
-  ceiling for its relay volume.
+- **Throughput/memory acceptance (floors PINNED per gate-0006 A4-C3):**
+  the S3 relay profile gets the same pair of regressions the SS and
+  Trojan/TLS relays have — loopback throughput over **8 MB** with a
+  debug-build floor of **0.1 MB/s** (the calibrated trojan/TLS debug
+  floor; release precision per the D-0032 ignored-release precedent;
+  measured baselines recorded in the S3 tests when written) and a
+  Linux-only RSS-bounding regression over **64 MB** relayed asserting
+  growth under the **D-0015 8 MB ceiling**.
 
 **Rescoping note (progress review 0002, Green-R2): real QUIC stacks run
 3.7k–10.3k LOC with documented ongoing logic bugs (NDSS 2026); S3 is
