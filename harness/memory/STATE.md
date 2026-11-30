@@ -1,6 +1,28 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 16 — gate-0006 A2 mechanism + record
+Last updated: 2026-11-30 (UTC, run 17 — gate-0007 A4-only re-review + record
+aggregation): **RECORD 0007 AGGREGATED — S2→S3 REMAINS HALTED (A4 BLOCK,
+GROUNDS NARROWED); A4-0007-C1..C4 SATISFIED; GATE-0008 A4-ONLY RE-REVIEW IS
+THE NEXT STEP.** A4 re-ran alone per the Consensus rule and D-0039 (owner
+consent), via the D-0038 external-LLM mechanism (OpenRouter free-tier
+nemotron-3-ultra-550b, one-shot no-execution, verbatim-quote evidence rules
+bound up front, record-0006 package redacted for blindness, orchestrator-
+provided CI appendix forced to (suspected)): **VERDICT BLOCK, 13 findings**.
+Aggregator mechanical verification: F1/F4/F5/F6/F10/F11 founded verbatim;
+F7/F8 paraphrase-not-verbatim (substance true); F2/F3 design artifacts
+(orchestrator redaction / orchestrator-provided CI evidence); F9/F12/F13
+UNFOUNDED (misread PR-based delivery and the Consensus rule "re-run ONLY the
+blocking reviewer" — ADVERSARIAL.md). Conditions C1 (RESTORE per-row
+provenance labels), C2 (D-0039 owner consent), C3 (BACKUPS append-only
+delivery clarification), C4 (D-0038 adequacy assessment) ALL SATISFIED
+in-tree. Record 0007 (0007-s2-to-s3-re-review.md, chain = 0006's blob
+482155479e…) transcribes the reply verbatim with the format-deviation note
+(verdict block at TOP). Standing escalation rule (D-0039): a repeat BLOCK
+re-raising resolved items, paraphrased evidence, or contested interpretations
+escalates to the owner with the dissent verbatim. 224 countable / 210 green
+unchanged; graph 189/168 check+smoke green; lock v3; MSRV green.
+
+Prior state: 2026-11-30 (UTC, run 16 — gate-0006 A2 mechanism + record
 aggregation): **RECORD 0006 AGGREGATED — S2→S3 REMAINS HALTED (A4 BLOCK);
 GATE-0007 A4-ONLY RE-REVIEW IS THE NEXT STEP.** A2's verdict was obtained
 after Copilot exhaustion via the external-LLM mechanism (D-0038,

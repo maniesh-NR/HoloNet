@@ -52,9 +52,9 @@ what `engine/` contains today with its CI-run test results:
 
 | Component | Status in THIS tree |
 |---|---|
-| holo-crypto core + extensions (BLAKE2s, X25519, AES-CFB128, TLS 1.3 schedule, bignum/RSA verify, SHA-224) | PRESENT — in-tree, CI-verified |
-| holo-tls (TLS 1.3 client, SPKI pinning, loopback server) | PRESENT — in-tree, CI-verified |
-| holo-trojan (trojan-gfw over holo-tls) | PRESENT — in-tree, CI-verified |
+| holo-crypto core + extensions (BLAKE2s, X25519, AES-CFB128, TLS 1.3 schedule, bignum/RSA verify, SHA-224) | PRESENT — in-tree, CI-verified (at `aaa9f98` / run 46356239320) |
+| holo-tls (TLS 1.3 client, SPKI pinning, loopback server) | PRESENT — in-tree, CI-verified (at `aaa9f98` / run 46356239320) |
+| holo-trojan (trojan-gfw over holo-tls) | PRESENT — in-tree, CI-verified (at `aaa9f98` / run 46356239320) |
 | holo-config importers (7 share-link schemes) | PRESENT — in-tree, CI-verified; the REST of S4 (Clash YAML, V2Ray/sing-box JSON, WireGuard INI) is REBUILD PLAN — ABSENT |
 | holo-quic | ABSENT — historical rebuild plan only; no source, no verification artifacts in this repo |
 | holo-provider | ABSENT — historical rebuild plan only; no source, no verification artifacts in this repo |

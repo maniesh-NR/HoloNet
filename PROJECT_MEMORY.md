@@ -44,7 +44,21 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
-RUN 16 (2026-11-30, gate-0006 A2 mechanism + aggregation; roadmap stages
+RUN 17 (2026-11-30, gate-0007 A4-only re-review + aggregation; roadmap stages
+pushed as PRs): **RECORD 0007 AGGREGATED — S2→S3 REMAINS HALTED (A4 BLOCK,
+GROUNDS NARROWED); A4-0007-C1..C4 SATISFIED; NEXT = GATE-0008 A4-ONLY
+RE-REVIEW.** A4 re-ran alone (Consensus rule + D-0039 owner consent) via
+D-0038 (OpenRouter nemotron-3-ultra-550b, one-shot no-execution, verbatim-
+quote rules, blindness-redacted record-0006 package, CI appendix marked
+(suspected)): BLOCK with 13 findings; aggregator verification founded
+F1/F4/F5/F6/F10/F11 verbatim, F7/F8 paraphrase (substance true), F2/F3
+design artifacts, F9/F12/F13 UNFOUNDED. Remediation: C1 RESTORE per-row
+labels, C2 D-0039, C3 BACKUPS clarification, C4 D-0038 adequacy assessment.
+Chain = 0006 blob 482155479e… Escalation rule: repeat BLOCK on resolved
+grounds ⇒ owner, dissent verbatim. 224 countable / 210 green unchanged;
+graph 189/168; lock v3; MSRV green.
+
+Prior objective — RUN 16 (2026-11-30, gate-0006 A2 mechanism + aggregation; roadmap stages
 pushed as PRs): **RECORD 0006 AGGREGATED — S2→S3 REMAINS HALTED (A4
 BLOCK); NEXT = GATE-0007 A4-ONLY RE-REVIEW.** A2 verdict obtained via
 D-0038 external-LLM mechanism (owner-approved keys, OpenRouter free-tier
@@ -54,27 +68,10 @@ verified in-tree): **A2 PROCEED**. Verdicts: A2 PROCEED, A3
 PROCEED_WITH_CONDITIONS (C1 satisfied by the record via run 46356239320
 @ aaa9f989 9/9; C2 satisfied by b724183), A4 BLOCK (C1 b724183, C2 the
 record's disclosure, C3 b724183 — every BLOCK ground remediated). Chain
-= 0005 blob 9450950de… Next: launch A4-only gate-0007 (fresh issue,
-base = record-0006 commit, citing b724183 + record commit); non-BLOCK ⇒
-all-non-BLOCK consensus ⇒ S3 authority. A2/A3 not re-launched. 224
+= 0005 blob 9450950de… Launched: A4-only gate-0007 (base = record-0006
+commit, citing b724183 + record commit); non-BLOCK ⇒ all-non-BLOCK
+consensus ⇒ S3 authority. A2/A3 not re-launched. 224
 countable / 210 green unchanged; graph 186/163; lock v3; MSRV green.
-
-Prior objective — RUN 15 (2026-11-30, gate-0005 remediation; roadmap stages pushed as
-PRs): **ALL RECORD-0005 BINDING CONDITIONS EXECUTED** — A2-C1 (0x1302
-removed, offered = [0x1301, 0x1303]), A2-C2 (trojan parser bounds +
-prefix-fuzz test; threat model amended to D-0033), A3-C1 (holo-crypto
-top-level test tidy into `mod tests`, counts unchanged), A3-C2 (trojan/TLS
-throughput + RSS regressions; ROADMAP standing text reconciled to D-0015's
-8 MB), A3-C3 (S3 charter measurability amendment BEFORE S3 starts), A3-C4
-(6 oracle artifacts sha256-pinned in ci.yml + version checks + one-change
-bump policy), A1-C1 (README badge/totals 224 countable, 120/120 marked
-HISTORICAL; ARCHITECTURE counts; ROADMAP script citations fixed), A4-C3
-(coverage gate: full journal identity + required tested_by links, negative
-demos FAIL as required; SES-2026-11-20g backfilled; GATE-0005 node), A4-C4
-(RESTORE.md status classification). Hermetic 210/0/13, countable 224,
-graph 180/156, lock v3, MSRV green. **S2 REMAINING: re-launch A2/A3/A4 as
-fresh blind Copilot issues citing remediation SHAs → aggregate record 0006
-→ only then does S2→S3 have transition authority.**
 
 Prior objective — RUN 14 (2026-11-30, owner-directed continuation; roadmap stages pushed as
 PRs): **R-05 SUBPROCESS-ORACLE INTEROP HARNESS LANDED** (the last S2

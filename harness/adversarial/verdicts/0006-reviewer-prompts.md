@@ -465,3 +465,53 @@ verdict files, and do not read record 0005's verdict transcriptions.
   attached in the record's convening-mechanism section).
 - This addendum + the record's verbatim transcription constitute the
   exact-prompt and raw-reply archive required by gate-0006 A4-C2.
+
+## Launch history addendum 9 — gate-0007 A4-only re-review via D-0038; package manifest + verification results
+
+- Mechanism (D-0038, unchanged): gate 0007 ran as a ONE-SHOT, NO-EXECUTION
+  LLM review of the A4 role via OpenRouter free-tier
+  nvidia/nemotron-3-ultra-550b-a55b (usage: ~102k prompt tokens, cost 0).
+  Keys held in env vars only, never in tracked files. Base = the
+  record-0006 commit; the prompt bound verbatim-quote evidence rules
+  (line-number citations forbidden) UP FRONT, learned from the A2 pass-1
+  rejection.
+- Context package (orchestrator-assembled, read-only, ~408KB): adapted
+  prompt-A4 (task GATE-0007-A4: audit record-0006 condition satisfaction +
+  the carried A4 attacks + D-0038 mechanism audit + this gate's own
+  single-reviewer design) + VERBATIM full sources of
+  engine/crates/holo-tls/src/{client,handshake,record,alert,spki,transcript,lib}.rs,
+  engine/crates/holo-trojan/src/lib.rs, engine/crates/holo-ss/src/lib.rs,
+  docs/THREAT-MODEL.md + the same DECISIONS/holo-crypto excerpts as the A2
+  package + harness/adversarial/verdicts/0006-s2-to-s3-gate.md PARTIALLY
+  REDACTED FOR BLINDNESS: the prior verdict transcriptions and the
+  consensus section were replaced with a redaction notice (verified: no
+  "VERDICT:" string remained in the packaged copy) so the A4 reviewer
+  could not anchor on the aggregator's own conclusions. All other
+  elisions marked inline.
+- Orchestrator-provided CI appendix: 6 recent CI runs transcribed verbatim
+  into the package. Rule disclosed in-package: any finding relying solely
+  on this appendix must be marked (suspected). Note disclosed: poll_ci.sh
+  is an external Actions workflow, not an in-tree file.
+- Raw reply: VERDICT: BLOCK with 13 findings and 4 conditions
+  (A4-0007-C1..C4), transcribed verbatim into record
+  0007-s2-to-s3-re-review.md. Format deviation disclosed in-record: the
+  reviewer placed the verdict block at the TOP of the reply instead of
+  last; content otherwise matched the prompt contract.
+- Aggregator verification of F1-F13 (mechanical, quote-resolution):
+  FOUNDED VERBATIM: F1 (BACKUPS run-16 line), F4 (RESTORE self-verifies
+  the S3 amendment), F5 (convening-mechanism disclosure), F6 (chain line),
+  F10 (RESTORE scope note), F11 (D-0038 audit sound). PARAPHRASE, NOT
+  VERBATIM — substance true, evidence quote had substituted quote-styles:
+  F7 (graph nodes exist), F8 (coverage() enforcement). DESIGN ARTIFACTS
+  (not reviewer error): F2 (A2 content unverifiable — orchestrator
+  redaction for blindness), F3 (CI evidence orchestrator-provided ->
+  (suspected) per the in-package rule). UNFOUNDED REASONING: F9/F13
+  ("absence of main-branch pushes is an honesty gap" — misreads the
+  PR-based delivery model; BACKUPS ledger lines are commitments, not
+  push receipts) and F12 ("A4-only re-review violates Independence" —
+  contradicted by ADVERSARIAL.md Consensus rule: "re-run ONLY the blocking
+  reviewer"; the full-panel trigger did not fire because remediation
+  stayed inside A4's scope). F2/F3/F9/F12/F13 were recorded but did NOT
+  ground conditions; C1-C4 rest entirely on founded findings.
+- This addendum + the record's verbatim transcription constitute the
+  exact-prompt and raw-reply archive for gate 0007.

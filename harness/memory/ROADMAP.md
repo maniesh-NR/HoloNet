@@ -379,6 +379,33 @@ non-BLOCK verdict completes the all-non-BLOCK consensus and restores S2→S3
 transition authority. A2/A3 are not re-launched (non-BLOCK verdicts in
 hand, conditions satisfied).
 
+**Gate 0007 (S2→S3 A4-ONLY RE-REVIEW, record 0007-s2-to-s3-re-review.md): HALTED
+STANDS — A4-0007-C1..C4 satisfied; gate 0008 A4-only next.** A4 re-ran
+alone per the Consensus rule ("re-run ONLY the blocking reviewer") and
+D-0039 (owner consent), via the D-0038 external-LLM mechanism (OpenRouter
+free-tier nemotron-3-ultra-550b, one-shot no-execution, verbatim-quote
+evidence rules bound up front, record-0006 package redacted for blindness,
+orchestrator-provided CI appendix forced to (suspected)): **VERDICT BLOCK,
+13 findings / 4 conditions.** Aggregator mechanical verification: F1
+(BACKUPS run-16 line), F4 (RESTORE self-verifies the S3 amendment), F5
+(convening-mechanism disclosure), F6 (chain line), F10 (RESTORE scope
+note), F11 (D-0038 audit sound) founded VERBATIM; F7/F8 paraphrase-not-
+verbatim (substance true); F2/F3 design artifacts (orchestrator blindness
+redaction / orchestrator-provided CI evidence); F9/F13 UNFOUNDED (misread
+PR-based delivery as missing main pushes) and F12 UNFOUNDED (contradicted
+by the Consensus rule). Conditions executed (run 17, PR #4): C1 RESTORE
+per-row provenance labels `(at aaa9f98 / run 46356239320)`, C2 D-0039
+owner consent + standing re-launch/escalation rules, C3 BACKUPS append-
+only delivery clarification, C4 D-0038 adequacy assessment (external-LLM
+adequate for A2-style static roles, INADEQUATE ALONE for A4-style live-
+evidence roles; never replace a panel wholesale). Consensus rule ⇒ BLOCK
+stands; S2→S3 transition has NO stage authority. NEXT: gate 0008 = A4-only
+re-review, base = the record-0007 commit. Escalation (D-0039): a repeat
+BLOCK re-raising resolved items, relying on paraphrased evidence, or
+resting on contested interpretations ⇒ escalate to the owner with the
+dissent verbatim instead of auto-remediating. A2/A3 remain not
+re-launched (non-BLOCK verdicts in hand, conditions satisfied).
+
 **Charter amendments (progress review 0002, A3-C2/C6/F3/F13):**
 - **~~Driver deliverable (binding condition 1, now in the charter body):
   S2 delivers ONE TLS-based driver wired into `session.connect` with
