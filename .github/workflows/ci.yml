@@ -97,10 +97,17 @@ jobs:
           esac
           curl -fsSL -o "$RUNNER_TEMP/ss.pkg" "https://github.com/shadowsocks/shadowsocks-rust/releases/download/v1.25.0/$ss"
           curl -fsSL -o "$RUNNER_TEMP/sb.pkg" "https://github.com/SagerNet/sing-box/releases/download/v1.14.6/$sb"
-          tar --force-local -xf "$RUNNER_TEMP/ss.pkg" -C "$RUNNER_TEMP/extract-ss"
-          tar --force-local -xf "$RUNNER_TEMP/sb.pkg" -C "$RUNNER_TEMP/extract-sb"
-          cp "$RUNNER_TEMP"/extract-ss/sslocal* "$RUNNER_TEMP"/extract-ss/ssserver* "$RUNNER_TEMP/interop-bin/"
-          find "$RUNNER_TEMP/extract-sb" -type f -name 'sing-box*' -exec cp {} "$RUNNER_TEMP/interop-bin/" \;
+          cd "$RUNNER_TEMP"
+          case "$ss" in
+            *.zip) python -m zipfile -e ss.pkg extract-ss/ ;;
+            *)     tar -xf ss.pkg -C extract-ss ;;
+          esac
+          case "$sb" in
+            *.zip) python -m zipfile -e sb.pkg extract-sb/ ;;
+            *)     tar -xf sb.pkg -C extract-sb ;;
+          esac
+          cp extract-ss/sslocal* extract-ss/ssserver* interop-bin/
+          find extract-sb -type f -name 'sing-box*' -exec cp {} interop-bin/ \;
           echo "HOLO_INTEROP_BIN_DIR=$RUNNER_TEMP/interop-bin" >> "$GITHUB_ENV"
       - name: Interop suite (explicit --ignored run; missing oracle = hard failure)
         working-directory: engine
