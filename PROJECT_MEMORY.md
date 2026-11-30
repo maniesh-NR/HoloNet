@@ -325,7 +325,7 @@ bignum/RSA~~ ALL DONE run 10.
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 3d25c3c - Gate 0005 (S2->S3) pre-gate package; S3 is gate-blocked (D-0041) (t, 2026-11-30)
+### Commit: 3f44b2c - memory: refresh PROJECT_MEMORY commit list (update_memory.py) (t, 2026-11-29)
 ### Commit: 5ac7e2a - S2 driver: Trojan over holo-tls wired into session.connect (D-0040) (t, 2026-11-29)
-### Commit: 2ce81aa - holo-trojan: Trojan dialer over holo-tls (SHA-224 credential, SOCKS5 target, eager header, pinned TLS); in-process e2e + header vectors; expose loopback fixture cert (t, 2026-11-29)
-### Commit: 85816d2 - holo-tls: ClientConn::split() into std Read/Write halves (shared write keys), close_notify on writer drop; concurrent echo test (t, 2026-11-29)
 ```
