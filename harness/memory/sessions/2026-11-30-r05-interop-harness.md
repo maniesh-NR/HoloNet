@@ -75,8 +75,11 @@ requests. Executed owner-input-free S2 work per the D-0036 standing charter.
 - MSRV canary: `cargo +1.77.2 check --workspace` green (one pre-existing
   holo-ss `SaltCache::len` dead-code warning, identical on stable — zero new
   warnings).
-- CI verification rides the run-14 push (per-OS ledger reconciliation at
-  closure, incl. the new interop job).
+- CI-VERIFIED (run-14 push): run 46344515000 @ 9cfd50c — 9/9 SUCCESS
+  (Test × 3 OSes, Harness audit, Cross-compile, MSRV 1.77.2, Interop oracle
+  × 3 OSes). Interop suite 10/10 on EVERY OS: Linux 3.28 s, macOS 5.89 s,
+  Windows 5.49 s. Per-OS visible ledger: 207 Linux / 207 macOS /
+  207 Windows (+10 interop each in the interop job).
 
 ## S2 remaining
 
@@ -93,5 +96,20 @@ requests. Executed owner-input-free S2 work per the D-0036 standing charter.
 - Run 46340313487 @ ab6c266: 6/6 SUCCESS (Test Linux/macOS/Windows, Harness
   audit, Cross-compile, MSRV 1.77.2). Visible test counts recorded by the
   run-13 job output (holo-trojan step green on every OS).
-- Per-OS visible-ledger note: the interop suite rides the run-14 push (new
-  `Interop oracle` job); its per-OS numbers get reconciled at run-14 closure.
+- Per-OS interop numbers reconciled above (10/10 × 3 OSes) — the note below
+  predates the run-14 CI completion and is superseded by it.
+
+## CI stabilization during run-14 closure (3 attempts, each evidence-backed)
+
+- Attempt 1 (9fa80f6): Windows interop job failed in the staging step —
+  "tar: Cannot connect to D: resolve failed": GNU tar treats the `D:` drive
+  prefix of `$RUNNER_TEMP` as a REMOTE HOST.
+- Attempt 2 (2a4cf76): `--force-local` fixed Windows but broke macOS —
+  bsdtar (libarchive) rejects the flag outright ("Option --force-local is
+  not supported"), and Windows STILL failed: the Windows oracle packages
+  are `.zip`, which GNU tar cannot read at all ("This does not look like a
+  tar archive").
+- Attempt 3 (9cfd50c, green): portable staging — `cd "$RUNNER_TEMP"` and
+  relative paths (no drive-letter colons reach tar anywhere), zips
+  extracted via `python -m zipfile -e` (python preinstalled on all
+  runners), tar.xz via plain `tar -xf`.

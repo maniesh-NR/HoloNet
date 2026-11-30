@@ -22,7 +22,12 @@ LAZY on first read (eager init deadlocked every oracle dial). The holo-ss
 loopback server (`serve_conn`) now has live reference peers in direction B.
 Workspace hermetic 207/0/13-ignored, interop suite 10/10 vs real oracles,
 static countable 221, lock v3 held, MSRV 1.77.2 check green (zero new
-warnings). CI + per-OS ledger reconciliation ride the run-14 push.
+warnings). **CI-VERIFIED: run 46344515000 @ 9cfd50c 9/9 SUCCESS — interop
+10/10 on every OS (Linux 3.28s / macOS 5.89s / Windows 5.49s); per-OS
+visible ledger 207 each + 10 interop each.** Two CI stabilization commits
+were needed for the Windows/macOS staging step (GNU tar parses `D:` as a
+remote host; bsdtar rejects --force-local; Windows packages are .zip —
+portable recipe: relative paths + python zipfile), recorded in LESSONS.
 **S2 REMAINING: gate 0005 (S2→S3) once the run-14 ledger is reconciled.**
 Graph 178/146 check+smoke green.
 

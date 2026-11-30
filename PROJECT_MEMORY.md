@@ -55,7 +55,9 @@ TCP only (D-0002 intact), both directions × {chacha20, xchacha20 (sing-box
 only — shadowsocks-rust builds lack aead-cipher-extra), aes-256-gcm},
 300 KiB echo roundtrip each; missing oracle = hard failure in the explicit
 suite. New CI job `Interop oracle` (3 OSes) stages pinned binaries and runs
-the suite. **The harness caught a real shipped defect on first live run:**
+the suite. **CI-VERIFIED: run 46344515000 @ 9cfd50c 9/9 SUCCESS — interop
+10/10 on every OS; 2 stabilization commits for Windows/macOS staging
+(GNU tar drive-letter host parsing; bsdtar --force-local; Windows = .zip).** **The harness caught a real shipped defect on first live run:**
 holo-crypto `mac_data` prepended 16 zero bytes for every EMPTY AAD (every
 shadowsocks AEAD chunk) — chacha20/xchacha20 incompatible with all
 reference peers while §2.8.2 (12-byte AAD) vectors stayed green. Fixed +
@@ -63,9 +65,8 @@ pinned (`aead_chacha20poly1305_empty_and_aligned_aad`, Python ground
 truth). Also: holo-ss ClientConn read-half init made LAZY (reference
 servers send the salt only after the client's first authenticated chunk;
 eager init deadlocked every oracle dial). Hermetic workspace 207/0/13,
-interop 10/10, countable 221, lock v3, MSRV green. CI + per-OS ledger ride
-the run-14 push. **S2 REMAINING: gate 0005 once the run-14 ledger is
-reconciled.**
+interop 10/10, countable 221, lock v3, MSRV green. **S2 REMAINING: gate
+0005 (S2→S3) per WORKFLOW §2.6.**
 
 RUN 13 (2026-11-30, owner-directed continuation; roadmap stages pushed as
 PRs): **S2 DRIVER DELIVERABLE (binding condition 1, D-0014/D-0035)
