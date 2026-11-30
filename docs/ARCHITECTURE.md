@@ -28,8 +28,9 @@ engine/crates/
                  HKDF/EVP_BytesToKey/BLAKE2s/X25519/AES-CFB128/TLS 1.3
                  key schedule/bignum(CIOS Montgomery)+RSA verify/
                  QUIC packet-protection primitives (RFC 9001 §5.4 hp
-                 mask + RFC 9000 §17.1 pn window) —
-                 RFC/NIST vectors (69 test fns: 67 default + 2
+                 mask + RFC 9000 §17.1 pn window + §5.2 initial
+                 secrets/§5.1 quic key-iv-hp derivation) —
+                 RFC/NIST vectors (70 test fns: 68 default + 2
                  release-mode-ignored per D-0032)
   holo-theme/    Material You color engine (reference, 10 tests + goldens)
   holo-proto/    driver SPI: Params, Conn/Dialer/Driver/Registry

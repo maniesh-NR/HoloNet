@@ -44,7 +44,22 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
-RUN 20 (2026-11-30, S3 layer 2 — packet-protection primitives; roadmap
+RUN 21 (2026-11-30, S3 layer 3 — initial secrets; roadmap stages pushed
+as PRs): **S3 LAYER 3 LANDED on holo-crypto** (`quic` module extended):
+RFC 9001 §5.2 initial secrets (`initial_secret(dcid)` =
+HKDF-Extract(0x38762cf7…7f0a, DCID) used DIRECTLY as the PRK — an
+empty-info re-expand was caught by the A.1 vector and removed;
+client/server secrets via "client in"/"server in") + §5.1
+`protection_keys` ("quic key"/"quic iv"/"quic hp"). Per A.1's published
+HkdfLabel encodings the label field is `"tls13 " + "quic key"` — the
+derivation reuses `tls13::hkdf_expand_label`, no second encoder. 1 green
+test: all 8 A.1 values byte-exact (independently recomputed in Python,
+re-pinned against rfc9001.md) + §5.1→§5.4 cross-tie (derived hp keys
+reproduce the A.2/A.5 masks). Counts re-pinned 236 countable / 222 green
+/ 13 ignored; graph 198/179; lock v3; MSRV green. NEXT: layer 4
+(headers), then layers 5-7.
+
+Prior objective — RUN 20 (2026-11-30, S3 layer 2 — packet-protection primitives; roadmap
 stages pushed as PRs): **S3 LAYER 2 LANDED on holo-crypto** (new `pub mod
 quic`): header protection RFC 9001 §5.4 (AES-ECB mask, ChaCha20 mask
 with LE counter + 12-byte nonce from the sample, sample at pn_offset+4,

@@ -5134,11 +5134,76 @@ pub mod quic {
         }
         candidate_pn as u64
     }
+
+    /// Initial secrets (RFC 9001 §5.2, pseudocode verbatim):
+    ///
+    /// ```text
+    ///    initial_salt = 0x38762cf7f55934b34d179ae6a4c80cadccbb7f0a
+    ///    initial_secret = HKDF-Extract(initial_salt,
+    ///                                  client_dst_connection_id)
+    ///
+    ///    client_initial_secret = HKDF-Expand-Label(initial_secret,
+    ///                                              "client in", "",
+    ///                                              Hash.length)
+    ///    server_initial_secret = HKDF-Expand-Label(initial_secret,
+    ///                                              "server in", "",
+    ///                                              Hash.length)
+    /// ```
+    ///
+    /// HKDF is SHA-256 for the whole Initial (§5.2), so HKDF-Extract is
+    /// HMAC-SHA-256(salt, IKM) and Hash.length = 32. The HKDF-Expand-Label
+    /// function is the TLS 1.3 one (RFC 8446 §7.1 via §5.2) — its label
+    /// field is `"tls13 " + Label`, i.e. the QUIC labels "quic key"/
+    /// "quic iv"/"quic hp"/"client in"/"server in" keep the tls13 prefix
+    /// and ADD the "quic " prefix as part of the label argument (RFC 9001
+    /// A.1 publishes the encodings, e.g. "quic key" →
+    /// `00100e746c7331332071756963206b657900`). [`tls13::hkdf_expand_label`]
+    /// already implements exactly that, so the derivation reuses it and
+    /// carries no second HkdfLabel encoder.
+    pub const INITIAL_SALT: [u8; 20] = [
+        0x38, 0x76, 0x2c, 0xf7, 0xf5, 0x59, 0x34, 0xb3, 0x4d, 0x17, 0x9a, 0xe6, 0xa4, 0xc8, 0x0c,
+        0xad, 0xcc, 0xbb, 0x7f, 0x0a,
+    ];
+
+    /// HKDF-Extract(initial_salt, client_dst_connection_id) — the common
+    /// Initial PRK (RFC 9001 §5.2). The DCID is the Destination Connection
+    /// ID field of the client's first Initial packet (after a Retry, the
+    /// value from the Retry packet).
+    pub fn initial_secret(dcid: &[u8]) -> [u8; 32] {
+        super::hmac_sha256(&INITIAL_SALT, dcid)
+    }
+
+    /// The client's Initial packet secret — HKDF-Expand-Label(initial_secret,
+    /// "client in", "", 32) (RFC 9001 §5.2).
+    pub fn client_initial_secret(initial_secret: &[u8; 32]) -> Vec<u8> {
+        super::tls13::hkdf_expand_label(initial_secret, b"client in", b"", 32)
+    }
+
+    /// The server's Initial packet secret — HKDF-Expand-Label(initial_secret,
+    /// "server in", "", 32) (RFC 9001 §5.2).
+    pub fn server_initial_secret(initial_secret: &[u8; 32]) -> Vec<u8> {
+        super::tls13::hkdf_expand_label(initial_secret, b"server in", b"", 32)
+    }
+
+    /// Packet-protection keys from a packet-protection secret (RFC 9001
+    /// §5.1): `key = HKDF-Expand-Label(secret, "quic key", "", key_length)`,
+    /// `iv = HKDF-Expand-Label(secret, "quic iv", "", 12)`,
+    /// `hp = HKDF-Expand-Label(secret, "quic hp", "", key_length)`. For the
+    /// Initial AEAD (AES-128-GCM, §A.1) `key_length` is 16. Returns
+    /// `(key, iv, hp)`.
+    pub fn protection_keys(secret: &[u8], key_length: usize) -> (Vec<u8>, [u8; 12], Vec<u8>) {
+        let key = super::tls13::hkdf_expand_label(secret, b"quic key", b"", key_length);
+        let iv = super::tls13::hkdf_expand_label(secret, b"quic iv", b"", 12);
+        let hp = super::tls13::hkdf_expand_label(secret, b"quic hp", b"", key_length);
+        let iv: [u8; 12] = iv.try_into().expect("quic iv is 12 bytes");
+        (key, iv, hp)
+    }
 }
 
 mod quic_tests {
     use crate::from_hex;
     use crate::quic;
+    use crate::to_hex;
 
     const CLIENT_HP: &str = "9f50449e04a0e810283a1e9933adedd2";
     const SERVER_HP: &str = "c206b8d9b9f0f37644430b490eeaa314";
@@ -5336,5 +5401,52 @@ mod quic_tests {
         );
         // A retransmitted early pn decodes across the window's lower edge.
         assert_eq!(quic::decode_packet_number(0x0100, 0xf0, 8), 0x00f0);
+    }
+
+    #[test]
+    fn initial_secrets_rfc9001_section52_vectors() {
+        // RFC 9001 A.1 sample: DCID = 8394c8f03e515708, every value below
+        // byte-exact from the RFC (re-pinned against the rfc9001.md source
+        // at quicwg/base-drafts and independently recomputed at write
+        // time).
+        let dcid = from_hex("8394c8f03e515708");
+        let initial = quic::initial_secret(&dcid);
+        assert_eq!(
+            to_hex(&initial),
+            "7db5df06e7a69e432496adedb00851923595221596ae2ae9fb8115c1e9ed0a44"
+        );
+
+        let client = quic::client_initial_secret(&initial);
+        assert_eq!(
+            to_hex(&client),
+            "c00cf151ca5be075ed0ebfb5c80323c42d6b7db67881289af4008f1f6c357aea"
+        );
+        let server = quic::server_initial_secret(&initial);
+        assert_eq!(
+            to_hex(&server),
+            "3c199828fd139efd216c155ad844cc81fb82fa8d7446fa7d78be803acdda951b"
+        );
+
+        // §5.1 key derivation for the Initial AEAD (AES-128-GCM → 16-byte
+        // key): key/iv/hp per side, byte-exact against A.1.
+        let (ck, civ, chp) = quic::protection_keys(&client, 16);
+        assert_eq!(to_hex(&ck), "1f369613dd76d5467730efcbe3b1a22d");
+        assert_eq!(to_hex(&civ), "fa044b2f42a3fd3b46fb255c");
+        assert_eq!(to_hex(&chp), "9f50449e04a0e810283a1e9933adedd2");
+        let (sk, siv, shp) = quic::protection_keys(&server, 16);
+        assert_eq!(to_hex(&sk), "cf3a5331653c364c88f0f379b6067e37");
+        assert_eq!(to_hex(&siv), "0ac1493ca1905853b0bba03e");
+        assert_eq!(to_hex(&shp), "c206b8d9b9f0f37644430b490eeaa314");
+
+        // The A.2/A.3/A.5 header-protection fixtures cross-tie: the keys
+        // derived here ARE the hp keys the layer-2 masks were computed
+        // with, closing the §5.1→§5.4 chain end-to-end.
+        let mask = quic::hp_mask_aes(&chp, &from_hex("d1b1c98dd7689fb8ec11d242b123dc9b").try_into().unwrap());
+        assert_eq!(to_hex(&mask[..5]), "437b9aec36");
+        let mask = quic::hp_mask_chacha20(
+            &from_hex("25a282b9e82f06f21f488917a4fc8f1b73573685608597d0efcb076b0ab7a7a4").try_into().unwrap(),
+            &from_hex("5e5cd55c41f69080575d7999c25a5bfb").try_into().unwrap(),
+        );
+        assert_eq!(to_hex(&mask[..5]), "aefefe7d03");
     }
 }

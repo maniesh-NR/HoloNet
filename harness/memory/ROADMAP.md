@@ -495,7 +495,7 @@ the charter amended with measurable criteria BEFORE S3 starts):**
   Linux-only RSS-bounding regression over **64 MB** relayed asserting
   growth under the **D-0015 8 MB ceiling**.
 
-**S3 status (runs 19-20, 2026-11-30):** transition authority restored by
+**S3 status (runs 19-21, 2026-11-30):** transition authority restored by
 record 0008 (gate-0008 consensus ALL NON-BLOCK). The binding test plan
 was written BEFORE implementation per A3-C3/A4-C3: **docs/S3-TEST-PLAN.md**
 (pinned acceptance table, fixture policy, 7-layer order, named test
@@ -509,11 +509,16 @@ example vectors byte-exact); `Tests (holo-quic)` CI step added; counts
 protection RFC 9001 §5.4 (AES/ChaCha20 5-byte masks, sample AFTER the
 pn field at pn_offset+4, mask[0] 4/5-bit) + pn cipher §5.4.1 + RFC 9000
 §17.1/A.2/A.3 pn window; 5 green tests with byte-exact RFC 9001 A.2/A.3
-A.5 vectors (counts 230→235 / 216→221 re-pinned). NEXT: layer 3
-initial secrets on holo-crypto (RFC 9001 §5.2: HKDF-Expand-Label with
-the "quic key"/"quic iv"/"quic hp" labels, client/server Initial
-secrets from DCID + salt `38762cf7f55934b34d179ae6a4c80cadccbb7f0a`;
-all A.1 values pinned), then layers 4-7 per the order above.
+A.5 vectors). LAYER 3 (initial secrets on holo-crypto) LANDED run 21:
+RFC 9001 §5.2 (HKDF-Extract(salt `38762cf7f55934b34d179ae6a4c80cadccbb7f0a`,
+DCID) used directly as the PRK; client/server secrets via
+"client in"/"server in") + §5.1 "quic key"/"quic iv"/"quic hp"
+derivation reusing the tls13 HkdfLabel encoder (per A.1's published
+encodings the label field is "tls13 " + "quic key"); 1 green test with
+all 8 A.1 values byte-exact + a §5.1→§5.4 hp-mask cross-tie (counts
+235→236 / 221→222 re-pinned). NEXT: layer 4 headers (long/short header
+decode with pinned fixtures, version check fail-closed, pn window
+seeded from the first packet), then layers 5-7 per the order above.
 
 **Rescoping note (progress review 0002, Green-R2): real QUIC stacks run
 3.7k–10.3k LOC with documented ongoing logic bugs (NDSS 2026); S3 is

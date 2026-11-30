@@ -1,6 +1,26 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-11-30 (UTC, run 20 — S3 layer 2 — packet-protection
+Last updated: 2026-11-30 (UTC, run 21 — S3 layer 3 — initial secrets):
+**S3 LAYER 3 LANDED on holo-crypto** (`quic` module extended): RFC 9001
+§5.2 initial secrets — `INITIAL_SALT` (0x38762cf7…7f0a as a const),
+`initial_secret(dcid)` = HKDF-Extract(salt, DCID) = HMAC-SHA-256 used
+DIRECTLY as the PRK (an empty-info re-expand slipped into the first cut
+and was caught by the A.1 vector at write time),
+`client_initial_secret`/`server_initial_secret` — and §5.1
+`protection_keys(secret, key_length) -> (key, iv, hp)` with the labels
+"quic key"/"quic iv"/"quic hp". Per RFC 9001 A.1's published HkdfLabel
+encodings the label field is `"tls13 " + "quic key"` etc., so the
+derivation REUSES the RFC 8448-verified `tls13::hkdf_expand_label` —
+no second encoder. 1 green test `initial_secrets_rfc9001_section52_vectors`:
+all 8 A.1 values byte-exact (each independently recomputed in Python
+and re-pinned against rfc9001.md at quicwg/base-drafts) + a §5.1→§5.4
+cross-tie reproducing the A.2/A.5 hp masks from the derived hp keys.
+Counts re-pinned **236 countable / 222 hermetic green / 13 ignored**
+(README/ARCHITECTURE updated); graph 198/179 check green; lock v3; MSRV
+green. NEXT: layer 4 (headers + pn window on packets), then layers 5-7
+per the plan.
+
+Prior state: 2026-11-30 (UTC, run 20 — S3 layer 2 — packet-protection
 primitives): **S3 LAYER 2 LANDED on holo-crypto** (new `pub mod quic`):
 header protection RFC 9001 §5.4 (`hp_mask_aes` = first 5 bytes of
 AES-ECB(hp_key, sample); `hp_mask_chacha20` = ChaCha20(hp_key,
