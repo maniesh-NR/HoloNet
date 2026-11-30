@@ -415,3 +415,22 @@ verdict files, and do not read record 0005's verdict transcriptions.
   spending budget is not 0; (3) try assigning Copilot to an issue from
   the github.com web UI, which exposes the model picker directly.
 - Status unchanged: A2 verdict unavailable; 7 failed launches recorded.
+
+## Launch history addendum 7 — A2 launch 8 FAILED: @copilot mention silent
+
+- Launch 8 (09:56:44Z): documented alternate session-start trigger —
+  @copilot mention comment on issue #24
+  (issues/24#issuecomment-7274898643) asking Copilot to proceed with the
+  in-body review task. After 2.5 minutes: NO session events, NO error
+  comment, NO PR — the mention spawned nothing (consistent with the
+  account-level gate refusing every session-create attempt regardless of
+  trigger; failed attempts may also leave the issue's session slot dead,
+  as seen with re-assignments on #21/#22).
+- Assignee badge note: issue #24 still shows Copilot as an assignee from
+  the failed launch 6 — vestigial, no live session behind it.
+- All Copilot trigger paths exhausted from the orchestrator side:
+  issue assignment x5 (fresh issues #21/#22/#23/#24 + one re-assignment),
+  PR-first endpoint x1 (401), @copilot mention x1 (silent). Owner-side
+  settings (model policy / usage budgets at
+  github.com/settings/copilot/features) or the external-chat fallback
+  are the only remaining routes to an A2 verdict.
