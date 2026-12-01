@@ -3,6 +3,8 @@
 //! Everything here is implemented from the specifications and validated
 //! against official test vectors:
 //! - SHA-256 / SHA-1 / MD5 (FIPS 180-4, RFC 1321)
+//! - SHA-224 (FIPS 180-4 §6.3.2, RFC 3874) — shares the SHA-256 compression
+//!   core; used for the trojan password hash
 //! - BLAKE2s (RFC 7693) — unkeyed hash + native keyed MAC
 //! - X25519 (RFC 7748) — Montgomery-ladder DH, constant-time checklist documented
 //! - HMAC-SHA256 (RFC 4231) and HMAC-SHA1
@@ -32,84 +34,139 @@
 // ---------------------------------------------------------------------------
 
 pub mod sha256 {
-    const K: [u32; 64] = [
-        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
-        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
-        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
-        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
-        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
-        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
-        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
-        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
-        0xc67178f2,
+    /// SHA-256 initial digest value (FIPS 180-4 §6.2.2).
+    const IV: [u32; 8] = [
+        0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
+        0x5be0cd19,
     ];
 
     pub fn digest(data: &[u8]) -> [u8; 32] {
-        let mut h: [u32; 8] = [
-            0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-            0x5be0cd19,
-        ];
-        // padded message
-        let mut msg = data.to_vec();
-        let bitlen = (data.len() as u64) * 8;
-        msg.push(0x80);
-        while msg.len() % 64 != 56 {
-            msg.push(0);
-        }
-        msg.extend_from_slice(&bitlen.to_be_bytes());
-
-        for block in msg.chunks(64) {
-            let mut w = [0u32; 64];
-            for i in 0..16 {
-                w[i] = u32::from_be_bytes([
-                    block[4 * i],
-                    block[4 * i + 1],
-                    block[4 * i + 2],
-                    block[4 * i + 3],
-                ]);
-            }
-            for i in 16..64 {
-                let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
-                let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
-                w[i] = w[i - 16]
-                    .wrapping_add(s0)
-                    .wrapping_add(w[i - 7])
-                    .wrapping_add(s1);
-            }
-            let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
-                (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
-            for i in 0..64 {
-                let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
-                let ch = (e & f) ^ ((!e) & g);
-                let t1 = hh
-                    .wrapping_add(s1)
-                    .wrapping_add(ch)
-                    .wrapping_add(K[i])
-                    .wrapping_add(w[i]);
-                let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
-                let maj = (a & b) ^ (a & c) ^ (b & c);
-                let t2 = s0.wrapping_add(maj);
-                hh = g;
-                g = f;
-                f = e;
-                e = d.wrapping_add(t1);
-                d = c;
-                c = b;
-                b = a;
-                a = t1.wrapping_add(t2);
-            }
-            h[0] = h[0].wrapping_add(a);
-            h[1] = h[1].wrapping_add(b);
-            h[2] = h[2].wrapping_add(c);
-            h[3] = h[3].wrapping_add(d);
-            h[4] = h[4].wrapping_add(e);
-            h[5] = h[5].wrapping_add(f);
-            h[6] = h[6].wrapping_add(g);
-            h[7] = h[7].wrapping_add(hh);
-        }
+        let h = super::digest_iv(IV, data);
         let mut out = [0u8; 32];
         for i in 0..8 {
+            out[4 * i..4 * i + 4].copy_from_slice(&h[i].to_be_bytes());
+        }
+        out
+    }
+
+    pub fn hex(data: &[u8]) -> String {
+        crate::to_hex(&digest(data))
+    }
+}
+
+// ---------------------------------------------------------------------------
+// SHA-2 compression core — shared by sha256 and sha224 (FIPS 180-4 §6.2)
+// ---------------------------------------------------------------------------
+
+/// The FIPS 180-4 §4.2.3 round constants. SHA-224 (RFC 3874) uses the exact
+/// same message schedule / compression function as SHA-256; only the initial
+/// digest value and the output truncation differ.
+const K: [u32; 64] = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+    0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+    0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+    0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+    0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+    0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+    0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+    0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+    0xc67178f2,
+];
+
+/// One SHA-256 compression step over a single 64-byte `block` — the 64-round
+/// loop plus the feed-forward add into `h` (FIPS 180-4 §6.2.2 step 4). The
+/// math is unchanged from the pre-refactor inline implementation.
+fn compress(mut h: [u32; 8], block: &[u8]) -> [u32; 8] {
+    let mut w = [0u32; 64];
+    for i in 0..16 {
+        w[i] = u32::from_be_bytes([
+            block[4 * i],
+            block[4 * i + 1],
+            block[4 * i + 2],
+            block[4 * i + 3],
+        ]);
+    }
+    for i in 16..64 {
+        let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+        let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+        w[i] = w[i - 16]
+            .wrapping_add(s0)
+            .wrapping_add(w[i - 7])
+            .wrapping_add(s1);
+    }
+    let (mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut hh) =
+        (h[0], h[1], h[2], h[3], h[4], h[5], h[6], h[7]);
+    for i in 0..64 {
+        let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+        let ch = (e & f) ^ ((!e) & g);
+        let t1 = hh
+            .wrapping_add(s1)
+            .wrapping_add(ch)
+            .wrapping_add(K[i])
+            .wrapping_add(w[i]);
+        let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+        let maj = (a & b) ^ (a & c) ^ (b & c);
+        let t2 = s0.wrapping_add(maj);
+        hh = g;
+        g = f;
+        f = e;
+        e = d.wrapping_add(t1);
+        d = c;
+        c = b;
+        b = a;
+        a = t1.wrapping_add(t2);
+    }
+    h[0] = h[0].wrapping_add(a);
+    h[1] = h[1].wrapping_add(b);
+    h[2] = h[2].wrapping_add(c);
+    h[3] = h[3].wrapping_add(d);
+    h[4] = h[4].wrapping_add(e);
+    h[5] = h[5].wrapping_add(f);
+    h[6] = h[6].wrapping_add(g);
+    h[7] = h[7].wrapping_add(hh);
+    h
+}
+
+/// Merkle–Damgård padding (FIPS 180-4 §5.1.1): append 0x80, zero-fill until
+/// the length is ≡ 56 (mod 64), then append the 8-byte big-endian bit length.
+fn padded(data: &[u8]) -> Vec<u8> {
+    let mut msg = data.to_vec();
+    let bitlen = (data.len() as u64) * 8;
+    msg.push(0x80);
+    while msg.len() % 64 != 56 {
+        msg.push(0);
+    }
+    msg.extend_from_slice(&bitlen.to_be_bytes());
+    msg
+}
+
+/// Pad `data`, run the compression core over every 64-byte block starting
+/// from `iv`, and return the final chaining value.
+fn digest_iv(iv: [u32; 8], data: &[u8]) -> [u32; 8] {
+    let mut h = iv;
+    for block in padded(data).chunks(64) {
+        h = compress(h, block);
+    }
+    h
+}
+
+// ---------------------------------------------------------------------------
+// SHA-224 (FIPS 180-4 §6.3.2 / RFC 3874) — SHA-256 compression with the
+// SHA-224 IV, digest truncated to 28 bytes. Used for the trojan password hash.
+// ---------------------------------------------------------------------------
+
+pub mod sha224 {
+    /// SHA-224 initial digest value (FIPS 180-4 §6.3.2 / RFC 3874).
+    const IV: [u32; 8] = [
+        0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, 0xffc00b31, 0x68581511, 0x64f98fa7,
+        0xbefa4fa4,
+    ];
+
+    pub fn digest(data: &[u8]) -> [u8; 28] {
+        let h = super::digest_iv(IV, data);
+        let mut out = [0u8; 28];
+        for i in 0..7 {
             out[4 * i..4 * i + 4].copy_from_slice(&h[i].to_be_bytes());
         }
         out
@@ -1959,6 +2016,77 @@ pub mod rsa {
         assert_eq!(
             sha256::hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        );
+    }
+
+    // SHA-224 vectors verified against an INDEPENDENT reference
+    // implementation (Python 3 hashlib.sha224) and the RFC 3874 published
+    // test vectors (#1: "abc", #2: "abcdbcde...nopq").
+    #[test]
+    fn sha224_vectors() {
+        assert_eq!(
+            sha224::hex(b""),
+            "d14a028c2a3a2bc9476102bb288234c415a2b01f828ea62ac5b3e42f"
+        );
+        // RFC 3874 Test Vector #1
+        assert_eq!(
+            sha224::hex(b"abc"),
+            "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7"
+        );
+        // RFC 3874 Test Vector #2 (two-block message)
+        assert_eq!(
+            sha224::hex(b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+            "75388b16512776cc5dba5da1fd890150b0c6455cb4f58b1952522525"
+        );
+        // padding boundary: 55-byte message -> length field lands at 56 (mod 64)
+        assert_eq!(
+            sha224::hex(&[b'a'; 55]),
+            "fb0bd626a70c28541dfa781bb5cc4d7d7f56622a58f01a0b1ddd646f"
+        );
+        // 56-byte message -> padding crosses into a second block
+        assert_eq!(
+            sha224::hex(&[b'a'; 56]),
+            "d40854fc9caf172067136f2e29e1380b14626bf6f0dd06779f820dcd"
+        );
+        assert_eq!(
+            sha224::hex(&[b'a'; 64]),
+            "a88cd5cde6d6fe9136a4e58b49167461ea95d388ca2bdb7afdc3cbf4"
+        );
+        // the consumer this hash was added for (trojan password hash)
+        assert_eq!(
+            sha224::hex(b"holonet-trojan-password"),
+            "9050a31b5e632cdeb72319d8478cc9baabf91288188f501b35b23276"
+        );
+    }
+
+    #[test]
+    fn sha224_hex_lowercase() {
+        let h = sha224::hex(b"holonet-trojan-password");
+        assert_eq!(h.len(), 56);
+        assert!(h
+            .bytes()
+            .all(|b| (b'0'..=b'9').contains(&b) || (b'a'..=b'f').contains(&b)));
+        assert_eq!(h, h.to_lowercase());
+    }
+
+    #[test]
+    fn sha256_regression_after_refactor() {
+        // The shared compression core (digest_iv/compress/padded) must
+        // reproduce the pre-refactor SHA-256 results; the sha256_vectors
+        // test above stays as the full vector set.
+        assert_eq!(
+            sha256::hex(b""),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+        assert_eq!(
+            sha256::hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+        // 56-byte message: padding crosses into a second block (verified vs
+        // Python hashlib)
+        assert_eq!(
+            sha256::hex(&[b'a'; 56]),
+            "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a"
         );
     }
 

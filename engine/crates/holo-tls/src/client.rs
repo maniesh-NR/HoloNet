@@ -1379,14 +1379,25 @@ impl<'a> Hs<'a> {
         let ms = schedule::master_secret(&hs_secret, &schedule::TRANSCRIPT_HASH_EMPTY);
         let (c_ap, s_ap) = schedule::application_secrets(&ms, &th_post_server_finished);
 
+        let sock = self.stream.take().expect("stream lives until ClientConn");
+        // Each half owns its own socket descriptor (`TcpStream::try_clone`
+        // duplicates the underlying fd — the split-safety seam, see
+        // [`ClientConn::split_rw`]).
+        let sock_r = sock.try_clone().map_err(ClientError::Io)?;
         Ok(ClientConn {
-            stream: self.stream.take().expect("stream lives until ClientConn"),
+            rx: RxSide {
+                sock: sock_r,
+                rkeys: ReadKeys::derive(aead, &s_ap), // §5.3: seq resets with keys
+                rx_buf: Vec::new(),
+                eof: false,
+                aead,
+            },
+            tx: TxSide {
+                sock,
+                wkeys: WriteKeys::derive(aead, &c_ap), // §5.3: seq resets with keys
+                aead,
+            },
             suite,
-            aead,
-            wkeys: WriteKeys::derive(aead, &c_ap), // §5.3: seq resets with keys
-            rkeys: ReadKeys::derive(aead, &s_ap),
-            rx_buf: Vec::new(),
-            eof: false,
         })
     }
 }
@@ -1491,18 +1502,48 @@ impl Client {
 // ClientConn — the established application-data connection
 // ===========================================================================
 
-/// An established TLS 1.3 connection: application-data read/write over the
-/// same `TcpStream`, protected records with the negotiated cipher suite.
+/// Read half of the established connection: the server→client direction.
+/// Owns ITS OWN socket descriptor and the read-side key state (the
+/// server→client record sequence number, §5.3) — exactly one direction per
+/// half, which is what makes [`ClientConn::split_rw`] safe.
 #[derive(Debug)]
-pub struct ClientConn {
-    stream: TcpStream,
-    suite: u16,
-    aead: AeadAlg,
-    wkeys: WriteKeys,
+struct RxSide {
+    sock: TcpStream,
     rkeys: ReadKeys,
     /// Leftover plaintext from a partially consumed app-data record.
     rx_buf: Vec<u8>,
     eof: bool,
+    aead: AeadAlg,
+}
+
+/// Write half of the established connection: the client→server direction.
+/// Owns ITS OWN socket descriptor and the write-side key state (the
+/// client→server record sequence number, §5.3).
+#[derive(Debug)]
+struct TxSide {
+    sock: TcpStream,
+    wkeys: WriteKeys,
+    aead: AeadAlg,
+}
+
+/// An established TLS 1.3 connection: application-data read/write over the
+/// same `TcpStream`, protected records with the negotiated cipher suite.
+///
+/// The per-direction state already lives in two private halves ([`RxSide`]
+/// / [`TxSide`]): the client→server record sequence number lives in the
+/// write half's `WriteKeys`, the server→client sequence in the read half's
+/// `ReadKeys` (RFC 8446 §5.3: sequence numbers are per direction and reset
+/// whenever that direction's keys change).  Splitting is therefore SAFE:
+/// [`ClientConn::split_rw`] gives each half one direction's keys and its
+/// own socket descriptor — `TcpStream::try_clone` duplicates the
+/// underlying fd, exactly like the holo-ss tunnel's `ClientConn::split_rw`
+/// house pattern — so two threads can relay in opposite directions without
+/// ever racing on shared cipher state.
+#[derive(Debug)]
+pub struct ClientConn {
+    rx: RxSide,
+    tx: TxSide,
+    suite: u16,
 }
 
 impl ClientConn {
@@ -1516,27 +1557,93 @@ impl ClientConn {
     /// sent, mirroring `std::io::Write::write` semantics).  Returns the
     /// number of plaintext bytes sent.
     pub fn write(&mut self, data: &[u8]) -> Result<usize, ClientError> {
-        if data.is_empty() {
-            // Zero-length ApplicationData is legal cover traffic (§5.1 line
-            // 4360) but an empty write is a no-op here.
-            return Ok(0);
-        }
-        let take = data.len().min(MAX_APP_CONTENT);
-        let wire = seal_record(
-            self.aead,
-            &mut self.wkeys,
-            ContentType::ApplicationData,
-            &data[..take],
-        )?;
-        self.stream.write_all(&wire).map_err(ClientError::Io)?;
-        self.stream.flush().map_err(ClientError::Io)?;
-        Ok(take)
+        self.tx.write(data)
     }
 
     /// Receive application data into `buf`.  Returns 0 on EOF (peer
     /// close_notify or clean TCP close).  Each call serves buffered plaintext
     /// first, then opens ONE protected record.
     pub fn read(&mut self, buf: &mut [u8]) -> Result<usize, ClientError> {
+        // The unsplit connection keeps the pre-split behavior EXACTLY: the
+        // read loop answers app-phase protocol errors with a best-effort
+        // fatal alert sealed under the WRITE half's keys.
+        self.rx.read(buf, Some(&mut self.tx))
+    }
+
+    /// Send a warning-level close_notify (§6.1: "Each party MUST send a
+    /// 'close_notify' alert before closing its write side of the
+    /// connection.") and half-close the write side.
+    pub fn send_close_notify(&mut self) -> Result<(), ClientError> {
+        self.tx.send_close_notify()
+    }
+
+    /// Split into independent read/write halves for two-thread relaying —
+    /// the holo-ss `ClientConn::split_rw` house pattern.  The write half
+    /// owns the client→server crypto (its `WriteKeys` sequence); the read
+    /// half owns the server→client crypto (its `ReadKeys` sequence).  Each
+    /// half keeps its own socket descriptor — `TcpStream::try_clone` shares
+    /// the underlying fd, and §5.3 keeps the two record sequence numbers
+    /// independent — so the two threads never race on shared cipher state.
+    ///
+    /// Consumes the boxed connection (`Box<Self>`: drivers hold the
+    /// established connection behind a box).  The READ half receives the
+    /// CLONED socket; the write half keeps the original.  If the fd clone
+    /// fails (fd exhaustion), the read half falls back to a DEGENERATE
+    /// stand-in socket (bind 127.0.0.1:0 → connect → clone — holo-ss's
+    /// fallback pattern; zero read timeout so its reads fail fast instead
+    /// of blocking) while the write half keeps the original, still valid,
+    /// socket.  If even the stand-in pair cannot be created, this panics,
+    /// exactly like holo-ss's "ss: cannot split conn".
+    pub fn split_rw(self: Box<Self>) -> (ClientReadHalf, ClientWriteHalf) {
+        let ClientConn { rx, tx, suite: _ } = *self;
+        let sock_r = match rx.sock.try_clone() {
+            Ok(s) => s,
+            Err(_) => {
+                // Degenerate but honest (the holo-ss house pattern): fall
+                // back to a stand-in half rather than failing the split.
+                let stand_in = std::net::TcpListener::bind("127.0.0.1:0")
+                    .and_then(|l| l.local_addr())
+                    .and_then(TcpStream::connect);
+                match stand_in {
+                    Ok(s) => {
+                        let s2 = s.try_clone().expect("tls: split fallback clone");
+                        // A stand-in can never carry peer data: fail fast
+                        // (WouldBlock) instead of blocking forever.
+                        s.set_read_timeout(Some(std::time::Duration::ZERO)).ok();
+                        s2.set_read_timeout(Some(std::time::Duration::ZERO)).ok();
+                        s2
+                    }
+                    Err(_) => panic!("tls: cannot split conn"),
+                }
+            }
+        };
+        let rx = RxSide {
+            sock: sock_r,
+            rkeys: rx.rkeys,
+            rx_buf: rx.rx_buf,
+            eof: rx.eof,
+            aead: rx.aead,
+        };
+        (ClientReadHalf(rx), ClientWriteHalf(tx))
+    }
+}
+
+impl RxSide {
+    /// The app-data read loop, moved VERBATIM from the pre-split
+    /// `ClientConn::read`: serves buffered plaintext first, then opens ONE
+    /// protected record per pass; peer close_notify / clean TCP close is
+    /// `Ok(0)` with `eof` latched.
+    ///
+    /// `alert` is the best-effort fatal-alert sender — the WRITE half's
+    /// keys.  The unsplit [`ClientConn`] passes `Some` (exact pre-split
+    /// semantics); a SPLIT read half passes `None` — it owns no write keys
+    /// and cannot answer an error with an encrypted alert (the same
+    /// limitation every split TLS connection has).
+    fn read(
+        &mut self,
+        buf: &mut [u8],
+        mut alert: Option<&mut TxSide>,
+    ) -> Result<usize, ClientError> {
         if buf.is_empty() {
             return Ok(0);
         }
@@ -1561,7 +1668,9 @@ impl ClientConn {
                         return Ok(0);
                     }
                     if !matches!(e, ClientError::ServerAlert { .. }) {
-                        self.fail_alert(&e);
+                        if let Some(tx) = alert.take() {
+                            tx.fail_alert(&e);
+                        }
                     }
                     return Err(e);
                 }
@@ -1571,19 +1680,19 @@ impl ClientConn {
 
     fn next_app_record(&mut self) -> Result<(), ClientError> {
         let mut hdr = [0u8; 5];
-        self.stream.read_exact(&mut hdr).map_err(ClientError::Io)?;
+        self.sock.read_exact(&mut hdr).map_err(ClientError::Io)?;
         let len = u16::from_be_bytes([hdr[3], hdr[4]]) as usize;
         match hdr[0] {
             20 => {
                 let mut payload = vec![0u8; len];
-                self.stream.read_exact(&mut payload).map_err(ClientError::Io)?;
+                self.sock.read_exact(&mut payload).map_err(ClientError::Io)?;
                 if payload != [0x01] {
                     return Err(ClientError::MalformedChangeCipherSpec);
                 }
             }
             21 => {
                 let mut payload = vec![0u8; len];
-                self.stream.read_exact(&mut payload).map_err(ClientError::Io)?;
+                self.sock.read_exact(&mut payload).map_err(ClientError::Io)?;
                 if payload.len() == 2
                     && payload[0] == AlertLevel::Warning.as_u8()
                     && payload[1] == AlertDescription::CloseNotify.as_u8()
@@ -1606,7 +1715,7 @@ impl ClientConn {
                 // protected, §5.2); read the payload for stream sanity, then
                 // abort with the right distinct error.
                 let mut payload = vec![0u8; len];
-                self.stream.read_exact(&mut payload).map_err(ClientError::Io)?;
+                self.sock.read_exact(&mut payload).map_err(ClientError::Io)?;
                 let t = payload.first().copied().unwrap_or(0);
                 return Err(match t {
                     4 | 5 | 13 | 24 => ClientError::UnsupportedHandshake(t),
@@ -1619,7 +1728,7 @@ impl ClientConn {
             23 => {
                 record::decode_ciphertext_header(&hdr)?;
                 let mut payload = vec![0u8; len];
-                self.stream.read_exact(&mut payload).map_err(ClientError::Io)?;
+                self.sock.read_exact(&mut payload).map_err(ClientError::Io)?;
                 let (ct, content) = open_record(self.aead, &mut self.rkeys, &hdr, &payload)?;
                 match ct {
                     ContentType::ApplicationData => {
@@ -1664,32 +1773,142 @@ impl ClientConn {
         }
         Ok(())
     }
+}
+
+impl TxSide {
+    /// Send application data — one protected record per call, fragmented at
+    /// the §5.4 TLSInnerPlaintext bound; call again until all bytes are
+    /// sent, mirroring `std::io::Write::write` semantics.  (Moved VERBATIM
+    /// from the pre-split `ClientConn::write`.)
+    fn write(&mut self, data: &[u8]) -> Result<usize, ClientError> {
+        if data.is_empty() {
+            // Zero-length ApplicationData is legal cover traffic (§5.1 line
+            // 4360) but an empty write is a no-op here.
+            return Ok(0);
+        }
+        let take = data.len().min(MAX_APP_CONTENT);
+        let wire = seal_record(
+            self.aead,
+            &mut self.wkeys,
+            ContentType::ApplicationData,
+            &data[..take],
+        )?;
+        self.sock.write_all(&wire).map_err(ClientError::Io)?;
+        self.sock.flush().map_err(ClientError::Io)?;
+        Ok(take)
+    }
 
     /// Best-effort fatal alert for app-phase aborts (encrypted with the
     /// current application write keys — §6: alerts other than closures are
-    /// fatal).
+    /// fatal).  (Moved VERBATIM from the pre-split `ClientConn`.)
     fn fail_alert(&mut self, e: &ClientError) {
         let Some(desc) = e.alert() else { return };
         let payload = vec![AlertLevel::Fatal.as_u8(), desc.as_u8()];
         if let Ok(wire) = seal_record(self.aead, &mut self.wkeys, ContentType::Alert, &payload) {
-            let _ = self.stream.write_all(&wire);
-            let _ = self.stream.flush();
+            let _ = self.sock.write_all(&wire);
+            let _ = self.sock.flush();
         }
     }
 
     /// Send a warning-level close_notify (§6.1: "Each party MUST send a
     /// 'close_notify' alert before closing its write side of the
-    /// connection.") and half-close the write side.
-    pub fn send_close_notify(&mut self) -> Result<(), ClientError> {
+    /// connection.") and half-close the write side.  (Moved VERBATIM from
+    /// the pre-split `ClientConn`.)
+    fn send_close_notify(&mut self) -> Result<(), ClientError> {
         let payload = vec![
             AlertLevel::Warning.as_u8(),
             AlertDescription::CloseNotify.as_u8(),
         ];
         let wire = seal_record(self.aead, &mut self.wkeys, ContentType::Alert, &payload)?;
-        self.stream.write_all(&wire).map_err(ClientError::Io)?;
-        self.stream.flush().map_err(ClientError::Io)?;
-        self.stream.shutdown(Shutdown::Write).ok();
+        self.sock.write_all(&wire).map_err(ClientError::Io)?;
+        self.sock.flush().map_err(ClientError::Io)?;
+        self.sock.shutdown(Shutdown::Write).ok();
         Ok(())
+    }
+}
+
+// ===========================================================================
+// Split halves — two-thread relaying (the holo-ss house pattern)
+// ===========================================================================
+
+/// Compile-time proof that both halves are `Send`: a relaying driver moves
+/// each half into its own thread (the runtime mirror is the
+/// `split_halves_are_send` test).
+const _: () = {
+    const fn assert_send<T: Send>() {}
+    assert_send::<ClientReadHalf>();
+    assert_send::<ClientWriteHalf>();
+};
+
+/// Map a [`ClientError`] from a split half onto [`std::io::Error`]: socket
+/// errors pass through VERBATIM (their `ErrorKind` — `TimedOut`,
+/// `ConnectionReset`, ... — is the caller's best signal); a peer alert
+/// becomes `ErrorKind::ConnectionAborted` with the alert description in
+/// the message (the `tls: client: ...` Display names it); every other
+/// protocol failure (codec / AEAD / unexpected message) is likewise a
+/// connection abort carrying its stage-specific message.  A CLEAN close
+/// never reaches this mapping — the read loop already turned
+/// close_notify / TCP EOF into `Ok(0)`, mirroring the pre-split
+/// `ClientConn::read`.
+fn client_error_to_io(e: ClientError) -> std::io::Error {
+    match e {
+        ClientError::Io(io) => io,
+        other => std::io::Error::new(std::io::ErrorKind::ConnectionAborted, other.to_string()),
+    }
+}
+
+/// The READ half of a [`ClientConn`] split with [`ClientConn::split_rw`]:
+/// owns the server→client keys (its own record sequence number, §5.3) and
+/// its own socket descriptor, so it can be moved to a dedicated reader
+/// thread (`Send` — compile-time proof above).
+///
+/// Implements [`std::io::Read`] with the SAME plaintext semantics as the
+/// pre-split [`ClientConn::read`]: buffered plaintext is served first,
+/// then ONE protected record is opened per pass; a clean close (peer
+/// close_notify or TCP EOF) is `Ok(0)`.  Errors map through
+/// [`client_error_to_io`].  One honest consequence of the split: a read
+/// half owns no WRITE keys, so it cannot send the best-effort fatal alert
+/// the unsplit connection answers protocol errors with.
+#[derive(Debug)]
+pub struct ClientReadHalf(RxSide);
+
+impl Read for ClientReadHalf {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.0.read(buf, None).map_err(client_error_to_io)
+    }
+}
+
+/// The WRITE half of a [`ClientConn`] split with [`ClientConn::split_rw`]:
+/// owns the client→server keys (its own record sequence number, §5.3) and
+/// its own socket descriptor, so it can be moved to a dedicated writer
+/// thread (`Send` — compile-time proof above).
+///
+/// Implements [`std::io::Write`] with the SAME record-fragmentation
+/// semantics as the pre-split [`ClientConn::write`]: `write` accepts up to
+/// ONE record's worth of plaintext (the §5.4 bound), seals and flushes it,
+/// and returns the number of plaintext bytes accepted — call again until
+/// all bytes are sent.  `flush` delegates to the socket (every record is
+/// already flushed by `write`).
+#[derive(Debug)]
+pub struct ClientWriteHalf(TxSide);
+
+impl Write for ClientWriteHalf {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.write(buf).map_err(client_error_to_io)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.0.sock.flush()
+    }
+}
+
+impl ClientWriteHalf {
+    /// Send a warning-level close_notify (§6.1: "Each party MUST send a
+    /// 'close_notify' alert before closing its write side of the
+    /// connection.") and half-close the write side — the split mirror of
+    /// [`ClientConn::send_close_notify`].
+    pub fn send_close_notify(&mut self) -> Result<(), ClientError> {
+        self.0.send_close_notify()
     }
 }
 
@@ -2222,5 +2441,184 @@ mod tests {
         // failure as a hard abort rather than falling back.  The injected
         // pool intentionally has no refill path — there is no silent
         // degradation seam anywhere in this module.
+    }
+
+    // ---- 14. split_rw: echo roundtrips through the two halves -------------
+
+    #[test]
+    fn split_rw_echo_roundtrip() {
+        let server = LoopbackServer::bind().unwrap();
+        let (addr, join) = spawn(server, None);
+        let conn = client_connect(addr, &cfg_for("localhost"), None, false)
+            .expect("full handshake must succeed");
+        let (mut rh, mut wh) = Box::new(conn).split_rw();
+        // Three roundtrips with different payloads: write_all through the
+        // write half; the spawned server's echo loop (`ServerEchoSession::
+        // read_app` → `write_app`) answers; collect through the read half.
+        for msg in [b"alpha".as_slice(), b"beta-2".as_slice(), b"gamma-3".as_slice()] {
+            wh.write_all(msg).expect("write half write_all");
+            let mut got = Vec::new();
+            let mut buf = [0u8; 512];
+            while got.len() < msg.len() {
+                let n = rh.read(&mut buf).expect("read half read");
+                assert!(n > 0, "unexpected EOF mid-echo");
+                got.extend_from_slice(&buf[..n]);
+            }
+            assert_eq!(&got, msg);
+        }
+        wh.send_close_notify().expect("close_notify");
+        join.join().unwrap().expect("server echo loop clean");
+    }
+
+    // ---- 15. split_rw: 300 KB stream, multi-record both directions --------
+
+    #[test]
+    fn split_rw_large_stream() {
+        let server = LoopbackServer::bind().unwrap();
+        let (addr, join) = spawn(server, None);
+        let conn = client_connect(addr, &cfg_for("localhost"), None, false).expect("handshake");
+        let (mut rh, mut wh) = Box::new(conn).split_rw();
+        // 300 KB deterministic payload — far beyond MAX_APP_CONTENT, so BOTH
+        // directions fragment across many protected records.
+        let payload: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+        // Strict write→read alternation keeps at most one record in flight
+        // per direction (no kernel-buffer deadlock on loopback); `wh.write`
+        // accepts one record's worth at a time (the §5.4 bound).
+        let mut sent = 0usize;
+        let mut got: Vec<u8> = Vec::with_capacity(payload.len());
+        let mut buf = vec![0u8; MAX_APP_CONTENT];
+        while sent < payload.len() || got.len() < payload.len() {
+            if sent < payload.len() {
+                let n = wh.write(&payload[sent..]).expect("write half accepts one record");
+                assert!(n > 0, "write half must accept >0 bytes");
+                sent += n;
+            }
+            if got.len() < payload.len() {
+                let n = rh.read(&mut buf).expect("read half serves one record");
+                assert!(n > 0, "unexpected EOF mid-stream");
+                got.extend_from_slice(&buf[..n]);
+            }
+        }
+        assert_eq!(got, payload);
+        wh.send_close_notify().expect("close_notify");
+        join.join().unwrap().expect("server clean");
+    }
+
+    // ---- 16. split_rw: clean EOF on the read half --------------------------
+
+    #[test]
+    fn split_rw_read_eof_after_server_close() {
+        let server = LoopbackServer::bind().unwrap();
+        let (addr, join) = spawn(server, None);
+        let conn = client_connect(addr, &cfg_for("localhost"), None, false).expect("handshake");
+        let (mut rh, mut wh) = Box::new(conn).split_rw();
+        // One live roundtrip first.
+        let msg = b"pre-close echo";
+        wh.write_all(msg).expect("write half write_all");
+        let mut buf = [0u8; 64];
+        let mut got = Vec::new();
+        while got.len() < msg.len() {
+            let n = rh.read(&mut buf).expect("read half read");
+            assert!(n > 0);
+            got.extend_from_slice(&buf[..n]);
+        }
+        assert_eq!(&got, &msg[..]);
+        // Drive the server to close cleanly: `echo_until_closed` (running on
+        // the spawned thread) observes OUR close_notify and answers with its
+        // own (§6.1) before returning Ok.
+        wh.send_close_notify().expect("close_notify");
+        join.join().unwrap().expect("server closed cleanly");
+        // The read half must now report the clean close as Ok(0) — NOT an
+        // error (the pre-split `ClientConn::read` semantics, mirrored).
+        let n = rh.read(&mut buf).expect("clean close is Ok(0), not an error");
+        assert_eq!(n, 0, "peer close_notify → clean EOF");
+        // And the clean EOF is STICKY on subsequent reads.
+        let n = rh.read(&mut buf).expect("EOF is sticky");
+        assert_eq!(n, 0);
+    }
+
+    // ---- 17. split_rw: the write half's close_notify observed by the peer --
+
+    #[test]
+    fn split_rw_write_half_close_notify() {
+        // Server session driven INLINE (not via the `spawn` echo helper) so
+        // the test can observe the close on the server side.
+        let server = LoopbackServer::bind().unwrap();
+        let addr = server.local_addr().unwrap();
+        let srv = std::thread::spawn(move || server.serve_one());
+        let conn = client_connect(addr, &cfg_for("localhost"), None, false).expect("handshake");
+        let (mut rh, mut wh) = Box::new(conn).split_rw();
+        let mut session = srv.join().unwrap().expect("server handshake");
+
+        // The write half's close_notify reaches the server as a clean close.
+        wh.send_close_notify().expect("close_notify");
+        let item = session.read_app().expect("server observes the client close");
+        assert!(
+            matches!(item, crate::server::AppItem::CloseNotify),
+            "server must observe close_notify, not application data"
+        );
+
+        // HONESTY: after send_close_notify the write side is shut down
+        // (`Shutdown::Write`), so a subsequent write fails at the socket.
+        // On Linux this surfaces as BrokenPipe (EPIPE); ConnectionAborted is
+        // the other kind a shut-down TCP write side reports on some hosts.
+        let err = wh
+            .write(b"after close")
+            .expect_err("write after send_close_notify MUST fail — write side is shut down");
+        assert!(
+            matches!(
+                err.kind(),
+                std::io::ErrorKind::BrokenPipe | std::io::ErrorKind::ConnectionAborted
+            ),
+            "got: {err}"
+        );
+        // The read half is untouched by the write-side close (it owns its
+        // own descriptor and key state): a zero-length read is a clean no-op.
+        let n = rh
+            .read(&mut [])
+            .expect("read half unaffected by the write-half close");
+        assert_eq!(n, 0);
+    }
+
+    // ---- 18. split halves are Send (moved across threads) ------------------
+
+    #[test]
+    fn split_halves_are_send() {
+        let server = LoopbackServer::bind().unwrap();
+        let (addr, join) = spawn(server, None);
+        let conn = client_connect(addr, &cfg_for("localhost"), None, false).expect("handshake");
+        let (mut rh, mut wh) = Box::new(conn).split_rw();
+
+        // One live roundtrip in the main thread first.
+        wh.write_all(b"send-check").expect("write half");
+        let mut buf = [0u8; 64];
+        let mut got = Vec::new();
+        while got.len() < b"send-check".len() {
+            let n = rh.read(&mut buf).expect("read half");
+            assert!(n > 0);
+            got.extend_from_slice(&buf[..n]);
+        }
+        assert_eq!(&got, b"send-check");
+
+        // Clean close so the spawned server exits deterministically: its
+        // close_notify is flushed BEFORE the join returns.
+        wh.send_close_notify().expect("close_notify");
+        join.join().unwrap().expect("server clean");
+
+        // THE SEND PROOF: each half moves into its own thread and performs a
+        // trivial operation.  This compiles only if both halves are Send.
+        let reader = std::thread::spawn(move || {
+            let mut b = [0u8; 1];
+            // Post-close: the server's close_notify (flushed before the join
+            // above) is read here → a clean Ok(0).
+            rh.read(&mut b).map(|_| ()).map_err(|e| e.kind())
+        });
+        let writer = std::thread::spawn(move || {
+            // Zero-length write: the documented no-op (no record sealed, the
+            // write sequence number stays untouched).
+            wh.write(&[]).map(|_| ()).map_err(|e| e.kind())
+        });
+        assert_eq!(reader.join().unwrap(), Ok(()));
+        assert_eq!(writer.join().unwrap(), Ok(()));
     }
 }

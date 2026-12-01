@@ -304,7 +304,7 @@ bignum/RSA~~ ALL DONE run 10.
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 93838e1 - backup: run 12 closure: batches 1+2 CI-VERIFIED 45886693866 @ da7aa42 6/6, ledger 194/193/193 reconciled; D-0037; MSRV LazyLock fix; CI-gap fix (holo-tls step); cron chain 549467->550825 (maniesh-NR, 2026-11-26)
 ### Commit: da7aa42 - backup: run 12 stage 2c: CI gap fix — holo-tls tests were NOT in the workflow's per-package list (compiled but never run; caught by ledger reconciliation); added Tests (holo-tls) step; workspace 194/0/3 loc (maniesh-NR, 2026-11-26)
 ### Commit: 0ff442d - backup: run 12 stage 2b: MSRV fix — LazyLock(1.80)->OnceLock across holo-tls server+rfc8448 accessors, unused E static removed; 1.77.2 canary red->fix; workspace 194/0/3 lock v3 (maniesh-NR, 2026-11-26)
-### Commit: b8e37b3 - backup: run 12 stage 2: S2 batch 2 lead takeover: fixed flight double-wrap + server transcript + Debug; holo-tls 63T e2e loopback (3 suites, HRR, rejections); 194/0/3 lock v3 --allow-untracked (maniesh-NR, 2026-11-26)
 ```

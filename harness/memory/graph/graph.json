@@ -1768,6 +1768,46 @@
     "engine/crates/holo-tls/src/client.rs",
     "engine/crates/holo-tls/src/server.rs"
    ]
+  },
+  {
+   "id": "SES-2026-12-02",
+   "type": "session",
+   "label": "S2 driver deliverable (trojan over holo-tls into session.connect) via parallel agents",
+   "status": "recorded",
+   "summary": "Cron-fired 18:00 UTC session (job 550825; chain 549467->550825). CVE poll: cve_id still null. Ritual: reconcile 93838e1 MATCH, toolchain 8th reinstall (cargo 1.100.1), baseline 194/0/3 pre-change, lock v3. Stage 1 (wave 1, 2 agents): holo-crypto sha224 (shared SHA-256 core, RFC 3874 IV, vectors hashlib-verified BEFORE transcription; lead caught its own 6/8-wrong memory-recall IV via a hashlib compress gate), holo-config trojan pin param (64-hex fail-closed at import), holo-tls ClientConn::split_rw (RxSide/TxSide refactor, per-direction key state, holo-ss fallback pattern, Send proofs) + loopback_cert_der made pub for downstream pins. Merged: 205/0/3, lock v3, zero new warnings. Stage 2: holo-trojan crate + holo-engine session.connect wiring + named e2e (import->connect->tunnel->echo->stats).",
+   "refs": [
+    "harness/memory/sessions/2026-12-02-s2-driver.md"
+   ]
+  },
+  {
+   "id": "T-sha224-fips",
+   "type": "test",
+   "label": "holo-crypto sha224 suite",
+   "status": "passing",
+   "summary": "sha224 suite — 3 tests: RFC 3874 TV#1/#2 + empty + 55/56/64-byte padding boundaries + trojan-style password, all hashlib-verified; sha256 regression through the shared core",
+   "refs": [
+    "engine/crates/holo-crypto/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-links-trojan-pin",
+   "type": "test",
+   "label": "holo-config trojan pin import suite",
+   "status": "passing",
+   "summary": "trojan pin import suite — 3 tests: uppercase normalized to lowercase, 63-char/non-hex fail-closed at import, absent pin valid at import (connect enforces)",
+   "refs": [
+    "engine/crates/holo-config/src/links.rs"
+   ]
+  },
+  {
+   "id": "T-tls-split-rw",
+   "type": "test",
+   "label": "holo-tls ClientConn::split_rw suite",
+   "status": "passing",
+   "summary": "ClientConn::split_rw suite — 5 tests: echo roundtrip over loopback, 300 KB large stream (multi-record both directions), read EOF after server close_notify, write-half close_notify, halves are Send",
+   "refs": [
+    "engine/crates/holo-tls/src/client.rs"
+   ]
   }
  ],
  "edges": [
@@ -2507,6 +2547,36 @@
    "src": "holo-tls",
    "rel": "tested_by",
    "dst": "T-tls-handshake-e2e",
+   "note": ""
+  },
+  {
+   "src": "holo-crypto",
+   "rel": "tested_by",
+   "dst": "T-sha224-fips",
+   "note": ""
+  },
+  {
+   "src": "holo-config",
+   "rel": "tested_by",
+   "dst": "T-links-trojan-pin",
+   "note": ""
+  },
+  {
+   "src": "holo-tls",
+   "rel": "tested_by",
+   "dst": "T-tls-split-rw",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-12-02",
+   "rel": "implements",
+   "dst": "S2",
+   "note": "the DRIVER deliverable (binding condition 1) + supporting sha224/pin/split"
+  },
+  {
+   "src": "SES-2026-12-02",
+   "rel": "part_of",
+   "dst": "S2",
    "note": ""
   }
  ]

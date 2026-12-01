@@ -248,6 +248,20 @@ fn parse_trojan(rest: &str) -> Result<P, String> {
     if let Some(sni) = qget(&query, "sni") {
         params.insert("sni".into(), sni);
     }
+    if let Some(pin) = qget(&query, "pin") {
+        // SPKI pin for holo-tls: normalize to lowercase hex and validate at
+        // import time — a malformed pin must fail the import (fail closed),
+        // never surface later as a silently-broken profile. A MISSING pin is
+        // valid here: holo-tls requires the pin and reports its honest error
+        // at connect time; the importer just carries the data.
+        let pin = pin.trim().to_ascii_lowercase();
+        if pin.len() != 64 || !pin.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(
+                "links/trojan: pin must be 64 hex chars (SHA-256 of the server SPKI)".into(),
+            );
+        }
+        params.insert("pin".into(), pin);
+    }
     if let Some(t) = qget(&query, "type") {
         params.insert("network".into(), t);
     }
@@ -382,6 +396,35 @@ mod tests {
             .unwrap();
         assert_eq!(ps[0].driver, "hysteria2");
         assert_eq!(get_or_empty(&ps[0].params, "obfs"), "salamander");
+    }
+
+    #[test]
+    fn trojan_pin_accepted_and_normalized() {
+        // uppercase hex on the wire must import as the lowercased value
+        let pin = "ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789";
+        let link = format!("trojan://s3cret@example.com:443?pin={}#tj", pin);
+        let ps = parse_line(&link).unwrap();
+        assert_eq!(ps[0].driver, "trojan");
+        assert_eq!(get_or_empty(&ps[0].params, "pin"), pin.to_ascii_lowercase());
+    }
+
+    #[test]
+    fn trojan_pin_rejected_when_malformed() {
+        let expected = "links/trojan: pin must be 64 hex chars (SHA-256 of the server SPKI)";
+        // 63 hex chars — one digit short
+        let link = "trojan://s3cret@example.com:443?pin=ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF012345678#tj";
+        assert_eq!(parse_line(link).unwrap_err(), expected);
+        // right length, but not hex
+        let link = "trojan://s3cret@example.com:443?pin=zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz#tj";
+        assert_eq!(parse_line(link).unwrap_err(), expected);
+    }
+
+    #[test]
+    fn trojan_without_pin_imports() {
+        // absent pin is VALID at import; holo-tls enforces it at connect time
+        let ps = parse_line("trojan://s3cret@example.com:443?sni=cdn.example.com#tj").unwrap();
+        assert_eq!(ps[0].driver, "trojan");
+        assert!(ps[0].params.get("pin").is_none());
     }
 
     #[test]

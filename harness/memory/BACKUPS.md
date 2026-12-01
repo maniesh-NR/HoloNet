@@ -51,3 +51,4 @@ UTC time | prev-commit | run summary
 2026-11-26T19:44:19Z | prev=b8e37b3 | run 12 stage 2b: MSRV fix — LazyLock(1.80)->OnceLock across holo-tls server+rfc8448 accessors, unused E static removed; 1.77.2 canary red->fix; workspace 194/0/3 lock v3
 2026-11-26T19:51:01Z | prev=0ff442d | run 12 stage 2c: CI gap fix — holo-tls tests were NOT in the workflow's per-package list (compiled but never run; caught by ledger reconciliation); added Tests (holo-tls) step; workspace 194/0/3 loc
 2026-11-26T19:58:25Z | prev=da7aa42 | run 12 closure: batches 1+2 CI-VERIFIED 45886693866 @ da7aa42 6/6, ledger 194/193/193 reconciled; D-0037; MSRV LazyLock fix; CI-gap fix (holo-tls step); cron chain 549467->550825
+2026-12-01T18:36:07Z | prev=93838e1 | run 13 stage 1: sha224 (RFC3874, hashlib-verified) + trojan pin param + holo-tls split_rw; 205/0/3 lock v3; SES-2026-12-02 + 3 T-nodes --allow-untracked

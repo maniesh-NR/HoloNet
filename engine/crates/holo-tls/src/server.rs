@@ -106,7 +106,16 @@ static LOOPBACK_RSA_N: OnceLock<Vec<u8>> = OnceLock::new();
 /// Decoded fixture RSA private exponent (TEST-ONLY material).
 static LOOPBACK_RSA_D: OnceLock<Vec<u8>> = OnceLock::new();
 
-pub(crate) fn loopback_cert_der() -> &'static [u8] {
+/// The shipped loopback test identity's certificate DER (the RSA-2048
+/// fixture above).
+///
+/// PUBLIC for downstream driver crates: the holo-trojan / holo-engine test
+/// suites compute the SPKI pin for the loopback server from THIS fixture
+/// certificate via `crate::spki::spki_pin_sha256` — the same pin the
+/// crate's own e2e tests use (the client special-cases nothing; a caller
+/// supplies the pin and hostname exactly as for any pinned server).
+/// TEST-ONLY identity material, like the fixture private exponent below.
+pub fn loopback_cert_der() -> &'static [u8] {
     LOOPBACK_CERT_DER.get_or_init(|| unhex(LOOPBACK_CERT_DER_HEX))
 }
 pub(crate) fn loopback_rsa_n() -> &'static [u8] {
