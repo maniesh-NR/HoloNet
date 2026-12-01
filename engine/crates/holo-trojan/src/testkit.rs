@@ -29,7 +29,7 @@
 
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpStream};
-use std::time::Duration;
+
 
 use holo_tls::server::{loopback_cert_der, AppItem, LoopbackServer, ServerEchoSession};
 
@@ -184,80 +184,41 @@ fn handle_conn(mut sess: ServerEchoSession, valid_hash: &str, upstream_port: Opt
         }
     }
 
-    // 5. relay — a SINGLE-threaded alternating pump (the honest-reference-
-    //    peer limitation, stated plainly: `ServerEchoSession` has no split
-    //    API — one record-layer state machine — and a production trojan
-    //    server pumps both directions concurrently on split halves, which
-    //    this peer cannot). One turn:
-    //
-    //      a. read ONE client record (read_app) and forward it upstream;
-    //      b. drain the upstream's reply with a SHORT idle budget (the
-    //         upstream socket has a 20 ms read timeout; the drain stops
-    //         after 25 consecutive idle polls — 500 ms — and returns to (a),
-    //         because a half-duplex upstream may legitimately wait for more
-    //         client input before its next byte);
-    //
-    //    The relay ENDS when the upstream closes its side (Ok(0): by then
-    //    everything it wrote has been relayed) or when the client stalls
-    //    (read_app surfaces the 10 s socket timeout as an error). Either
-    //    way the session is dropped — the honest close, never a hang.
-    upstream.set_read_timeout(Some(Duration::from_millis(20))).ok();
-    let mut buf = vec![0u8; 16 * 1024];
-    let mut idle: u32 = 0;
-    loop {
-        match sess.read_app() {
-            Ok(AppItem::Data(d)) => {
-                if upstream.write_all(&d).is_err() {
-                    return;
-                }
+    // 5. relay — TWO per-direction threads on the server's split halves
+    //    (the production trojan shape; `ServerEchoSession::split_rw` owns
+    //    one TLS direction per half, so no state is shared and neither
+    //    thread can starve the other). Each direction runs until its
+    //    source closes or errors — the session is NEVER dropped
+    //    mid-stream. (The bounded-budget alternating pump this replaces
+    //    dropped the session before the echo was fully forwarded on slow
+    //    Windows runners — CI 46730657320/46731977612/46733180334: the
+    //    client saw ConnectionReset with an incomplete echo.)
+    let (mut srv_r, mut srv_w) = sess.split_rw();
+    let mut up_w = match upstream.try_clone() {
+        Ok(s) => s,
+        Err(_) => return,
+    };
+    let up = std::thread::spawn(move || {
+        // client → upstream; ends on client close/timeout, then
+        // half-closes the upstream write side so the echo drains
+        let mut b = vec![0u8; 16 * 1024];
+        while let Ok(n) = srv_r.read(&mut b) {
+            if n == 0 || up_w.write_all(&b[..n]).is_err() {
+                break;
             }
-            Ok(AppItem::CloseNotify) => {
-                // the client closed its write side: half-close the upstream
-                // write side (the honest relay semantics), then drain
-                // whatever the upstream still sends back
-                let _ = upstream.shutdown(Shutdown::Write);
-                loop {
-                    match upstream.read(&mut buf) {
-                        Ok(0) => return, // upstream done: everything relayed
-                        Ok(n) => {
-                            if sess.write_app(&buf[..n]).is_err() {
-                                return;
-                            }
-                            idle = 0;
-                        }
-                        Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                            idle += 1;
-                            if idle > 25 {
-                                return; // client half-closed, upstream idle — done
-                            }
-                        }
-                        Err(_) => return,
-                    }
-                }
-            }
-            Err(_) => return, // client stalled (10 s timeout) / TLS trouble — close
         }
-        // drain the upstream reply so far (bounded idle budget)
-        idle = 0;
-        loop {
-            match upstream.read(&mut buf) {
-                Ok(0) => return, // upstream closed its side — relay complete
-                Ok(n) => {
-                    if sess.write_app(&buf[..n]).is_err() {
-                        return;
-                    }
-                    idle = 0;
-                }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
-                    idle += 1;
-                    if idle > 25 {
-                        break; // upstream quiet — go back to the client side
-                    }
-                }
-                Err(_) => return,
-            }
+        let _ = up_w.shutdown(Shutdown::Write);
+    });
+    // upstream → client (runs on the connection thread; the upstream has
+    // NO read timeout — it terminates when the echo loop closes its side,
+    // which the thread above triggers via the half-close)
+    let mut b = vec![0u8; 16 * 1024];
+    while let Ok(n) = upstream.read(&mut b) {
+        if n == 0 || srv_w.write_all(&b[..n]).is_err() {
+            break;
         }
     }
+    let _ = up.join();
 }
 
 /// Incremental request-header parser (structural only — the auth comparison
