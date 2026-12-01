@@ -184,7 +184,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
 ## Recent Progress & Git Activity
 
 ```text
-### Commit: 509c7e2 - backup: run 13 closure: driver LIVE on main 217/0/3 lock v3; gate records 0005-0008 verbatim chain-verified; branch CI fix f790e9f; fork=owner decision; cron 550825->replacement --allow-untracked (maniesh-NR, 2026-12-01)
-### Commit: 91db369 - backup: run 13 stage 1: sha224 (RFC3874, hashlib-verified) + trojan pin param + holo-tls split_rw; 205/0/3 lock v3; SES-2026-12-02 + 3 T-nodes --allow-untracked (maniesh-NR, 2026-12-01)
-### Commit: 20eed03 - backup: FAILED 2026-12-01T18:36:07Z (push did not land) (maniesh-NR, 2026-12-01)
+### Commit: 76450cf - Two-direction testkit relay pump + take the branch's server split halves (S2->S3 gate-reviewed code) (maniesh-NR, 2026-12-01)
+### Commit: e54841b - Windows close semantics on the split path: tolerate post-data ConnectionReset as end-of-stream (maniesh-NR, 2026-12-01)
+### Commit: c4d0ef5 - Fix windows CI: keep the split write half alive until the echo is consumed (maniesh-NR, 2026-12-01)
 ```
