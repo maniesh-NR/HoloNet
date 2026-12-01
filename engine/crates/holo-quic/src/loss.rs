@@ -170,6 +170,15 @@ impl SpaceState {
 pub struct AckOutcome {
     pub newly_acked: Vec<SentPacket>,
     pub newly_lost: Vec<SentPacket>,
+    /// The RTT sample taken by this ACK, when one was (the caller's
+    /// congestion-control seam; None when no sample was taken).
+    pub rtt_sample_ms: Option<u64>,
+    /// Total CRYPTO + STREAM bytes newly acknowledged by this ACK —
+    /// computed BEFORE the per-packet ranges are drained into the
+    /// retransmit-only-unacked ledger, so the caller's congestion
+    /// control sees the real byte count (the drained `newly_acked`
+    /// entries carry empty ranges).
+    pub acked_bytes: u64,
 }
 
 /// Per-connection loss-recovery state (RFC 9002 A). One instance per
@@ -273,6 +282,16 @@ impl LossEngine {
         let mut largest_newly_acked: Option<(u64, u64, bool)> = None;
         for &pn in acked_pns {
             if let Some(mut sent) = self.spaces[i].sent.remove(&pn) {
+                outcome.acked_bytes += sent
+                    .crypto_ranges
+                    .iter()
+                    .map(|r| r.1 - r.0)
+                    .sum::<u64>();
+                outcome.acked_bytes += sent
+                    .stream_ranges
+                    .iter()
+                    .map(|r| r.1 - r.0)
+                    .sum::<u64>();
                 for r in sent.crypto_ranges.drain(..) {
                     self.acked_crypto.insert(r);
                 }
@@ -299,6 +318,7 @@ impl LossEngine {
         if let Some((_, time_sent, ack_eliciting)) = largest_newly_acked {
             if ack_eliciting && includes_ack_eliciting {
                 self.update_rtt(space, now_ms - time_sent, ack_delay_ms, now_ms);
+                outcome.rtt_sample_ms = Some(now_ms.saturating_sub(time_sent));
             }
         }
         outcome.newly_lost = self.detect_and_remove_lost(space, now_ms);

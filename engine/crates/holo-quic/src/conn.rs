@@ -413,7 +413,22 @@ pub struct RelayConn {
     /// ApplicationData NEW-data byte window (`None` = IW10 packets; the
     /// holo-engine driver feeds CUBIC's cwnd here, wall-clock driven).
     appdata_window_bytes: Option<u64>,
+    /// Congestion-event accumulators since the last
+    /// `take_congestion_events` (the driver's CUBIC seam: newly acked
+    /// bytes, the freshest RTT sample, and loss-event count).
+    cong_bytes_acked: u64,
+    cong_rtt_sample_ms: Option<u64>,
+    cong_losses: u32,
     script: RelayScript,
+}
+
+/// One polling interval's worth of congestion feedback for the driver's
+/// CUBIC (holo-net) instance.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct CongestionEvents {
+    pub bytes_acked: u64,
+    pub rtt_sample_ms: Option<u64>,
+    pub loss_events: u32,
 }
 
 impl RelayConn {
@@ -457,6 +472,9 @@ impl RelayConn {
             fin_pns: Vec::new(),
             fin_acked: false,
             appdata_window_bytes: None,
+            cong_bytes_acked: 0,
+            cong_rtt_sample_ms: None,
+            cong_losses: 0,
             script,
         };
         // The client's Initial CRYPTO flight (scripted size, derived
@@ -510,6 +528,9 @@ impl RelayConn {
             fin_pns: Vec::new(),
             fin_acked: false,
             appdata_window_bytes: None,
+            cong_bytes_acked: 0,
+            cong_rtt_sample_ms: None,
+            cong_losses: 0,
             script: cfg.script,
         }
     }
@@ -560,6 +581,24 @@ impl RelayConn {
     /// (convergence checks in the harness; window bookkeeping here).
     pub fn unacked_in_flight(&self, space: PnSpace) -> usize {
         self.engine.unacked_in_flight(space)
+    }
+
+    /// The connection's smoothed RTT (ms), for driver diagnostics.
+    pub fn smoothed_rtt_ms(&self) -> u64 {
+        self.engine.smoothed_rtt_ms()
+    }
+
+
+
+    /// Drain the congestion feedback accumulated since the last call
+    /// (the driver feeds CUBIC with it: `on_ack` per byte batch, `on_loss`
+    /// per loss event, then re-arms the byte window from `cwnd()`).
+    pub fn take_congestion_events(&mut self) -> CongestionEvents {
+        CongestionEvents {
+            bytes_acked: std::mem::take(&mut self.cong_bytes_acked),
+            rtt_sample_ms: self.cong_rtt_sample_ms.take(),
+            loss_events: std::mem::take(&mut self.cong_losses),
+        }
     }
 
     /// Ingest one datagram (fail-closed discard on any parse/protection
@@ -617,6 +656,15 @@ impl RelayConn {
                             frame.ack_delay_us / 1000,
                             now_ms,
                         );
+                        // Congestion feedback for the driver's CUBIC seam.
+                        // (acked_bytes is computed pre-drain in the
+                        // engine — the outcome's packets carry empty
+                        // ranges by then.)
+                        self.cong_bytes_acked += outcome.acked_bytes;
+                        if outcome.rtt_sample_ms.is_some() {
+                            self.cong_rtt_sample_ms = outcome.rtt_sample_ms;
+                        }
+                        self.cong_losses += outcome.newly_lost.len() as u32;
                         if !outcome.newly_lost.is_empty() {
                             self.queue_retransmit(parsed.space, &outcome.newly_lost);
                         }
@@ -993,6 +1041,37 @@ impl RelayConn {
                 out.push(packet);
                 if !carried_retransmit && !carried_new && !probe && !carried_fin {
                     break;
+                }
+            }
+            // ACK-only datagram: when this space has an ACK pending but
+            // no data could be built (the congestion window is closed, or
+            // nothing is queued), the ACK still has to LEAVE — piggyback-
+            // only ACKs deadlock against the peer's own window (the peer
+            // needs our ACK to free its in-flight cap; we need the peer's
+            // ACK to reopen ours). ACK frames are not ack-eliciting (RFC
+            // 9000 §B: an ACK-only packet does not elicit an ACK), which
+            // is exactly the right shape here.
+            if ack_to_send {
+                let mut payload: Vec<u8> = Vec::new();
+                self.encode_ack(space, &mut payload);
+                if !payload.is_empty() {
+                    let (dcid, scid) = self.addressing(space);
+                    let largest_acked = self.engine.largest_acked(space);
+                    let packet = {
+                        let keys = self.send_keys[idx].as_mut().expect("checked above");
+                        build_packet(
+                            keys,
+                            largest_acked,
+                            long,
+                            Self::packet_type(space),
+                            &dcid,
+                            &scid,
+                            &[],
+                            &payload,
+                        )
+                    };
+                    out.push(packet);
+                    ack_to_send = false;
                 }
             }
             self.pending_ack[idx] = ack_to_send;

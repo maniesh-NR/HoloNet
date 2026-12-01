@@ -852,3 +852,192 @@ fn memory_stays_bounded_under_trojan_tls_relay() {
     let _ = c.request("session.disconnect", "{}").unwrap();
     let _ = std::fs::remove_dir_all(dir);
 }
+
+// ---------------------------------------------------------------------------
+// S3 layer 7 — the QUIC relay profile through session.connect over REAL
+// loopback UDP (docs/S3-LAYER7-TEST-PLAN.md). The profile is added via
+// the programmatic Params -> Profile registry path (share-link
+// importers are S4); everything else runs the full engine chain.
+// ---------------------------------------------------------------------------
+
+fn setup_quic_socks(
+    secret_hex: &str,
+    echo: u16,
+    name: &str,
+) -> (String, IpcClient, std::path::PathBuf) {
+    let mut secret = [0u8; 32];
+    secret.copy_from_slice(&holo_util::hex::decode(secret_hex).unwrap());
+    let relay_port = holo_engine::quic_driver::QuicRelayEchoServer::spawn_detached(secret)
+        .unwrap()
+        .port();
+    let (addr, token, engine, dir) = spawn_engine();
+    let mut c = IpcClient::connect(&addr, &token).unwrap();
+    // Programmatic import (the Params -> Profile registry path).
+    let profile = holo_config::Profile::new("quic", "127.0.0.1", relay_port).with_name(name);
+    let mut profile = profile;
+    profile
+        .params
+        .insert("secret".to_string(), secret_hex.to_string());
+    engine.store.add_profile(profile).unwrap();
+    c.request(
+        "settings.set",
+        "{\"values\":{\"proxy_listen\":\"127.0.0.1:0\"}}",
+    )
+    .unwrap();
+    let list = c.request("profiles.list", "{}").unwrap();
+    let id_start = list.find("\"id\":\"").unwrap() + 6;
+    let id = list[id_start..].split('"').next().unwrap().to_string();
+    let st = c
+        .request("session.connect", &format!("{{\"profileId\":\"{}\"}}", id))
+        .unwrap();
+    assert!(
+        st.contains("\"state\":\"connected\""),
+        "quic session.connect state: {st}"
+    );
+    assert!(st.contains(name), "profile echoed: {st}");
+    let stats0 = c.request("stats.get", "{}").unwrap();
+    let socks = stats0
+        .split("\"socks\":\"")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap()
+        .to_string();
+    (socks, c, dir)
+}
+
+#[test]
+fn full_chain_ipc_socks_quic_upstream() {
+    let echo = spawn_echo();
+    let (socks, mut c, dir) = setup_quic_socks(&"11".repeat(32), echo, "QuicRelay");
+
+    // full chain: SOCKS5 -> QUIC relay (real loopback UDP) -> echo
+    let mut conn = socks_connect(&socks, &format!("127.0.0.1:{echo}"));
+    let payload: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    conn.write_all(&payload).unwrap();
+    conn.flush().unwrap();
+    let back = read_n(&mut conn, payload.len());
+    assert_eq!(back.len(), payload.len(), "echo length");
+    assert_eq!(back, payload, "echo content");
+    drop(conn);
+    let stats1 = c.request("stats.get", "{}").unwrap();
+    assert!(stats1.contains("connections"), "stats present: {stats1}");
+    c.request("session.disconnect", "{}").unwrap();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn quic_connect_refuses_profiles_without_secret() {
+    let (addr, token, engine, dir) = spawn_engine();
+    let profile = holo_config::Profile::new("quic", "127.0.0.1", 4444).with_name("QuicNoSecret");
+    engine.store.add_profile(profile).unwrap();
+    let mut c = IpcClient::connect(&addr, &token).unwrap();
+    c.request(
+        "settings.set",
+        "{\"values\":{\"proxy_listen\":\"127.0.0.1:0\"}}",
+    )
+    .unwrap();
+    let list = c.request("profiles.list", "{}").unwrap();
+    let id_start = list.find("\"id\":\"").unwrap() + 6;
+    let id = list[id_start..].split('"').next().unwrap().to_string();
+    let resp = c
+        .request("session.connect", &format!("{{\"profileId\":\"{}\"}}", id))
+        .expect("rpc transport ok");
+    assert!(resp.contains("\"error\""), "rpc error expected: {resp}");
+    assert!(resp.contains("no secret"), "error: {resp}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn performance_throughput_quic_relay_loopback() {
+    let echo = spawn_echo();
+    let (socks, mut c, dir) = setup_quic_socks(&"22".repeat(32), echo, "QuicPerf");
+
+    let mut conn = socks_connect(&socks, &format!("127.0.0.1:{echo}"));
+    let total = 8 * 1024 * 1024; // 8 MB through the full QUIC relay chain
+    let start = std::time::Instant::now();
+    let chunk = vec![0xB7u8; 64 * 1024];
+    let wconn = conn.try_clone().unwrap();
+    let writer = std::thread::spawn(move || {
+        let mut w = wconn;
+        for _ in 0..(total / chunk.len()) {
+            if w.write_all(&chunk).is_err() {
+                break;
+            }
+        }
+        let _ = w.flush();
+    });
+    let mut received = 0usize;
+    let mut buf = vec![0u8; 64 * 1024];
+    while received < total {
+        let n = conn.read(&mut buf).expect("quic perf read");
+        if n == 0 {
+            break;
+        }
+        received += n;
+    }
+    let elapsed = start.elapsed();
+    let _ = writer.join();
+    let mbps = (received as f64 / 1024.0 / 1024.0) / elapsed.as_secs_f64();
+    assert!(received == total, "only {received}/{total} bytes echoed");
+    // Same floor calibration as the trojan/TLS path (docs/
+    // S3-LAYER7-TEST-PLAN.md): debug-build, order-of-magnitude collapse
+    // detector, tolerates runner variance.
+    assert!(
+        mbps > 0.1,
+        "quic relay throughput too low: {mbps:.1} MB/s in {elapsed:?}"
+    );
+    eprintln!("perf(quic): {received} bytes in {elapsed:?} = {mbps:.1} MB/s");
+    drop(conn);
+    let _ = c.request("session.disconnect", "{}").unwrap();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn memory_stays_bounded_under_quic_relay() {
+    let echo = spawn_echo();
+    let (socks, mut c, dir) = setup_quic_socks(&"33".repeat(32), echo, "QuicMem");
+
+    let rss_before = read_self_rss_kb();
+
+    let mut conn = socks_connect(&socks, &format!("127.0.0.1:{echo}"));
+    let total = 64 * 1024 * 1024; // 64 MB through the full QUIC relay chain
+    let chunk = vec![0x5Au8; 16 * 1024];
+    let wconn = conn.try_clone().unwrap();
+    let writer = std::thread::spawn(move || {
+        let mut w = wconn;
+        for _ in 0..(total / chunk.len()) {
+            if w.write_all(&chunk).is_err() {
+                break;
+            }
+        }
+        let _ = w.flush();
+    });
+    let mut received = 0usize;
+    let mut buf = vec![0u8; 16 * 1024];
+    while received < total {
+        let n = conn.read(&mut buf).expect("quic mem read");
+        if n == 0 {
+            break;
+        }
+        received += n;
+    }
+    let _ = writer.join();
+    assert_eq!(received, total);
+    std::thread::sleep(std::time::Duration::from_millis(200));
+    let rss_after = read_self_rss_kb();
+    let growth = rss_after.saturating_sub(rss_before);
+    eprintln!(
+        "mem(quic): rss {rss_before} \u{2192} {rss_after} KB (+{growth} KB) over 64MB relayed"
+    );
+    // The D-0015 8 MB ceiling (docs/S3-LAYER7-TEST-PLAN.md).
+    assert!(
+        growth < 8 * 1024,
+        "quic relay RSS grew {growth} KB \u{2014} pooling/regression failure"
+    );
+    drop(conn);
+    let _ = c.request("session.disconnect", "{}").unwrap();
+    let _ = std::fs::remove_dir_all(dir);
+}

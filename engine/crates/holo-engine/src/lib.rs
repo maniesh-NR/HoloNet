@@ -282,6 +282,7 @@ impl Engine {
         let dialer: Arc<dyn holo_proto::Dialer> = match profile.driver.as_str() {
             "shadowsocks" => self.ss_dialer(profile)?,
             "trojan" => self.trojan_dialer(profile)?,
+            "quic" => self.quic_dialer(profile)?,
             other => {
                 return Err(format!(
                     "holonet/{other}: data plane is a milestone (v0.4+; docs/RESTORE.md) — live now: shadowsocks, trojan"
@@ -358,6 +359,36 @@ impl Engine {
         // reachability probe at connect time is the full pinned TLS
         // handshake itself (probe()) — "connected" means the tunnel endpoint
         // authenticated, not just that a port answered
+        dialer.probe()?;
+        Ok(Arc::new(dialer))
+    }
+
+    /// QUIC relay profile (S3 layer 7, holo-quic client-relay profile
+    /// over real UDP): params `secret` (hex, exactly 64 hex chars =
+    /// 32 bytes — the PSK that derives the Handshake/1-RTT protection
+    /// secrets and the profile server SCID; fail-closed otherwise).
+    fn quic_dialer(self: &Arc<Self>, profile: &Profile) -> Result<Arc<dyn holo_proto::Dialer>, String> {
+        let secret_hex = profile
+            .params
+            .get("secret")
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                "quic: profile has no secret — the client-relay profile is PSK-based, fail-closed; provide a 32-byte secret (64 hex chars)".to_string()
+            })?;
+        if secret_hex.len() != 64 || !secret_hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(format!(
+                "quic: secret must be exactly 64 hex chars (32 bytes), got {} chars",
+                secret_hex.len()
+            ));
+        }
+        let secret = holo_util::hex::decode(secret_hex)
+            .map_err(|e| format!("quic: secret hex decode: {e}"))?;
+        let mut secret_arr = [0u8; 32];
+        secret_arr.copy_from_slice(&secret);
+        let server = format!("{}:{}", profile.server, profile.port);
+        let dialer = quic_driver::QuicDialer::new(&server, secret_arr);
+        // The reachability probe is the full relay handshake itself
+        // (probe()) — "connected" means the relay authenticated.
         dialer.probe()?;
         Ok(Arc::new(dialer))
     }
@@ -440,6 +471,8 @@ fn state_json(st: &EngineState) -> String {
 // ---------------------------------------------------------------------------
 // IPC server
 // ---------------------------------------------------------------------------
+
+pub mod quic_driver;
 
 pub fn serve_ipc(
     engine: Arc<Engine>,
