@@ -1774,7 +1774,7 @@
    "type": "session",
    "label": "S2 driver deliverable (trojan over holo-tls into session.connect) via parallel agents",
    "status": "recorded",
-   "summary": "Cron-fired 18:00 UTC session (job 550825; chain 549467->550825). CVE poll: cve_id still null. Ritual: reconcile 93838e1 MATCH, toolchain 8th reinstall (cargo 1.100.1), baseline 194/0/3 pre-change, lock v3. Stage 1 (wave 1, 2 agents): holo-crypto sha224 (shared SHA-256 core, RFC 3874 IV, vectors hashlib-verified BEFORE transcription; lead caught its own 6/8-wrong memory-recall IV via a hashlib compress gate), holo-config trojan pin param (64-hex fail-closed at import), holo-tls ClientConn::split_rw (RxSide/TxSide refactor, per-direction key state, holo-ss fallback pattern, Send proofs) + loopback_cert_der made pub for downstream pins. Merged: 205/0/3, lock v3, zero new warnings. Stage 2: holo-trojan crate + holo-engine session.connect wiring + named e2e (import->connect->tunnel->echo->stats).",
+   "summary": "Cron-fired 18:00 UTC session (job 550825). CVE poll null. Stage 1 (wave 1, 2 agents): holo-crypto sha224 (RFC 3874 IV, hashlib-verified vectors; lead's own memory-recall IV caught wrong 6/8 by a hashlib gate), links.rs trojan pin (64-hex fail-closed), holo-tls ClientConn::split_rw + loopback_cert_der pub. 205/0/3, backup 91db369, CI 46716745505 green. Stage 2: agent 3 built holo-trojan (10 tests incl. upstream port-LAST request vectors after the lead's framing ruling: RFC 1928 minus RSV per trojan-gfw protocol.md, D-0014 interop); THEN the pre-push PR inspection discovered the whole parallel branch campaign (PRs #2-#4, #17-#20, #25; runs 13-26 journals; D-0038..D-0041 on the branch): R-05 interop DONE there, the S2 driver delivered there, gate 0005 BLOCK -> remediation -> 0006/0007 BLOCK -> 0008 PROCEED (S2->S3 transition authority RESTORED), S3 layers 1-7 landed legitimately after it, gate 0009 prompts staged pending CI. Branch CI was RED (layer-7 delivery): root-caused from job logs as parallel RSS/throughput measurement pollution (SS +70192KB with trojan+QUIC concurrent; solo-green everywhere) + windows quic unit handshake timeouts; fixed on the branch as f790e9f (RELAY_BENCH serialization, assertions unchanged; 30s TEST handshake budget). On MAIN the session completed the driver deliverable self-consistently: holo-trojan crate + engine start_data_plane trojan arm (pin fail-closed, honest network milestone) + named e2e trojan_import_connect_tunnel_echo_stats + trojan_connect_refuses_profile_without_pin + testkit probe-survival fix (raw-TCP probe killed the accept loop) + probe regression + CI workflow step. 217/0/3 lock v3 --locked verified. Gate records 0005-0008 copied VERBATIM to main's verdicts dir; chain verified client-side (sha256 of each blob == next record's chain line, back to 0004). A first assembly attempt of fresh 0005/0006 records was DISCARDED before commit (would have duplicated the branch's records and mis-stated the gate outcome).",
    "refs": [
     "harness/memory/sessions/2026-12-02-s2-driver.md"
    ]
@@ -1807,6 +1807,86 @@
    "summary": "ClientConn::split_rw suite — 5 tests: echo roundtrip over loopback, 300 KB large stream (multi-record both directions), read EOF after server close_notify, write-half close_notify, halves are Send",
    "refs": [
     "engine/crates/holo-tls/src/client.rs"
+   ]
+  },
+  {
+   "id": "GATE-0005",
+   "type": "gate_record",
+   "label": "Gate 0005 (S2->S3): consensus BLOCK",
+   "status": "blocked",
+   "summary": "Four blind verdicts (A1 PWC; A2 Security Red BLOCK: 0x1302 offered-but-SHA-256, THREAT-MODEL SNI claim vs D-0033, testkit parser OOB; A3 BLOCK: crypto test tidy missing, trojan perf/RSS regressions missing, S3 acceptance not measurable, R-05 digest pinning; A4 BLOCK: ledger/graph coverage/RESTORE). Transition halted; remediation = the run-15 commit set on the branch line. Record: harness/adversarial/verdicts/0005-s2-to-s3-gate.md.",
+   "refs": [
+    "harness/adversarial/verdicts/GATE-s2-to-s3-gate.md"
+   ]
+  },
+  {
+   "id": "GATE-0006",
+   "type": "gate_record",
+   "label": "Gate 0006 (re-review round 1): BLOCK",
+   "status": "blocked",
+   "summary": "A2 PROCEED (external-LLM mechanism after 8 recorded Copilot launch failures), A3 PWC (conditions satisfied in-record), A4 BLOCK (run-15 ledger/CI verification gap + disclosure) -> BLOCK stands. Record: 0006-s2-to-s3-gate.md.",
+   "refs": [
+    "harness/adversarial/verdicts/GATE-s2-to-s3-gate.md"
+   ]
+  },
+  {
+   "id": "GATE-0007",
+   "type": "gate_record",
+   "label": "Gate 0007 (A4-only re-review): BLOCK",
+   "status": "blocked",
+   "summary": "A4 via the D-0038 external-LLM mechanism; process findings (chain attribution, BACKUPS line honesty wording) -> BLOCK; next A4-only re-review. Record: 0007-s2-to-s3-re-review.md.",
+   "refs": [
+    "harness/adversarial/verdicts/GATE-s2-to-s3-gate.md"
+   ]
+  },
+  {
+   "id": "GATE-0008",
+   "type": "gate_record",
+   "label": "Gate 0008 (A4-only re-review): PROCEED — S2->S3 transition authority RESTORED",
+   "status": "passed",
+   "summary": "All active reviewers non-BLOCK (A2 PROCEED, A3 PWC carried, A4 PROCEED). The S2->S3 gate is PASSED through records 0005->0008; S3 layers 1-7 landed after it on the branch line (legitimate). Record: 0008-s2-to-s3-re-review.md. Gate 0009 (S3->S4) prompts staged as DRAFT, convening requires green CI on the layer-7 delivery head (the f790e9f fix exists for this).",
+   "refs": [
+    "harness/adversarial/verdicts/GATE-s2-to-s3-gate.md"
+   ]
+  },
+  {
+   "id": "GAP-main-branch-fork",
+   "type": "gap",
+   "label": "main/branch fork: two S2-driver implementations; merge order is an owner decision",
+   "status": "open_owner",
+   "summary": "main carries this session's driver line (91db369 stage-1 sha224/split/pin + the holo-trojan crate + engine wiring + e2e, 217/0/3, CI-green pending the closure push) while the branch line (vibe/s2-trojan-driver-102b70 = exec-2026-12-01, PRs #2/#3/#4/#20/#25) carries the campaign's equivalent driver + R-05 interop + S3 layers 1-7 + gate records 0005-0008 + D-0038..D-0041 numbering. main's DECISIONS next-free number COLLIDES with the branch's D-0038..D-0041 — main recorded NO new D-* this run for that reason. The owner must choose the merge order (revert main's stage-1+2 and merge PRs #2->#4, or keep main's line and close/supersede the PRs, or a deliberate union); gate 0009 convening and any S4 work follow that decision. PR #25 (release/v0.3.2, HoloNet-SA-0002) rides the same decision.",
+   "refs": [
+    "harness/memory/sessions/2026-12-02-s2-driver.md"
+   ]
+  },
+  {
+   "id": "T-trojan-driver-main",
+   "type": "test",
+   "label": "holo-trojan holo-trojan suite on main",
+   "status": "passing",
+   "summary": "holo-trojan suite on main — 10 tests: password-hash vectors (hashlib-derived), byte-exact request vectors (upstream port-LAST order), target parse/rejects, honest UDP milestone, unresolvable-server error, loopback echo e2e, HRR-path e2e, probe-then-dial regression, wrong-password close, refused-upstream close",
+   "refs": [
+    "engine/crates/holo-trojan/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-trojan-engine-e2e",
+   "type": "test",
+   "label": "holo-engine engine trojan e2e",
+   "status": "passing",
+   "summary": "engine trojan e2e — 2 tests: trojan_import_connect_tunnel_echo_stats (the binding-condition-1 named chain) + trojan_connect_refuses_profile_without_pin (fail-closed identity)",
+   "refs": [
+    "engine/crates/holo-engine/tests/integration.rs"
+   ]
+  },
+  {
+   "id": "holo-trojan",
+   "type": "component",
+   "label": "holo-trojan — trojan client driver over holo-tls, S2 driver deliverable (main line)",
+   "status": "live",
+   "summary": "New crate (merged from agent 3 + probe-survival fix): password_hash (sha224 hex), build_request (upstream port-LAST framing), TrojanDialer (pinned TLS via holo-tls, honest UDP milestone), TrojanConn with split halves relay; shipped testkit LoopbackTrojanServer (probe-surviving accept loop). 10 tests. Engine wiring: start_data_plane trojan arm (pin fail-closed, honest network milestone).",
+   "refs": [
+    "engine/crates/holo-trojan/src/lib.rs"
    ]
   }
  ],
@@ -2578,6 +2658,36 @@
    "rel": "part_of",
    "dst": "S2",
    "note": ""
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "tested_by",
+   "dst": "T-trojan-driver-main",
+   "note": ""
+  },
+  {
+   "src": "holo-engine",
+   "rel": "tested_by",
+   "dst": "T-trojan-engine-e2e",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-12-02",
+   "rel": "cites",
+   "dst": "GATE-0008",
+   "note": "S2->S3 authority restored; records copied verbatim to main"
+  },
+  {
+   "src": "GAP-main-branch-fork",
+   "rel": "blocks",
+   "dst": "GATE-0008",
+   "note": "gate-0009 convening and S4 work wait on the owner's merge-order decision"
+  },
+  {
+   "src": "SES-2026-12-02",
+   "rel": "affects",
+   "dst": "GAP-main-branch-fork",
+   "note": "fork discovered and documented this session"
   }
  ]
 }

@@ -12,6 +12,7 @@ holo-proto = { path = "../holo-proto" }
 holo-ss = { path = "../holo-ss" }
 holo-socks = { path = "../holo-socks" }
 holo-theme = { path = "../holo-theme" }
+holo-trojan = { path = "../holo-trojan" }
 holo-util = { path = "../holo-util" }
 
 [dev-dependencies]

@@ -29,6 +29,15 @@ use holo_engine::{Engine, IpcClient};
 // test infrastructure
 // ---------------------------------------------------------------------------
 
+/// The resource-envelope tests (RSS ceilings + throughput floors) measure
+/// PROCESS-WIDE state (/proc/self/status RSS; wall-clock throughput) while
+/// cargo runs them as parallel threads of ONE binary. CI evidence on the
+/// s2-trojan-driver line (run 46673597526): concurrent relays polluted each
+/// other's measurements (SS +70192 KB with trojan+QUIC running alongside;
+/// solo runs all green). The bench lock serializes these measurements among
+/// themselves; assertions unchanged (measurement hygiene, not budgets).
+static RELAY_BENCH: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn spawn_echo() -> u16 {
     let ln = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = ln.local_addr().unwrap().port();
@@ -297,6 +306,7 @@ fn shaping_rate_limit_end_to_end() {
 
 #[test]
 fn performance_throughput_loopback() {
+    let _bench = RELAY_BENCH.lock().unwrap_or_else(|e| e.into_inner());
     let echo = spawn_echo();
     let ss = spawn_ss_server(holo_ss::Method::ChaCha20IetfPoly1305, "perf-pw", echo);
     let (addr, token, _engine, dir) = spawn_engine();
@@ -376,6 +386,7 @@ fn performance_throughput_loopback() {
 #[test]
 #[cfg(target_os = "linux")]
 fn memory_stays_bounded_under_sustained_relay() {
+    let _bench = RELAY_BENCH.lock().unwrap_or_else(|e| e.into_inner());
     let echo = spawn_echo();
     let ss = spawn_ss_server(holo_ss::Method::ChaCha20IetfPoly1305, "mem-pw", echo);
     let (addr, token, _engine, dir) = spawn_engine();
@@ -577,3 +588,138 @@ fn aes256gcm_profile_via_ipc_full_chain() {
 // keep unused-import lints happy for the BufReader helper used above
 #[allow(dead_code)]
 fn _touch(_r: &BufReader<TcpStream>) {}
+
+// ---------------------------------------------------------------------------
+// S2 driver deliverable (binding condition 1): the trojan data plane through
+// the full IPC chain — import → connect → tunnel → echo → stats. The peer
+// is holo-trojan::testkit::LoopbackTrojanServer (the shipped loopback TLS
+// test identity; see that crate's docs for the honest scope). The bench
+// lock keeps the resource-envelope measurements clean (see RELAY_BENCH).
+// ---------------------------------------------------------------------------
+
+#[test]
+fn trojan_import_connect_tunnel_echo_stats() {
+    let _bench = RELAY_BENCH.lock().unwrap_or_else(|e| e.into_inner());
+    let echo = spawn_echo();
+    let password = "trojan-e2e-pw";
+    let srv = holo_trojan::testkit::LoopbackTrojanServer::bind(&holo_trojan::password_hash(password))
+        .unwrap()
+        .with_upstream(echo);
+    srv.serve();
+    let tport = srv.local_addr().unwrap().port();
+
+    let (addr, token, _engine, dir) = spawn_engine();
+    let mut c = IpcClient::connect(&addr, &token).unwrap();
+
+    // import: a trojan:// share link carrying the SPKI pin of the test identity
+    let link = format!(
+        "trojan://{}@127.0.0.1:{}?sni=localhost&pin={}#TrojanE2E",
+        password,
+        tport,
+        srv.pin_hex()
+    );
+    let imp = c
+        .request(
+            "configs.import",
+            &format!("{{\"kind\":\"auto\",\"data\":\"{}\"}}", link),
+        )
+        .unwrap();
+    assert!(imp.contains("TrojanE2E"), "import: {imp}");
+    let list = c.request("profiles.list", "{}").unwrap();
+    let id = list[list.find("\"id\":\"").unwrap() + 6..]
+        .split('"')
+        .next()
+        .unwrap()
+        .to_string();
+
+    c.request(
+        "settings.set",
+        "{\"values\":{\"proxy_listen\":\"127.0.0.1:0\"}}",
+    )
+    .unwrap();
+
+    // connect: the data plane comes up on the TROJAN dialer
+    let st = c
+        .request("session.connect", &format!("{{\"profileId\":\"{}\"}}", id))
+        .unwrap();
+    assert!(st.contains("\"state\":\"connected\""), "state: {st}");
+
+    // tunnel + echo: local SOCKS → trojan header → pinned TLS → relay → echo
+    let stats0 = c.request("stats.get", "{}").unwrap();
+    let socks = stats0
+        .split("\"socks\":\"")
+        .nth(1)
+        .unwrap()
+        .split('"')
+        .next()
+        .unwrap()
+        .to_string();
+    assert!(socks.starts_with("127.0.0.1:"), "socks addr: {socks}");
+    let mut conn = socks_connect(&socks, &format!("127.0.0.1:{echo}"));
+    let payload: Vec<u8> = (0..64 * 1024u32).map(|i| (i % 251) as u8).collect();
+    conn.write_all(&payload).unwrap();
+    conn.flush().unwrap();
+    let back = read_n(&mut conn, payload.len());
+    assert_eq!(back.len(), payload.len(), "echo length");
+    assert_eq!(back, payload, "echo content");
+    drop(conn);
+
+    // stats counted the tunnel traffic
+    std::thread::sleep(std::time::Duration::from_millis(150));
+    let stats = c.request("stats.get", "{}").unwrap();
+    assert!(stats.contains("\"connections\":1"), "stats: {stats}");
+    let bi: u64 = stats
+        .split("\"bytesIn\":")
+        .nth(1)
+        .unwrap()
+        .split(',')
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert!(bi >= payload.len() as u64, "bytesIn {bi}");
+
+    // disconnect stops the data plane
+    let st = c.request("session.disconnect", "{}").unwrap();
+    assert!(st.contains("disconnected"), "{st}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn trojan_connect_refuses_profile_without_pin() {
+    // holo-tls identity is PIN-ONLY (no X.509 parser, no CA validation):
+    // a trojan profile without a pin must fail CLOSED at connect with the
+    // honest error — never dial, never "connect" unauthenticated.
+    let (addr, token, _engine, dir) = spawn_engine();
+    let mut c = IpcClient::connect(&addr, &token).unwrap();
+    let link = "trojan://s3cret@127.0.0.1:1?sni=localhost#TrojanNoPin";
+    let imp = c
+        .request(
+            "configs.import",
+            &format!("{{\"kind\":\"auto\",\"data\":\"{}\"}}", link),
+        )
+        .unwrap();
+    assert!(imp.contains("TrojanNoPin"), "import: {imp}");
+    let list = c.request("profiles.list", "{}").unwrap();
+    let id = list[list.find("\"id\":\"").unwrap() + 6..]
+        .split('"')
+        .next()
+        .unwrap()
+        .to_string();
+    c.request(
+        "settings.set",
+        "{\"values\":{\"proxy_listen\":\"127.0.0.1:0\"}}",
+    )
+    .unwrap();
+    let resp = c
+        .request("session.connect", &format!("{{\"profileId\":\"{}\"}}", id))
+        .expect("rpc transport ok");
+    assert!(resp.contains("\"error\""), "rpc error expected: {resp}");
+    assert!(resp.contains("pin"), "error names the missing pin: {resp}");
+    let st2 = c.request("state.get", "{}").unwrap();
+    assert!(
+        st2.contains("\"state\":\"error\""),
+        "state after refusal: {st2}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

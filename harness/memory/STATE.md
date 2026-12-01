@@ -1,5 +1,71 @@
 # HoloNet State Snapshot
 
+Last updated: 2026-12-02 (UTC, run 13 — cron-fired 18:00 UTC session,
+job 550825): **S2 DRIVER DELIVERABLE LIVE ON MAIN** (the binding
+condition 1 from gate 0001, now in the S2 charter) + **the parallel
+branch campaign discovered and reconciled into main's memory**.
+
+Main line (this session): stage 1 (2 agents) — holo-crypto sha224
+(shared SHA-256 core; RFC 3874 IV; vectors hashlib-verified BEFORE
+transcription — the lead's memory-recalled IV was caught 6/8 WRONG by
+a hashlib compress gate and re-fetched from RFC 3874), holo-config
+trojan `pin` import param (64-hex fail-closed), holo-tls
+ClientConn::split_rw (private RxSide/TxSide refactor, per-direction
+key state, Send proofs) + loopback_cert_der made pub. Stage 2 — the
+holo-trojan crate (agent 3; framing ruled to the UPSTREAM order:
+RFC 1928 minus RSV, port LAST, per trojan-gfw protocol.md — D-0014
+real-server interop; vectors re-pinned), the engine start_data_plane
+trojan arm (pin fail-closed BEFORE any dial; honest network milestone;
+SNI = sni param else server host; driver-prefixed reachability probe),
+the named e2e trojan_import_connect_tunnel_echo_stats (import →
+connect → tunnel → echo → stats) + trojan_connect_refuses_profile_
+without_pin, a testkit probe-survival fix (the engine's raw-TCP probe
+killed the accept loop — found by the e2e, fixed + regression
+probe_then_dial_survives_raw_tcp_probe), and the Tests (holo-trojan)
+CI step. **Local: 217 passed / 0 failed / 3 ignored, Cargo.lock v3
+verified via --locked.** Backup 91db369 (stage 1) CI 46716745505
+green; the stage-2 closure push's CI verified before the final report.
+
+The branch campaign (discovered this session; PRs #2/#3/#4/#17-#20/#25
+on vibe/s2-trojan-driver-102b70 = exec-2026-12-01, runs 13-26
+journals, D-0038..D-0041 numbered there): R-05 real-peer interop DONE
+(Poly1305 AEAD padding fix + digest-pinned shadowsocks-rust/sing-box
+oracles in CI), the S2 driver delivered there independently, **gate
+0005 BLOCK → remediation → 0006 BLOCK → 0007 BLOCK → 0008 PROCEED
+(S2→S3 transition authority RESTORED, run 18)**, S3 layers 1-7 landed
+legitimately AFTER 0008 (holo-quic: RFC 9002 loss engine, seed-42
+pinned charter acceptance, relay profile through session.connect —
+including the owner-directed audits: PTO disarmed when no
+ack-eliciting packet is in flight; duplicate-ACK advancing
+largest_acked without newly tracked packets never triggers loss), gate
+0009 (S3→S4) prompts staged as DRAFT pending green CI on the layer-7
+head. The branch's CI was RED on the layer-7 delivery — root-caused
+this session from the authenticated job logs as PARALLEL
+RSS/THROUGHPUT MEASUREMENT POLLUTION (the SS test observed +70192 KB
+with the trojan 16MB and QUIC 64MB relays running concurrently in the
+same process; solo-green everywhere) + windows quic-unit handshake
+timeouts; fixed on the branch as f790e9f (RELAY_BENCH serialization —
+assertions UNCHANGED — + 30 s TEST handshake budget; NOT a
+gate-finding remediation).
+
+Gate records 0005-0008 copied VERBATIM into main's verdicts dir; the
+hash chain verified client-side (sha256 of each record blob == the
+next record's chain line, back through 0004 = 55f3f989…). A first
+attempt to assemble fresh 0005/0006 records was DISCARDED before
+commit (it duplicated the branch's records and mis-stated the outcome
+as unresolved — the truth is 0008 PROCEED).
+
+OPEN (owner decision, GAP-main-branch-fork): the merge ORDER between
+main's driver line and the branch's campaign line — both implement the
+S2 driver; the branch additionally carries R-05 + S3 layers + SA-0002
+(PR #25 release/v0.3.2). main recorded NO new D-* (the branch owns
+D-0038..D-0041; main's next free number is deferred to post-merge
+reconciliation). Gate 0009 convening and any S4 work wait on that
+decision. Cron chain: 549467 → 550825 → replacement job id in the
+run-13 journal + BACKUPS line.
+
+Prior state: 2026-11-26 (UTC, run 12 — S2 BATCHES 1+2 LANDED, CI-VERIFIED):
+
 Last updated: 2026-11-26 (UTC, run 12 — cron-fired 18:00 UTC session,
 job 549467 per D-0036): **S2 BATCHES 1+2 LANDED**. Batch 1 (four
 parallel agents): the NEW holo-tls crate (record layer + handshake

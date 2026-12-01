@@ -3,8 +3,9 @@
 //! holo-engine — the daemon core: IPC (NDJSON JSON-RPC 2.0 over
 //! 127.0.0.1:7977, token auth) + the Material You theme bridge (`theme.get`
 //! serves the full M3 role set derived from the user's seed color) + the
-//! live data plane (session.connect starts a Shadowsocks tunnel with a
-//! local SOCKS5 entry point; holo-net shaping applies user rate limits).
+//! live data plane (session.connect starts a Shadowsocks or trojan-over-TLS
+//! tunnel with a local SOCKS5 entry point; holo-net shaping applies user rate
+//! limits).
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{mpsc, Arc, Mutex};
@@ -274,37 +275,78 @@ impl Engine {
         Ok(self.state())
     }
 
-    /// Start the protocol data plane for a profile. Shadowsocks AEAD is
-    /// live (v0.3.0); every other driver reports its milestone honestly.
+    /// Start the protocol data plane for a profile. Shadowsocks AEAD (v0.3.0)
+    /// and trojan-over-holo-tls (the S2 driver deliverable) are live; every
+    /// other driver reports its milestone honestly.
     fn start_data_plane(self: &Arc<Self>, profile: &Profile) -> Result<Box<ActiveSession>, String> {
-        if profile.driver != "shadowsocks" {
-            return Err(format!(
-                "holonet/{}: data plane is a milestone (v0.4+; docs/RESTORE.md) — live now: shadowsocks",
-                profile.driver
-            ));
-        }
-        let method_s = profile.params.get("method").cloned().unwrap_or_default();
-        let password = profile.params.get("password").cloned().unwrap_or_default();
-        let method = holo_ss::Method::parse(&method_s)
-            .ok_or_else(|| format!("ss: unsupported method {:?} (live: chacha20-ietf-poly1305, xchacha20-ietf-poly1305, aes-256-gcm)", method_s))?;
-        if password.is_empty() {
-            return Err("ss: profile has no password".into());
-        }
+        let driver = profile.driver.clone();
         let server = format!("{}:{}", profile.server, profile.port);
+        let dialer: Arc<dyn holo_proto::Dialer> = match driver.as_str() {
+            "shadowsocks" => {
+                let method_s = profile.params.get("method").cloned().unwrap_or_default();
+                let password = profile.params.get("password").cloned().unwrap_or_default();
+                let method = holo_ss::Method::parse(&method_s)
+                    .ok_or_else(|| format!("ss: unsupported method {:?} (live: chacha20-ietf-poly1305, xchacha20-ietf-poly1305, aes-256-gcm)", method_s))?;
+                if password.is_empty() {
+                    return Err("ss: profile has no password".into());
+                }
+                Arc::new(holo_ss::SsDialer::new(&server, &password, method))
+            }
+            "trojan" => {
+                // holo-tls identity is PIN-ONLY (no X.509 parser, no CA
+                // validation): a missing/malformed pin fails CLOSED here,
+                // before any dial. The pin is the lowercase hex SHA-256 of
+                // the server SPKI (imported via the trojan:// ?pin= param).
+                let password = profile.params.get("password").cloned().unwrap_or_default();
+                if password.is_empty() {
+                    return Err("trojan: profile has no password".into());
+                }
+                let pin_hex = profile.params.get("pin").cloned().unwrap_or_default();
+                if pin_hex.is_empty() {
+                    return Err("trojan: profile has no SPKI pin — holo-tls pins the server identity; import a trojan:// link with ?pin=<64-hex SHA-256 of the server SPKI>".into());
+                }
+                let pin_raw = holo_util::hex::decode(&pin_hex)
+                    .map_err(|e| format!("trojan: pin is not valid hex: {e}"))?;
+                let pin_len = pin_raw.len();
+                let pin: [u8; 32] = pin_raw.try_into().map_err(|_| {
+                    format!("trojan: pin must be 64 hex chars (got {pin_len} bytes)")
+                })?;
+                let network = profile.params.get("network").cloned().unwrap_or_default();
+                if !network.is_empty() && network != "tcp" {
+                    return Err(format!(
+                        "trojan: network {:?} is a milestone (v0.4+; docs/RESTORE.md) — live now: tcp",
+                        network
+                    ));
+                }
+                // SNI: the profile's sni, else the server host. holo-tls
+                // sends SNI only for DNS names (never IP literals) and
+                // checks the RFC 6125 hostname against the certificate.
+                let sni = profile
+                    .params
+                    .get("sni")
+                    .filter(|s| !s.is_empty())
+                    .cloned()
+                    .unwrap_or_else(|| profile.server.clone());
+                Arc::new(holo_trojan::TrojanDialer::new(&server, &password, &sni, pin))
+            }
+            other => {
+                return Err(format!(
+                    "holonet/{other}: data plane is a milestone (v0.4+; docs/RESTORE.md) — live now: shadowsocks, trojan"
+                ));
+            }
+        };
         // reachability probe at connect time — "connected" means the tunnel
         // endpoint answered, not just that a local listener came up
         {
             use std::net::ToSocketAddrs;
             let addr = server
                 .to_socket_addrs()
-                .map_err(|e| format!("ss: cannot resolve {server}: {e}"))?
+                .map_err(|e| format!("{driver}: cannot resolve {server}: {e}"))?
                 .next()
-                .ok_or_else(|| format!("ss: unresolvable server {server}"))?;
+                .ok_or_else(|| format!("{driver}: unresolvable server {server}"))?;
             std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(3))
-                .map_err(|e| format!("ss: server {server} unreachable: {e}"))?;
+                .map_err(|e| format!("{driver}: server {server} unreachable: {e}"))?;
         }
-        let dialer: Arc<dyn holo_proto::Dialer> =
-            Arc::new(holo_ss::SsDialer::new(&server, &password, method));
         // local SOCKS listener from settings (proxy_listen), rate limit
         // (relay.max_rate_kbps, 0 = unlimited) — the paper-technique
         // shaping path: TokenBucket + DRR fairness across streams

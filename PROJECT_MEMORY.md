@@ -44,152 +44,32 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
-S1 server-path hardening RUN 5 (2026-11-20): ProbeGuard decay (N=1024)
-+ CSPRNG-jittered slow-close (ceiling 2 s, D-0023) + A2-F6 auth read
-deadline (10 s) SHIPPED, local 86-green; backup push LANDED
-(ef19a6f..d9e137e) and CI run 44700103379 all-green (6/6) — per-OS
-ledger 83 Linux / 82 macOS / 82 Windows recorded; README/ARCHITECTURE
-counts now CI-verified. The 86-tree itself is CI-verified too:
-run 44703200189 @ f433de4 all-green (6/6 jobs; 86 Linux / 85 macOS /
-85 Windows).
-
-S1 in progress: items 0, salt-cache, loopback-bind, ProbeGuard decay,
-jittered slow-close, read-deadline AND rand-split enforcement (run 6,
-D-0024) all DONE. **S1a is FULLY CLOSED as of 2026-11-21 (run 8):
-the XChaCha wire fix — the last S1a item — landed (D-0029).**
-
-RUN 7 (2026-11-20, owner decisions executed): **D-0025 = (a) advisory +
-v0.3.1** and **D-0026 = S5 creds embedded-with-risk-acceptance**.
-Executed: HoloNet-SA-0001 drafted (docs/advisories/) AND published as
-GHSA-8h6m-w5qj-cq9g (CVE requested, pending); **v0.3.1 CUT** from the
-CI-verified tree 6314da0 — 4 per-OS tags built all-green (runs
-44758027482/44758056729/44758090961/44758125210), all 7 binaries
-sha256-verified against their per-OS manifests, a signed master
-SHA256SUMS.txt (Ed25519, python-crypto sign + stock-openssl verify,
-roundtrip-proven) + the advisory attached to the main release; the 7
-phantom v0.2.0/v0.3.0 DRAFTS deleted (2 vulnerable Windows builds
-destroyed, 5 superseded unix builds de-footgunned; inventories quoted
-in the journal); public v0.2.0-linux kept (unaffected). Signing key:
-private in sandbox /home/z/my-project/keys/ (NOT in repo), pubkey
-committed docs/release-signing.pub.pem; owner re-key at S7. Next dev:
-XChaCha wire fix (unblocked) + BLAKE2s onward (S1b/S1c).
-
-RUN 8 (2026-11-21, XChaCha wire fix — D-0029, binding condition 8,
-record-0003 A3-C3): the xchacha20-ietf-poly1305 wire is NOW standard
-XChaCha20-Poly1305-IETF (24-byte LE SIP004 counter → holo-crypto's
-`aead_xchacha20poly1305_*`; `Direction` holds a method-sized N12/N24
-nonce; the mislabeled zero-IV re-key + dead n24 store RETIRED, no
-compat mode — it never interopped with any standard peer; chunk 0
-coincidentally matches, divergence from the 2nd AEAD op). holo-crypto
-now carries the official draft-irtf-cfrg-xchacha-03 vectors (§2.2.1 /
-A.2.1 keystream / A.1 AEAD incl. the published intermediate Poly1305
-key — fetched verbatim from the IETF archive); primitives were already
-draft-correct, now PROVEN. Local 92-green (+5), static 94, lock v3
-held; CI verification rides the run-8 push. Run-8 session-start
-reconciliation: the run-7 push HAD landed at 17e5b8d (CI run
-44759108489 SUCCESS) despite the BACKUPS.md FAILED tail — LANDED
-reconciliation line appended; CVE still unassigned (cve_id None).
-**CI-VERIFIED: run 44872078593 @ 676a58c all-green (6/6) — per-OS
-ledger 92 Linux / 91 macOS / 91 Windows; README + ARCHITECTURE counts
-updated. MID-RUN DIVERGENCE (third): the parallel graph/RAG session
-pushed bcf8da1+05f9906 mid-run; reconciled via commit + rebase
-(WORKFLOW §1.4) — my decision renumbered D-0027→D-0029 (theirs took
-D-0027/D-0028), graph.json extended (D-0029 + SES-2026-11-21a + 3
-test nodes; GAP-xchacha closed; graph check + RAG smoke green).**
-RUN 9 (2026-11-21, S1b opens — BLAKE2s, RFC 7693, ROADMAP S1b item 1):
-`holo-crypto::blake2s` shipped (hash/mac/digest one-shot, §3.3 counter
-semantics keyed+unkeyed). D-0020 honored: the orphan's CODE unused;
-its 16 KAT expectations each RE-verified against Python hashlib AND
-OpenSSL 3.5.7 BEFORE reuse. SIGMA dual-sourced (§2.7 table == Appendix
-D blake2s.c table). Layered mechanical guards, +5 tests: SIGMA row
-permutation check; the FULL Appendix B "abc" round trace replayed
-state-by-state THROUGH the production compression fn (Option trace
-hook — no second code path); 16 KATs (8 unkeyed + 8 keyed); the
-Appendix E self-test grand hash-of-hashes 6a411f08…4c1dfe over 48
-digests (16/20/28/32-byte out × 0/3/64/65/255/1024-byte in ×
-keyed+unkeyed — covers the ≥31-byte inputs that hid the orphan's
-SIGMA[3][8] defect). Local 97-green (+5), static 99, lock v3 HELD.
-**CI-VERIFIED in two rounds: push 6331952 failed ONLY the harness-audit
-graph-coverage gate (new journal without a graph SES node — all 5 test
-jobs green even there); graph.json extended (+1 SES +4 test nodes +6
-edges, check/RAG-smoke green locally); fix push e3c8304 = run
-44897540455 ALL-GREEN 6/6 — per-OS ledger 97 Linux / 96 macOS / 96
-Windows (visible 87/86/86 + redirected socks 10); README/ARCHITECTURE
-citations updated.**
-
-RUN 10 (2026-11-25, owner-authorized autonomous session): S1b items
-3/4/5 LANDED via a five-agent parallel batch into isolated scratch
-workspaces (two agent deaths — X25519 taken over by the lead mid-session):
-AES-CFB128 (SP 800-38A; `pub(crate) mod cfb128` + `cfb_usage_audit`
-grep-test, negative demo LIVE — D-0030); tls13 HKDF-Expand-Label /
-Derive-Secret (RFC 8446 §7.1; RFC 8448 §3 chain replayed with recomputed
-transcripts); bignum (CIOS Montgomery, Newton n0', final-carry
-exactly-once edge-tested) + rsa VERIFY-ONLY (PKCS#1 v1.5 + PSS SHA-256,
-MGF1, ct_eq; ground truth = python big-int pow + OpenSSL 3.5.7 — RFC
-8017 §A.1.1 defines syntax ONLY, no example key: deterministic key
-generated + documented — D-0031 CT accepted-risk). Merge surgery:
-3-way diff + 3 rustc-caught structural repairs (documented in the
-journal). Local 114-green (97+5+3+9), static 116, lock v3 HELD; spot-
-checks green (openssl CFB KAT, python HMAC early secret,
-rsa_ground_truth.py rerun ALL PASSED). CI verification rides the run-10
-push (run 45488934917 @ d6c37a0 = SUCCESS — stage-1 tree CI-VERIFIED).
-Stage 2: X25519 SHIPPED by the lead — first-compile green, RFC's own
-python decode+ladder ALL 9 CHECKS PASSED, iterated release runs 0.12 s
-(1k) + 124.46 s (1M) per D-0032; local 120-green (114+6); CI rides the
-stage-2 push.
-
-RUN 12 (2026-11-26, cron-fired 18:00 UTC session, job 549467 per
-D-0036): **S2 BATCHES 1+2 LANDED** — the new **holo-tls crate**
-(record/codec/transcript/alerts, RFC 8448 byte-identical, 21T),
-**rsa_sign** (PKCS#1 v1.5 + PSS sign, CAVS+Wycheproof+OpenSSL
-byte-exact, +10T), **spki** (raw-DER pinning + RFC 6125 hostname
-rules, 17T), **schedule** (RFC 8446 §7.1 full chain, 12T), then the
-**client handshake state machine + loopback test server + e2e over
-REAL loopback TCP** (13T: 3 suites, HRR + fresh key share,
-transcript/pin/hostname/downgrade/wrong-sig rejections). Incidents
-honestly recorded: the handshake agent DIED post-delivery (lead took
-over; fixed client flight DOUBLE-WRAP + server transcript missing own
-Finished + Debug derive); cfb audit hex-data exception (D-0037);
-LazyLock MSRV violation (canary caught; OnceLock now); **holo-tls was
-missing from the CI per-package test list** (compiled but never run —
-caught by ledger reconciliation; Tests (holo-tls) step added).
-**CI-VERIFIED: run 45886693866 @ da7aa42 6/6 SUCCESS — ledger 194
-Linux / 193 macOS / 193 Windows**; workspace local 194/0/3, lock v3,
-static 198 #[test]. S2 REMAINING: the session.connect driver
-deliverable (trojan framing, binding condition 1) + R-05 interop
-harness, then gate 0005. Graph 170/135 green.
-
-RUN 11 (2026-11-26, owner decisions — D-0035): **D-0014 RATIFIED
-unchanged** (trojan over holo-tls = the named v1.0 second live
-protocol; the "owner may override" window closed); **PAT rotation
-declined this round** (old token kept, owner-accepted residual,
-discipline unchanged); **CVE polling delegated to the executor** —
-first authenticated poll 2026-11-26T06:52Z: cve_id STILL NULL (poll
-the REPO endpoint; the global /advisories endpoint 404s until
-promotion); daily automated poll scheduled; mechanical backfill
-procedure recorded in D-0035. Docs/harness-only run: zero engine
-changes; baseline d8aac80 CI-VERIFIED (run 45495227224 SUCCESS);
-toolchain absent (sixth wipe) — not reinstalled, no Rust touched.
-Graph 161/124 check+smoke green.
-ADDENDUM same session (D-0036, ~07:20Z): standing schedule — the CVE
-poll job (549422, never fired) was REPLACED by the daily **18:00 UTC
-autonomous session** (job 549467, priority 10): poll + ALL
-owner-input-free roadmap items as far as stage gates allow +
-per-stage backups + agent parallelization + MANDATORY pre-close
-next-day task refresh (create-before-delete; id chain journaled).
-First firing 2026-11-26 18:00Z. S2 holo-tls is the open stage.
-
-**GATE 0004 (S1→S2) PASSED 2026-11-25** — four blind reviewers ALL
-PROCEED_WITH_CONDITIONS, 0 BLOCK (record verdicts/0004-S2-gate.md,
-chain → 0003 verified; prompts archived verbatim). S1 CLOSED; S2
-(holo-tls) STARTS per the amended charter (D-0033 SNI masking CUT;
-D-0034 RSA exponent validation enforced + rsa_rejects_degenerate_exponent;
-pub(crate) aes; ledger citations refreshed; verify scripts at
-harness/scripts/verify/; R-05→S2, R-07→standing practice, R-09/R-13→S6).
-Both run-10 pushes CI-verified (45488934917 @ d6c37a0, 45491740796 @
-9cf3114 — ledger 120/119/119 reconciled); the closure push adds +1
-test (expected 121/120/120). ~~X25519, AES-CFB, ExpandLabel,
-bignum/RSA~~ ALL DONE run 10.
+RUN 13 (2026-12-02, cron-fired session, job 550825): **S2 DRIVER
+DELIVERABLE LIVE ON MAIN** — the holo-trojan crate (sha224 password
+hash, upstream port-LAST request framing per trojan-gfw protocol.md,
+pinned TLS via holo-tls, split-halves relay, shipped loopback testkit)
+wired into session.connect (pin fail-closed, honest network milestone,
+driver-prefixed probe) with the named e2e
+trojan_import_connect_tunnel_echo_stats + the no-pin refusal test.
+Local 217/0/3, lock v3 --locked verified; sha224/split/pin stage-1
+pushed as 91db369 (CI 46716745505 green). BRANCH CAMPAIGN DISCOVERED
+(vibe/s2-trojan-driver-102b70 = exec-2026-12-01; PRs #2/#3/#4/#17-#20/
+#25; runs 13-26 journals; D-0038..D-0041 there): R-05 DONE, S2 driver
+delivered independently, gate 0005 BLOCK -> remediation -> 0006/0007
+BLOCK -> **0008 PROCEED — S2->S3 AUTHORITY RESTORED**, S3 layers 1-7
+landed after it (holo-quic, incl. the owner-directed PTO/loss audits),
+gate 0009 prompts staged pending green CI. Branch CI was RED (layer-7
+delivery): root-caused as parallel RSS/throughput measurement
+pollution (SS +70192KB with trojan+QUIC concurrent; solo-green), fixed
+on the branch as f790e9f (RELAY_BENCH serialization, assertions
+unchanged; 30 s TEST quic handshake budget). Gate records 0005-0008
+copied VERBATIM to main's verdicts; chain verified client-side
+(0004 = 55f3f989... -> 0005 9450950d... -> 0006 48215547... -> 0007
+598bc7fc...). OPEN OWNER DECISION (GAP-main-branch-fork): merge order
+between the two driver lines; the branch owns D-0038..D-0041 so main
+recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
+(release/v0.3.2, HoloNet-SA-0002) rides the same decision. Cron chain:
+549467 -> 550825 -> replacement (see BACKUPS).
 
 ## Verification contracts (how "done" is proven)
 
@@ -304,7 +184,7 @@ bignum/RSA~~ ALL DONE run 10.
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 91db369 - backup: run 13 stage 1: sha224 (RFC3874, hashlib-verified) + trojan pin param + holo-tls split_rw; 205/0/3 lock v3; SES-2026-12-02 + 3 T-nodes --allow-untracked (maniesh-NR, 2026-12-01)
 ### Commit: 20eed03 - backup: FAILED 2026-12-01T18:36:07Z (push did not land) (maniesh-NR, 2026-12-01)
 ### Commit: 6bc1bdb - backup: run 13 stage 1: sha224 (RFC3874, hashlib-verified) + trojan pin param + holo-tls split_rw; 205/0/3 lock v3; SES-2026-12-02 + 3 T-nodes --allow-untracked (maniesh-NR, 2026-12-01)
-### Commit: 93838e1 - backup: run 12 closure: batches 1+2 CI-VERIFIED 45886693866 @ da7aa42 6/6, ledger 194/193/193 reconciled; D-0037; MSRV LazyLock fix; CI-gap fix (holo-tls step); cron chain 549467->550825 (maniesh-NR, 2026-11-26)
 ```
