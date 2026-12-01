@@ -664,15 +664,23 @@ mod tests {
         let out = payload.clone(); // the writer thread takes its own copy
 
         let (mut rh, mut wh) = conn.split_rw();
+        // WINDOWS HAZARD (CI 46730657320 @ 509c7e2, 10054 ConnectionReset):
+        // closing a socket HANDLE while received-but-unread data is queued
+        // sends RST on Windows, not FIN — the writer thread's `wh` dropped
+        // before the main thread consumed the echo backlog and reset the
+        // read half mid-echo. Fix: the writer hands `wh` BACK over a channel
+        // after write_all, so the handle stays alive until the echo is fully
+        // consumed; only then does main drop it (graceful close).
+        let (tx, rx) = std::sync::mpsc::channel();
         let writer = std::thread::spawn(move || {
             wh.write_all(&out).expect("write half relays the payload");
             // No close_notify here: the TunnelConn split halves are plain
             // Read/Write boxes — TLS control ops stay with the unsplit conn
             // (holo-tls's ClientWriteHalf has them, but TunnelConn's
-            // contract is exactly holo-ss's: (Read, Write) halves). Dropping
-            // the write half does NOT close the shared TCP fd — the read
-            // half keeps the connection alive — so the echo completes and
-            // end-of-stream behavior is pinned separately by tests 8/9.
+            // contract is exactly holo-ss's: (Read, Write) halves). The half
+            // is handed back below rather than dropped here: see the
+            // Windows hazard note above.
+            tx.send(wh).ok();
         });
 
         let mut back = Vec::with_capacity(payload.len());
@@ -684,7 +692,10 @@ mod tests {
             }
             back.extend_from_slice(&buf[..n]);
         }
+        // keep the write half alive until the echo is consumed, then close
+        let _wh_back = rx.recv().expect("write half returned alive");
         writer.join().expect("writer thread");
+        drop(_wh_back);
         assert_eq!(back, payload, "echo roundtrip (hrr={force_hrr})");
     }
 
