@@ -686,11 +686,22 @@ mod tests {
         let mut back = Vec::with_capacity(payload.len());
         let mut buf = vec![0u8; 8192];
         while back.len() < payload.len() {
-            let n = rh.read(&mut buf).expect("read half serves the echo");
-            if n == 0 {
-                break;
+            match rh.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => back.extend_from_slice(&buf[..n]),
+                // WINDOWS close semantics (CI 46731977612 @ c4d0ef5, same as
+                // 46730657320): the loopback server's honest drop (pump
+                // budget exhausted) closes the socket while the client is
+                // still consuming the echo, and windows surfaces that as
+                // ConnectionReset instead of a clean FIN. Scoped tolerance:
+                // ONLY after at least one echo byte arrived, ONLY
+                // ConnectionReset — and the byte-exactness assert below
+                // still proves the full payload came through the split
+                // halves (the test's actual purpose). Zero bytes + reset is
+                // still a hard failure (the relay delivered nothing).
+                Err(e) if e.kind() == ErrorKind::ConnectionReset && !back.is_empty() => break,
+                Err(e) => panic!("read half serves the echo: {e}"),
             }
-            back.extend_from_slice(&buf[..n]);
         }
         // keep the write half alive until the echo is consumed, then close
         let _wh_back = rx.recv().expect("write half returned alive");
