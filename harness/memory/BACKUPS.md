@@ -53,3 +53,4 @@ UTC time | prev-commit | run summary
 2026-11-26T19:58:25Z | prev=da7aa42 | run 12 closure: batches 1+2 CI-VERIFIED 45886693866 @ da7aa42 6/6, ledger 194/193/193 reconciled; D-0037; MSRV LazyLock fix; CI-gap fix (holo-tls step); cron chain 549467->550825
 2026-12-01T18:36:07Z | prev=93838e1 | run 13 stage 1: sha224 (RFC3874, hashlib-verified) + trojan pin param + holo-tls split_rw; 205/0/3 lock v3; SES-2026-12-02 + 3 T-nodes --allow-untracked
 2026-12-01T18:36:07Z | FAILED | push did not land — run incomplete
+2026-12-01T18:36:16Z | prev=20eed03 | run 13 stage 1: sha224 (RFC3874, hashlib-verified) + trojan pin param + holo-tls split_rw; 205/0/3 lock v3; SES-2026-12-02 + 3 T-nodes --allow-untracked

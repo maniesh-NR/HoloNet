@@ -304,7 +304,7 @@ bignum/RSA~~ ALL DONE run 10.
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 20eed03 - backup: FAILED 2026-12-01T18:36:07Z (push did not land) (maniesh-NR, 2026-12-01)
 ### Commit: 6bc1bdb - backup: run 13 stage 1: sha224 (RFC3874, hashlib-verified) + trojan pin param + holo-tls split_rw; 205/0/3 lock v3; SES-2026-12-02 + 3 T-nodes --allow-untracked (maniesh-NR, 2026-12-01)
 ### Commit: 93838e1 - backup: run 12 closure: batches 1+2 CI-VERIFIED 45886693866 @ da7aa42 6/6, ledger 194/193/193 reconciled; D-0037; MSRV LazyLock fix; CI-gap fix (holo-tls step); cron chain 549467->550825 (maniesh-NR, 2026-11-26)
-### Commit: da7aa42 - backup: run 12 stage 2c: CI gap fix — holo-tls tests were NOT in the workflow's per-package list (compiled but never run; caught by ledger reconciliation); added Tests (holo-tls) step; workspace 194/0/3 loc (maniesh-NR, 2026-11-26)
 ```
