@@ -697,10 +697,16 @@ mod tests {
 
     #[test]
     fn quic_driver_client_echo_roundtrip_direct() {
+        // TEST budget only — the production caller picks its own timeout.
+        // 30 s: on windows-latest (run 46673597526 @ 3552332) the shared
+        // runner timed the handshake out at 10 s under debug-build unit
+        // parallelism; the integration path with the same driver passed
+        // everywhere it ran. Not a protocol constant.
+        let test_hs_timeout = Duration::from_secs(30);
         let secret = [0x44u8; 32];
         let server = QuicRelayEchoServer::spawn(secret).unwrap();
         let (mut read, mut write) =
-            QuicRelayClient::connect(&format!("127.0.0.1:{}", server.addr.port()), secret, Duration::from_secs(10))
+            QuicRelayClient::connect(&format!("127.0.0.1:{}", server.addr.port()), secret, test_hs_timeout)
                 .expect("handshake");
         // A minimal IPv4 target header (port 1; the echo server ignores it).
         let header = [0x01u8, 127, 0, 0, 1, 0, 1];
@@ -734,7 +740,7 @@ mod tests {
         let server_addr = format!("127.0.0.1:{}", server.addr.port());
         // Probe: connect, drop immediately.
         {
-            let (r, w) = QuicRelayClient::connect(&server_addr, secret, Duration::from_secs(10))
+            let (r, w) = QuicRelayClient::connect(&server_addr, secret, Duration::from_secs(30))
                 .expect("probe handshake");
             drop(w);
             drop(r);
@@ -744,7 +750,7 @@ mod tests {
         // a grace period.
         // Dial: a fresh connection with a target header + echo.
         let (mut read, mut write) =
-            QuicRelayClient::connect(&server_addr, secret, Duration::from_secs(10))
+            QuicRelayClient::connect(&server_addr, secret, Duration::from_secs(30))
                 .expect("dial handshake");
         let header = [0x01u8, 127, 0, 0, 1, 0, 1];
         write.write_all(&header).expect("header write");

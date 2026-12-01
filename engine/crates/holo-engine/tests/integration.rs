@@ -29,6 +29,20 @@ use holo_engine::{Engine, IpcClient};
 // test infrastructure
 // ---------------------------------------------------------------------------
 
+/// The resource-envelope tests (three RSS ceilings + three throughput
+/// floors) measure PROCESS-WIDE state (/proc/self/status RSS; wall-clock
+/// throughput) while cargo runs them as parallel threads of ONE binary.
+/// CI evidence (run 46673597526, ubuntu job, at 3552332): the SS RSS test
+/// observed +70192 KB while the trojan (16 MB) and QUIC (64 MB) relays
+/// ran concurrently in the same process; the trojan test observed
+/// +16620 KB and the QUIC test +8852 KB under the same contention, and
+/// the QUIC throughput collapsed to 0.04 MB/s. Every solo run was green
+/// ("solo-verified", run-26 journal) — the defect is measurement
+/// interference, not a pooling failure. The bench lock serializes ONLY
+/// these six measurements among themselves; every assertion is
+/// UNCHANGED (measurement hygiene, not a budget change).
+static RELAY_BENCH: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 fn spawn_echo() -> u16 {
     let ln = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = ln.local_addr().unwrap().port();
@@ -297,6 +311,7 @@ fn shaping_rate_limit_end_to_end() {
 
 #[test]
 fn performance_throughput_loopback() {
+    let _bench = RELAY_BENCH.lock().unwrap_or_else(|e| e.into_inner());
     let echo = spawn_echo();
     let ss = spawn_ss_server(holo_ss::Method::ChaCha20IetfPoly1305, "perf-pw", echo);
     let (addr, token, _engine, dir) = spawn_engine();
@@ -376,6 +391,7 @@ fn performance_throughput_loopback() {
 #[test]
 #[cfg(target_os = "linux")]
 fn memory_stays_bounded_under_sustained_relay() {
+    let _bench = RELAY_BENCH.lock().unwrap_or_else(|e| e.into_inner());
     let echo = spawn_echo();
     let ss = spawn_ss_server(holo_ss::Method::ChaCha20IetfPoly1305, "mem-pw", echo);
     let (addr, token, _engine, dir) = spawn_engine();
@@ -753,6 +769,7 @@ fn setup_trojan_socks(
 /// regression the SS path has (precedent above).
 #[test]
 fn performance_throughput_trojan_tls_loopback() {
+    let _bench = RELAY_BENCH.lock().unwrap_or_else(|e| e.into_inner());
     let echo = spawn_echo();
     let (socks, mut c, dir) = setup_trojan_socks("trojan-perf-pw", echo, "TrojanPerf");
 
@@ -806,6 +823,7 @@ fn performance_throughput_trojan_tls_loopback() {
 #[test]
 #[cfg(target_os = "linux")]
 fn memory_stays_bounded_under_trojan_tls_relay() {
+    let _bench = RELAY_BENCH.lock().unwrap_or_else(|e| e.into_inner());
     let echo = spawn_echo();
     let (socks, mut c, dir) = setup_trojan_socks("trojan-mem-pw", echo, "TrojanMem");
 
@@ -951,6 +969,7 @@ fn quic_connect_refuses_profiles_without_secret() {
 
 #[test]
 fn performance_throughput_quic_relay_loopback() {
+    let _bench = RELAY_BENCH.lock().unwrap_or_else(|e| e.into_inner());
     let echo = spawn_echo();
     let (socks, mut c, dir) = setup_quic_socks(&"22".repeat(32), echo, "QuicPerf");
 
@@ -997,6 +1016,7 @@ fn performance_throughput_quic_relay_loopback() {
 #[cfg(target_os = "linux")]
 #[test]
 fn memory_stays_bounded_under_quic_relay() {
+    let _bench = RELAY_BENCH.lock().unwrap_or_else(|e| e.into_inner());
     let echo = spawn_echo();
     let (socks, mut c, dir) = setup_quic_socks(&"33".repeat(32), echo, "QuicMem");
 
