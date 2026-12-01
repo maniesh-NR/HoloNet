@@ -27,10 +27,15 @@
 //!                  and retransmit-only-unacked ranges (layer 6; the
 //!                  seeded lossy-link harness lives in `lossy_link`,
 //!                  test-only).
-//!
-//! The remaining layer is the relay profile wiring through holo-engine.
+//! - `conn`       — the production relay connection (layer 7): the
+//!                  layer-6 endpoint machinery lifted out of the test
+//!                  harness, transport-agnostic, caller-driven; the
+//!                  harness drives the SAME code with logical time.
+//!                  The holo-engine driver pumps it over real loopback
+//!                  UDP (docs/S3-LAYER7-TEST-PLAN.md).
 
 pub mod cid;
+pub mod conn;
 pub mod crypto;
 pub mod frames;
 pub mod header;
