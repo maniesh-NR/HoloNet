@@ -442,6 +442,16 @@ impl LossEngine {
         if last == 0 {
             return None;
         }
+        // RFC 9002 §6.2.2 / A.3 `SetLossDetectionTimer`: "If no
+        // ack-eliciting packets are in flight, do not arm the timer."
+        // `time_of_last_ack_eliciting` deliberately keeps the historical
+        // send time after that packet is acknowledged, so the in-flight
+        // check must come from the tracker's live `sent` set — a deadline
+        // computed from a stale send time would fire PTO with nothing in
+        // flight (spurious backoff inflation and empty probes).
+        if self.unacked_in_flight(space) == 0 {
+            return None;
+        }
         let base = self.smoothed_rtt_ms.saturating_add(
             (4 * self.rttvar_ms).max(K_GRANULARITY_MS),
         );
@@ -663,5 +673,105 @@ mod tests {
         // A lost packet leaves `sent` exactly once: pn 2 cannot be
         // re-declared by a later detection pass.
         assert!(!e.sent_contains(PnSpace::ApplicationData, 2));
+    }
+
+    // Regression (owner-directed audit, 2026-12-01): the PTO deadline used
+    // to stay armed after every ack-eliciting packet had been acknowledged,
+    // because `time_of_last_ack_eliciting` keeps the historical send time
+    // and nothing re-checked the live in-flight set. RFC 9002 §6.2.2 /
+    // A.3 `SetLossDetectionTimer` requires the timer to be DISARMED when
+    // no ack-eliciting packet is in flight.
+    #[test]
+    fn pto_deadline_disarmed_after_all_ack_eliciting_acked() {
+        let mut e = LossEngine::new();
+        // Fresh pre-sample values: smoothed 333 + max(4 * rttvar 166, 1)
+        // = 997 backoff for Initial; the deadline is armed while the
+        // ack-eliciting packet is in flight.
+        e.on_packet_sent(PnSpace::Initial, 1, 100, true, Vec::new(), Vec::new());
+        assert_eq!(e.pto_deadline_ms(PnSpace::Initial), Some(1097));
+        // The packet is acknowledged: the deadline MUST disarm even though
+        // `time_of_last_ack_eliciting` still records t=100.
+        let out = e.on_ack(PnSpace::Initial, 1, &[1], 0, 110);
+        assert_eq!(out.newly_acked.len(), 1);
+        assert_eq!(e.pto_deadline_ms(PnSpace::Initial), None);
+        // Only NON-ack-eliciting traffic outstanding still disarms the
+        // timer (A.1: in-flight = ack-eliciting only).
+        e.on_packet_sent(PnSpace::Initial, 2, 200, false, Vec::new(), Vec::new());
+        assert_eq!(e.pto_deadline_ms(PnSpace::Initial), None);
+        // A new ack-eliciting send RE-ARMS the timer from its own send
+        // time (disarm is not sticky). The base now uses the RTT sample
+        // taken by the ack above (smoothed 10, rttvar 5): 250 + 10 +
+        // max(4 * 5, 1) = 280.
+        e.on_packet_sent(PnSpace::Initial, 3, 250, true, Vec::new(), Vec::new());
+        assert_eq!(e.pto_deadline_ms(PnSpace::Initial), Some(280));
+    }
+
+    #[test]
+    fn pto_deadline_disarm_is_per_space() {
+        let mut e = LossEngine::new();
+        // ApplicationData pre-sample base adds max_ack_delay (25):
+        // 997 + 25 = 1022.
+        e.on_packet_sent(PnSpace::ApplicationData, 1, 100, true, Vec::new(), Vec::new());
+        e.on_packet_sent(PnSpace::Handshake, 1, 100, true, Vec::new(), Vec::new());
+        assert_eq!(e.pto_deadline_ms(PnSpace::ApplicationData), Some(1122));
+        assert_eq!(e.pto_deadline_ms(PnSpace::Handshake), Some(1097));
+        // Acking the ApplicationData packet disarms ONLY that space. The
+        // RTT estimate is connection-wide (RFC 9002 §5: one estimate per
+        // connection), so the Handshake deadline is re-derived from the
+        // new sample (smoothed 10 + max(4 * 5, 1) = 30): 100 + 30 = 130.
+        let out = e.on_ack(PnSpace::ApplicationData, 1, &[1], 0, 110);
+        assert_eq!(out.newly_acked.len(), 1);
+        assert_eq!(e.pto_deadline_ms(PnSpace::ApplicationData), None);
+        assert_eq!(e.pto_deadline_ms(PnSpace::Handshake), Some(130));
+        assert_eq!(e.pto_deadline_ms(PnSpace::Initial), None);
+    }
+
+    // Regression (owner-directed audit, 2026-12-01): a duplicate ACK that
+    // advances `largest_acked` while acknowledging no newly tracked
+    // packet must NOT trigger loss detection (RFC 9002 A.7 runs
+    // detection per ACK, but this profile's guard defers detection to
+    // the next ACK that newly acknowledges something — the conservative
+    // direction: no spurious loss from no-new-information ACKs, while
+    // the time-threshold timer and PTO (armed while ack-eliciting
+    // packets are in flight) still make progress).
+    #[test]
+    fn duplicate_ack_does_not_trigger_loss_detection() {
+        let mut e = LossEngine::new();
+        for pn in 1..=6u64 {
+            e.on_packet_sent(PnSpace::ApplicationData, pn, 100, true, Vec::new(), Vec::new());
+        }
+        // Ack pn 5: newly acked [5]; detection declares pns 1 and 2 by
+        // the packet threshold (5 >= pn + 3) and arms the time-threshold
+        // timer for pns 3/4 (sent t=100, not yet at the time threshold).
+        let out = e.on_ack(PnSpace::ApplicationData, 5, &[5], 0, 110);
+        assert_eq!(
+            out.newly_lost.iter().map(|p| p.packet_number).collect::<Vec<_>>(),
+            vec![1, 2]
+        );
+        let loss_time = e.loss_time_of(PnSpace::ApplicationData);
+        assert!(loss_time.is_some());
+        assert!(e.sent_contains(PnSpace::ApplicationData, 3));
+        assert!(e.sent_contains(PnSpace::ApplicationData, 4));
+        // Ack pn 6 (a real advance): pn 3 crosses the packet threshold.
+        let out = e.on_ack(PnSpace::ApplicationData, 6, &[6], 0, 135);
+        assert_eq!(
+            out.newly_lost.iter().map(|p| p.packet_number).collect::<Vec<_>>(),
+            vec![3]
+        );
+        let loss_time_after = e.loss_time_of(PnSpace::ApplicationData);
+        // Now a DUPLICATE ACK framing largest 6 whose ack list contains
+        // only already-removed packets: no newly tracked packet, so no
+        // loss detection may run — pn 4 (2 below the largest) must not
+        // be spuriously declared, and no tracked state changes.
+        let out = e.on_ack(PnSpace::ApplicationData, 6, &[6], 0, 140);
+        assert!(out.newly_acked.is_empty());
+        assert!(out.newly_lost.is_empty(), "duplicate ACK declares nothing");
+        assert!(e.sent_contains(PnSpace::ApplicationData, 4));
+        assert_eq!(e.loss_time_of(PnSpace::ApplicationData), loss_time_after);
+        // A duplicate ACK may also frame the largest without any ack
+        // entries at all — same no-op guarantee.
+        let out = e.on_ack(PnSpace::ApplicationData, 6, &[], 0, 141);
+        assert!(out.newly_lost.is_empty());
+        assert!(e.sent_contains(PnSpace::ApplicationData, 4));
     }
 }
