@@ -20,7 +20,9 @@ included — the pitfalls live in `LESSONS.md`).
    pattern).
 4. Performance & memory: any new relay path gets a throughput and a
    memory-bounding regression (precedent: 64 MB relayed → observed
-   +88–376 KB RSS, asserted bound < 2 MB).
+   +88–376 KB RSS, asserted bound < 8 MB per D-0015 — the gate-0005
+   remediation reconciles this standing text with D-0015; the earlier
+   "< 2 MB" phrasing here was stale).
 5. Literature techniques with citations in `docs/TECHNIQUES.md` where they
    measurably help (precedent: CUBIC, BBR-model, CoDel, DRR, HyStart++).
 6. Honesty: not-yet-live protocols keep returning per-driver milestone
@@ -125,7 +127,8 @@ annotations: BLAKE2b cut-or-justify, constant-time bar for X25519/bignum.
    module docs = the recorded criterion. Independent verification: RFC's
    own §5 python decode code + §4 pseudocode transcription → ALL 9
    CHECKS PASSED (vectors, §6.1 both directions, u=0 zero case, iterated
-   1 + 1,000 — scripts/verify_x25519_rfc7748.py); iterated tests
+   1 + 1,000 — harness/scripts/verify/verify_x25519_rfc7748.py
+   [path corrected at gate-0005 remediation, A1-C1]); iterated tests
    #[ignore] release-mode-only per D-0032 (1,000-iter PASSED 0.12 s
    release; 1M PASS in the journal addendum). +8 tests (6 default + 2
    ignored), local 120-green, first-compile green.
@@ -274,7 +277,8 @@ Acceptance criteria (all measurable):
   cited vector sources that do not exist as vectors): CIOS Montgomery
   verified by an in-crate differential (mont_mul vs plain modmul on the
   ground-truth key) plus a limb-level Python CIOS simulation with T < 2n
-  asserted (rsa_ground_truth.py, rerun green 2026-11-25); PKCS#1 v1.5
+  asserted (harness/scripts/verify/rsa_ground_truth.py [path corrected
+  at gate-0005 remediation, A1-C1], rerun green 2026-11-25); PKCS#1 v1.5
   and PSS verify per RFC 8017 §9.2/§9.1.2 PROCEDURES (those sections
   define encodings, not vectors) with signatures ground-truthed via
   Python big-int pow + OpenSSL 3.5.7 on a deterministic key (RFC 8017
@@ -333,9 +337,13 @@ Acceptance criteria (all measurable):
   WORKFLOW §2.6, D-0011; do NOT hardcode record numbers) required
   before starting TLS.
 
-## S2 — holo-tls: from-scratch TLS 1.3 client (RFC 8446)
+## S2 — holo-tls: from-scratch TLS 1.3 client (RFC 8446) — COMPLETE (gate 0008 consensus; delivered via PR #4)
 
-X25519, suites 0x1301/02/03, HRR cookie, RSA CertVerify (PKCS#1 v1.5 +
+X25519, suites 0x1301/0x1303 (charter amended at the gate-0005
+remediation per A2-C1: 0x1302 is NOT offered — it was implemented with
+SHA-256 only, and an unverified advertised suite is worse than an
+unadvertised one; 0x1302 falls to the catch-all UnsupportedCipherSuite),
+HRR cookie, RSA CertVerify (PKCS#1 v1.5 +
 PSS via CIOS Montgomery bignum — final carry limb!), SPKI pinning,
 hostname match, in-crate loopback server with embedded RSA-2048
 cert (self-made, labeled as such — re-scoped from S1 at gate 0004,
@@ -343,11 +351,89 @@ A3-C3). ~18 tests. Acceptance: full handshake + application data over
 loopback; transcript-hash mismatch and pin mismatch rejected; downgrade
 attempts rejected.
 
+**Gate 0005 (S2→S3, record 0005-s2-to-s3-gate.md): HALTED** — 1x
+PROCEED_WITH_CONDITIONS (A1), 3x BLOCK (A2/A3/A4). S2→S3 transition has
+NO stage authority until the compiled binding conditions are executed and
+the three blocking reviewers re-run non-BLOCK (record 0006). Remediation
+(run 15, PR #4): A2-C1 0x1302 removal, A2-C2 threat-model amendment +
+parser bounds, A3-C1 holo-crypto test tidy, A3-C2 trojan/TLS perf/RSS
+regressions + D-0015 reconciliation, A3-C3 S3 charter measurability
+amendment (above), A3-C4 oracle digest pinning, A1-C1 README/ROADMAP
+citations, A4-C3 graph coverage-gate hardening + negative demo, A4-C4
+RESTORE reclassification, A4-C2 BACKUPS reconciliation (done).
+
+**Gate 0006 (S2→S3 RE-REVIEW, record 0006-s2-to-s3-gate.md): HALTED
+STANDS — A4-only re-review (gate 0007) next.** Reviewing the gate-0005
+remediation at aaa9f989 (base CI run 46356239320 9/9 SUCCESS): A2
+PROCEED (12 findings, obtained via the D-0038 external-LLM mechanism
+after Copilot launch exhaustion — 8 recorded attempts; all findings
+mechanically verified in-tree; one-shot no-execution limitation
+disclosed), A3 PROCEED_WITH_CONDITIONS (C1 satisfied by the record —
+the completed 9/9 run cited; C2 satisfied by the S3 quantitative
+amendment at b724183), A4 BLOCK (C1 satisfied by b724183 ledger/RESTORE
+reconciliation, C2 satisfied by the record's disclosure section, C3
+satisfied by b724183 thresholds). Consensus rule ⇒ BLOCK stands. NEXT:
+gate 0007 = A4-only re-review, base = the record-0006 commit, citing
+b724183 (A4-C1, A3-C2/A4-C3) and the record commit (A4-C2, A3-C1); a
+non-BLOCK verdict completes the all-non-BLOCK consensus and restores S2→S3
+transition authority. A2/A3 are not re-launched (non-BLOCK verdicts in
+hand, conditions satisfied).
+
+**Gate 0007 (S2→S3 A4-ONLY RE-REVIEW, record 0007-s2-to-s3-re-review.md): HALTED
+STANDS — A4-0007-C1..C4 satisfied; gate 0008 A4-only next.** A4 re-ran
+alone per the Consensus rule ("re-run ONLY the blocking reviewer") and
+D-0039 (owner consent), via the D-0038 external-LLM mechanism (OpenRouter
+free-tier nemotron-3-ultra-550b, one-shot no-execution, verbatim-quote
+evidence rules bound up front, record-0006 package redacted for blindness,
+orchestrator-provided CI appendix forced to (suspected)): **VERDICT BLOCK,
+13 findings / 4 conditions.** Aggregator mechanical verification: F1
+(BACKUPS run-16 line), F4 (RESTORE self-verifies the S3 amendment), F5
+(convening-mechanism disclosure), F6 (chain line), F10 (RESTORE scope
+note), F11 (D-0038 audit sound) founded VERBATIM; F7/F8 paraphrase-not-
+verbatim (substance true); F2/F3 design artifacts (orchestrator blindness
+redaction / orchestrator-provided CI evidence); F9/F13 UNFOUNDED (misread
+PR-based delivery as missing main pushes) and F12 UNFOUNDED (contradicted
+by the Consensus rule). Conditions executed (run 17, PR #4): C1 RESTORE
+per-row provenance labels `(at aaa9f98 / run 46356239320)`, C2 D-0039
+owner consent + standing re-launch/escalation rules, C3 BACKUPS append-
+only delivery clarification, C4 D-0038 adequacy assessment (external-LLM
+adequate for A2-style static roles, INADEQUATE ALONE for A4-style live-
+evidence roles; never replace a panel wholesale). Consensus rule ⇒ BLOCK
+stands; S2→S3 transition has NO stage authority. NEXT: gate 0008 = A4-only
+re-review, base = the record-0007 commit. Escalation (D-0039): a repeat
+BLOCK re-raising resolved items, relying on paraphrased evidence, or
+resting on contested interpretations ⇒ escalate to the owner with the
+dissent verbatim instead of auto-remediating. A2/A3 remain not
+re-launched (non-BLOCK verdicts in hand, conditions satisfied).
+
+**Gate 0008 (S2→S3 A4-ONLY RE-REVIEW, record 0008-s2-to-s3-re-review.md):
+CONSENSUS ALL NON-BLOCK — S2→S3 TRANSITION AUTHORITY RESTORED; gate-0005
+halt LIFTED.** A4 re-ran alone (Consensus rule + D-0039) via D-0038
+(OpenRouter free-tier nemotron-3-ultra-550b, one-shot no-execution,
+verbatim-quote rules, records 0006+0007 blindness-redacted, CI appendix
+(suspected)): **VERDICT PROCEED, 9 findings, NO conditions.** Aggregator
+mechanical verification: F1/F2/F3/F4/F6/F8 founded (F5/F7
+paraphrase-not-verbatim, substance true; F3 one misattributed sub-claim —
+negative demos are gate-0005 A4-C3; F7 resolved by consolidating the
+escalation rule into D-0039 at run 18); F9 correctly (suspected).
+A4-0007-C1..C4 confirmed satisfied in-tree. Dissent recorded verbatim:
+rubber-stamp risk (third consecutive A4-only external-LLM re-review);
+standing consequences: D-0038's standing limit bars wholesale panel
+replacement — FULL gates convene the full panel with live-evidence
+mechanisms; D-0039's escalation rule governs future repeat-BLOCKs.
+S2 status: **COMPLETE** (all charter items + driver deliverable shipped;
+gate consensus reached; delivered via PR #4 commits).
+
 **Charter amendments (progress review 0002, A3-C2/C6/F3/F13):**
-- **Driver deliverable (binding condition 1, now in the charter body):
+- **~~Driver deliverable (binding condition 1, now in the charter body):
   S2 delivers ONE TLS-based driver wired into `session.connect` with
   named end-to-end tests (import → connect → tunnel → echo → stats),
-  not just the library.**
+  not just the library.~~** **DONE run 13 (2026-11-30): holo-trojan —
+  trojan-gfw framing over the holo-tls client, SPKI-pinned fail-closed,
+  wired into `session.connect` with the named end-to-end integration
+  test (import → connect → tunnel → 300 KB echo → stats → disconnect);
+  sha224 (the auth digest) + split-halves relay support landed with it.
+  CI verification rides the run-13 push.**
 - **No X.509 parser — SPKI pinning operates on raw DER; hidden ASN.1
   dependencies are a charter violation if any appear.**
 - ~~**"SNI masking" must be defined-and-tested or cut before S2 starts**~~
@@ -363,7 +449,7 @@ attempts rejected.
   parts (chain building, tickets, 0-RTT) are exactly what
   pinning+loopback honestly skip.
 
-## S3 — holo-quic: from-scratch QUIC v1 (RFC 9000/9001/9221)
+## S3 — holo-quic: from-scratch QUIC v1 (RFC 9000/9001/9221) — IN PROGRESS (run 19: test plan pinned + layer 1 varint landed)
 
 Initial salt, header protection (AES / ChaCha 5-byte, sample after the pn
 field), pn decode window seeded from the FIRST packet, CRYPTO reassembly
@@ -373,6 +459,105 @@ recovery over a lossy simulated link; interop-observable framing only
 (loopback) — **i.e. packets a reference QUIC endpoint can decode, tested
 via captured fixtures; no live-network interop claim (ambiguity flagged
 at progress review 0002, A3-F13, resolved by this wording).**
+
+**S3 charter amendment (gate-0005 remediation, A3-C3 — the gate ordered
+the charter amended with measurable criteria BEFORE S3 starts):**
+
+- **Loss/recovery pass criterion (deterministic — quantitative values
+  PINNED here per gate-0006 A4-C3, not deferred to the tests):** a
+  scripted, in-process lossy link with a SEEDED LCG (fixed seed 42) —
+  10% drop + 5% pairwise reorder applied over each 200-packet window —
+  never random-by-default. Acceptance: the client completes the
+  handshake AND delivers **100 KB** of stream data uncorrupted, with
+  total retransmissions ≤ **3×** the ideal packet count for the
+  workload (ideal = ceil(workload / packet-payload)); the test is
+  deterministic (same seed → same drop/reorder list → same assertions;
+  no timing or randomness flake surface). Relaxing ANY of these numbers
+  later requires a recorded decision, not a silent test edit.
+- **Fixture decode pass criterion (deterministic):** captured fixtures
+  (fixed hex, committed in-tree) of handshake/short/header-protected
+  packets from a reference QUIC endpoint must decode to pinned field
+  values (header form, versions, lengths, pn, SCID/DCID) — byte-exact
+  assertions, no tolerance windows. Fixtures are data, cited with their
+  provenance in the test file.
+- **Implementation dependencies/order:** holo-crypto primitives first
+  (AES-128-GCM + ChaCha20-Poly1305 exist from S1; header-protection
+  sample arithmetic is new), then packet-number cipher + header
+  protection, then framing/CRYPTO reassembly, then loss recovery, then
+  the relay profile wiring through holo-engine — each layer landing
+  with its tests before the next starts (same pattern as S1→S2).
+- **Throughput/memory acceptance (floors PINNED per gate-0006 A4-C3):**
+  the S3 relay profile gets the same pair of regressions the SS and
+  Trojan/TLS relays have — loopback throughput over **8 MB** with a
+  debug-build floor of **0.1 MB/s** (the calibrated trojan/TLS debug
+  floor; release precision per the D-0032 ignored-release precedent;
+  measured baselines recorded in the S3 tests when written) and a
+  Linux-only RSS-bounding regression over **64 MB** relayed asserting
+  growth under the **D-0015 8 MB ceiling**.
+
+**S3 status (runs 19-23, 2026-11-30):** transition authority restored by
+record 0008 (gate-0008 consensus ALL NON-BLOCK). The binding test plan
+was written BEFORE implementation per A3-C3/A4-C3: **docs/S3-TEST-PLAN.md**
+(pinned acceptance table, fixture policy, 7-layer order, named test
+inventory; numbers stay pinned in THIS section — relaxing requires a
+recorded decision). LAYER 1 (varint, RFC 9000 §16) LANDED run 19:
+`engine/crates/holo-quic/src/varint.rs` (minimal encoder,
+declared-length-form decoder, truncation-safe) + 6 green tests (RFC §16
+example vectors byte-exact); `Tests (holo-quic)` CI step added; counts
+224→230 / 210→216 re-pinned (README/ARCHITECTURE/STATE). LAYER 2
+(packet-protection primitives on holo-crypto) LANDED run 20: header
+protection RFC 9001 §5.4 (AES/ChaCha20 5-byte masks, sample AFTER the
+pn field at pn_offset+4, mask[0] 4/5-bit) + pn cipher §5.4.1 + RFC 9000
+§17.1/A.2/A.3 pn window; 5 green tests with byte-exact RFC 9001 A.2/A.3
+A.5 vectors). LAYER 3 (initial secrets on holo-crypto) LANDED run 21:
+RFC 9001 §5.2 (HKDF-Extract(salt `38762cf7f55934b34d179ae6a4c80cadccbb7f0a`,
+DCID) used directly as the PRK; client/server secrets via
+"client in"/"server in") + §5.1 "quic key"/"quic iv"/"quic hp"
+derivation reusing the tls13 HkdfLabel encoder (per A.1's published
+encodings the label field is "tls13 " + "quic key"); 1 green test with
+all 8 A.1 values byte-exact + a §5.1→§5.4 hp-mask cross-tie). LAYER 4
+(headers) LANDED run 22: RFC 9000 §17 long/short header codecs in
+holo-quic (fail-closed on fixed bit/version/CID length; 0-RTT parse-
+only reject; Retry out of profile) + `PnWindow` seeded from the FIRST
+received packet; 5 green tests over the A.2/A.3/A.5 fixtures byte-exact
+(holo-quic gains its holo-crypto dep; lock v3 held via cargo +1.77.2;
+counts 236→241 / 222→227 re-pinned). LAYER 5 (CRYPTO reassembly + CID
+alias map) LANDED run 23: RFC 9000 §19.6 CRYPTO frame parser (type
+0x06, truncation + offset-limit fail-closed) + §7.5 `CryptoBuffer`
+in-order reassembly from offset 0 (each byte once; gap-held data never
+delivered early; byte-exact overlap conflicts fail closed as tamper;
+cap → CRYPTO_BUFFER_EXCEEDED) + §5.1.1/§19.15 `ScidAliasMap`
+(initial SCID = seq 0; NEW_CONNECTION_ID length/retire-prior-to
+checks → FRAME_ENCODING_ERROR, CID-value reuse / out-of-order
+sequence → PROTOCOL_VIOLATION, exact-duplicate frame idempotent,
+limit → CONNECTION_ID_LIMIT_ERROR); 3 green tests; counts 241→244 /
+227→230 re-pinned). The LAYER 6 DETAILED PLAN was drafted into
+docs/S3-TEST-PLAN.md BEFORE implementation (run 24): RFC 9002 §6/§A
+pinned from quicwg/base-drafts (rfc9002.md, sha256 e8897b05…6ed; the
+RFC publishes no wire vectors, so byte-exact pinning = the lossy-link
+LCG stream — MMIX recurrence mod 2^64, top-32-bit decision value,
+drop iff out % 100 < 10, reorder swap iff out % 100 < 5 within a
+200-datagram window — with seed-42 values independently recomputed in
+Python and pinned byte-exact); 6 named tests; landing target counts
+244→250 / 230→236. LAYER 6 (loss recovery + the pinned lossy link)
+LANDED run 25: holo-quic `loss` module — per-pn-space sent tracking,
+A.10 DetectAndRemoveLostPackets with the exact boundaries verbatim
+(time_sent <= lost_send_time; largest_acked >= pn + kPacketThreshold 3),
+loss delay max(9/8 * max(latest, smoothed), kGranularity 1 ms) with
+integer arithmetic, retransmit ONLY unacked ranges (acked ranges are
+never re-sent), §6.2 PTO (kInitialRtt 333 ms, exponential backoff,
+expiry never marks packets lost) — plus the test-only `lossy_link`
+harness (cfg(test)): MMIX LCG link (10% drop + 5% pairwise reorder per
+200-datagram window, decisions derived only from the seed) driving a
+full simulated client exchange (scripted handshake over the §5.2
+initial secrets, RFC 9001 §5.3/§5.4 packet protection with header
+protection samples padded per §5.4.2, IW10 in-flight cap, ACK piggy-
+backing, §4.1.2 key discards after the FIN transcript is acknowledged)
+— the seed-42 100 KB charter acceptance passes at 43 rounds with 14
+drops + 3 reorders observed and 13 ApplicationData retransmissions
+against the pinned 258 ceiling; 6 green tests; counts 244→250 /
+230→236 re-pinned. NEXT: layer 7 (relay profile through holo-engine
+integration tests).
 
 **Rescoping note (progress review 0002, Green-R2): real QUIC stacks run
 3.7k–10.3k LOC with documented ongoing logic bugs (NDSS 2026); S3 is
@@ -479,7 +664,11 @@ From Green-R1 (fixes/improvements; full table + citations in the run's
 report, summarized in the 0002 session journal): R-01 salt-replay cache
 (= A2-C1, S1), R-02 ProbeGuard bounding + randomized slow-close (S1),
 R-05 subprocess-oracle interop harness against shadowsocks-rust/sing-box
-binaries in CI (S1 backlog — CI-side only, D-0002 intact), R-07 OpenSSL
+binaries in CI (S1 backlog — CI-side only, D-0002 intact) — **LANDED run 14
+(2026-11-30): `engine/crates/holo-ss/tests/interop.rs` (10 `#[ignore]`d
+tests, both directions × chacha20/xchacha20/aes-256-gcm, pinned
+shadowsocks-rust v1.25.0 + sing-box v1.14.6) + CI job `Interop oracle`;
+caught + fixed the mac_data empty-AAD wire defect on its first live run**, R-07 OpenSSL
 CLI differential + NIST ACVP fixtures (S1 backlog; also closes the
 OpenSSL process-evidence debt honestly), R-09 DNS-leak hardening /
 remote resolution default (S1 backlog), R-13 write_vectored + zero-copy

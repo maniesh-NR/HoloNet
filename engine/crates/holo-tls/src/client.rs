@@ -46,9 +46,10 @@
 //! ```
 //!
 //! `key_length` is 16 for TLS_AES_128_GCM_SHA256 and 32 for
-//! TLS_AES_256_GCM_SHA384 / TLS_CHACHA20_POLY1305_SHA256 (§B.4 key-length
-//! column; SHA-256 hashes the transcript for all three — see the deviation
-//! note on [`AeadAlg::from_suite`]).
+//! TLS_CHACHA20_POLY1305_SHA256 (§B.4 key-length column); SHA-256 hashes
+//! the transcript for BOTH offered suites (0x1302, whose SHA-384 schedule
+//! is not implemented, is deliberately not offered — see the note on
+//! [`AeadAlg::from_suite`]).
 //!
 //! # Record protection (RFC 8446 §5.2, verbatim)
 //!
@@ -496,17 +497,16 @@ impl Entropy for InjectedEntropy {
 // AEAD + record protection (§5.2)
 // ===========================================================================
 
-/// The three negotiated cipher suites' AEAD engines.
-/// NOTE (documented deviation): TLS_AES_256_GCM_SHA384 (0x1302) formally
-/// pairs AES-256-GCM with a SHA-384 transcript; holo-crypto implements
-/// SHA-256 only, so this crate negotiates 0x1302 with the SHA-256
-/// transcript/schedule (identical behaviour on both loopback peers, pinned
-/// by tests; NOT interoperable with a real 0x1302 peer — recorded in the
-/// module report).
+/// The negotiated cipher suites' AEAD engines.
+/// TLS_AES_256_GCM_SHA384 (0x1302) is DELIBERATELY NOT IMPLEMENTED and NOT
+/// offered (fail-closed): it formally pairs AES-256-GCM with a SHA-384
+/// transcript/key schedule; holo-crypto implements SHA-256 only, and a
+/// SHA-256-schedule 0x1302 would be silently non-interoperable with every
+/// compliant peer (gate-0005 A2-C1). Offering only suites whose whole
+/// schedule is implemented keeps every negotiation honest.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AeadAlg {
     Aes128Gcm,
-    Aes256Gcm,
     ChaCha20Poly1305,
 }
 
@@ -514,17 +514,19 @@ impl AeadAlg {
     pub(crate) fn from_suite(suite: u16) -> Result<Self, ClientError> {
         match suite {
             cipher_suite::TLS_AES_128_GCM_SHA256 => Ok(AeadAlg::Aes128Gcm),
-            cipher_suite::TLS_AES_256_GCM_SHA384 => Ok(AeadAlg::Aes256Gcm),
             cipher_suite::TLS_CHACHA20_POLY1305_SHA256 => Ok(AeadAlg::ChaCha20Poly1305),
+            // 0x1302 hits the catch-all: UnsupportedCipherSuite —
+            // fail-closed (its SHA-384 schedule is not implemented, so it
+            // must never be selectable).
             s => Err(ClientError::UnsupportedCipherSuite(s)),
         }
     }
 
-    /// §B.4 key-length column: 16 for AES-128, 32 for AES-256 and ChaCha20.
+    /// §B.4 key-length column: 16 for AES-128, 32 for ChaCha20.
     pub(crate) fn key_len(self) -> usize {
         match self {
             AeadAlg::Aes128Gcm => 16,
-            AeadAlg::Aes256Gcm | AeadAlg::ChaCha20Poly1305 => 32,
+            AeadAlg::ChaCha20Poly1305 => 32,
         }
     }
 }
@@ -539,7 +541,7 @@ pub(crate) fn aead_seal(
     plaintext: &[u8],
 ) -> Vec<u8> {
     match alg {
-        AeadAlg::Aes128Gcm | AeadAlg::Aes256Gcm => gcm::encrypt(key, nonce, aad, plaintext),
+        AeadAlg::Aes128Gcm => gcm::encrypt(key, nonce, aad, plaintext),
         AeadAlg::ChaCha20Poly1305 => {
             let k: [u8; 32] = key.try_into().expect("chacha key is 32 bytes by construction");
             aead_chacha20poly1305_encrypt(&k, nonce, aad, plaintext)
@@ -557,7 +559,7 @@ pub(crate) fn aead_open(
     ct_and_tag: &[u8],
 ) -> Result<Vec<u8>, &'static str> {
     match alg {
-        AeadAlg::Aes128Gcm | AeadAlg::Aes256Gcm => gcm::decrypt(key, nonce, aad, ct_and_tag),
+        AeadAlg::Aes128Gcm => gcm::decrypt(key, nonce, aad, ct_and_tag),
         AeadAlg::ChaCha20Poly1305 => {
             let k: [u8; 32] = key.try_into().expect("chacha key is 32 bytes by construction");
             aead_chacha20poly1305_decrypt(&k, nonce, aad, ct_and_tag)
@@ -933,7 +935,6 @@ impl<'a> Hs<'a> {
             session_id: handshake::compat_mode_session_id().to_vec(),
             offered: vec![
                 cipher_suite::TLS_AES_128_GCM_SHA256,
-                cipher_suite::TLS_AES_256_GCM_SHA384,
                 cipher_suite::TLS_CHACHA20_POLY1305_SHA256,
             ],
             transcript: Vec::new(),
@@ -1426,7 +1427,9 @@ impl Client {
     ///   lines 4413-4417);
     /// - legacy_session_id = 32 zero bytes (compatibility mode, §4.1.2
     ///   lines 1596-1602: "need not be random");
-    /// - cipher_suites [0x1301, 0x1302, 0x1303] (§B.4);
+    /// - cipher_suites [0x1301, 0x1303] (§B.4; 0x1302 deliberately NOT
+///   offered — its SHA-384 transcript/schedule is not implemented and a
+///   SHA-256-schedule 0x1302 would not interoperate: gate-0005 A2-C1);
     /// - supported_groups [x25519] (§4.2.7) + matching key_share (§4.2.8);
     /// - supported_versions [0x0304] (§4.2.1);
     /// - signature_algorithms [rsa_pss_rsae_sha256(0x0804),
@@ -1467,7 +1470,6 @@ impl Client {
             legacy_session_id: &session_id,
             cipher_suites: &[
                 cipher_suite::TLS_AES_128_GCM_SHA256,
-                cipher_suite::TLS_AES_256_GCM_SHA384,
                 cipher_suite::TLS_CHACHA20_POLY1305_SHA256,
             ],
             legacy_compression_methods: &[0],
@@ -1506,7 +1508,7 @@ pub struct ClientConn {
 }
 
 impl ClientConn {
-    /// The negotiated cipher suite (0x1301 / 0x1302 / 0x1303).
+    /// The negotiated cipher suite (0x1301 / 0x1303).
     pub fn cipher_suite(&self) -> u16 {
         self.suite
     }
@@ -1537,132 +1539,23 @@ impl ClientConn {
     /// close_notify or clean TCP close).  Each call serves buffered plaintext
     /// first, then opens ONE protected record.
     pub fn read(&mut self, buf: &mut [u8]) -> Result<usize, ClientError> {
-        if buf.is_empty() {
-            return Ok(0);
-        }
-        loop {
-            if !self.rx_buf.is_empty() {
-                let n = buf.len().min(self.rx_buf.len());
-                buf[..n].copy_from_slice(&self.rx_buf[..n]);
-                self.rx_buf.drain(..n);
-                return Ok(n);
-            }
-            if self.eof {
-                return Ok(0);
-            }
-            let res = self.next_app_record();
-            match res {
-                Ok(()) => continue,
-                Err(e) => {
-                    // EOF is a clean close; everything else aborts with the
-                    // mapped fatal alert where sensible (§6).
-                    if e.is_eof() {
-                        self.eof = true;
-                        return Ok(0);
-                    }
-                    if !matches!(e, ClientError::ServerAlert { .. }) {
-                        self.fail_alert(&e);
-                    }
-                    return Err(e);
+        match read_app(
+            &mut self.stream,
+            self.aead,
+            &mut self.rkeys,
+            &mut self.rx_buf,
+            &mut self.eof,
+            buf,
+        ) {
+            Ok(n) => Ok(n),
+            Err(e) => {
+                // Abort with the mapped fatal alert where sensible (§6).
+                if !matches!(e, ClientError::ServerAlert { .. }) {
+                    self.fail_alert(&e);
                 }
+                Err(e)
             }
         }
-    }
-
-    fn next_app_record(&mut self) -> Result<(), ClientError> {
-        let mut hdr = [0u8; 5];
-        self.stream.read_exact(&mut hdr).map_err(ClientError::Io)?;
-        let len = u16::from_be_bytes([hdr[3], hdr[4]]) as usize;
-        match hdr[0] {
-            20 => {
-                let mut payload = vec![0u8; len];
-                self.stream.read_exact(&mut payload).map_err(ClientError::Io)?;
-                if payload != [0x01] {
-                    return Err(ClientError::MalformedChangeCipherSpec);
-                }
-            }
-            21 => {
-                let mut payload = vec![0u8; len];
-                self.stream.read_exact(&mut payload).map_err(ClientError::Io)?;
-                if payload.len() == 2
-                    && payload[0] == AlertLevel::Warning.as_u8()
-                    && payload[1] == AlertDescription::CloseNotify.as_u8()
-                {
-                    self.eof = true;
-                    return Ok(());
-                }
-                if payload.len() != 2 {
-                    return Err(CodecError::AlertTruncated { got: payload.len() }.into());
-                }
-                let _ = AlertLevel::from_u8(payload[0])?;
-                return Err(ClientError::ServerAlert {
-                    level: payload[0],
-                    description: payload[1],
-                });
-            }
-            22 => {
-                // A plaintext handshake record after the handshake —
-                // protocol violation (everything after the ServerHello is
-                // protected, §5.2); read the payload for stream sanity, then
-                // abort with the right distinct error.
-                let mut payload = vec![0u8; len];
-                self.stream.read_exact(&mut payload).map_err(ClientError::Io)?;
-                let t = payload.first().copied().unwrap_or(0);
-                return Err(match t {
-                    4 | 5 | 13 | 24 => ClientError::UnsupportedHandshake(t),
-                    _ => ClientError::UnexpectedMessage {
-                        expected: "protected application records",
-                        got: 22,
-                    },
-                });
-            }
-            23 => {
-                record::decode_ciphertext_header(&hdr)?;
-                let mut payload = vec![0u8; len];
-                self.stream.read_exact(&mut payload).map_err(ClientError::Io)?;
-                let (ct, content) = open_record(self.aead, &mut self.rkeys, &hdr, &payload)?;
-                match ct {
-                    ContentType::ApplicationData => {
-                        self.rx_buf = content;
-                        return Ok(());
-                    }
-                    ContentType::Alert => {
-                        if content.len() == 2
-                            && content[0] == AlertLevel::Warning.as_u8()
-                            && content[1] == AlertDescription::CloseNotify.as_u8()
-                        {
-                            self.eof = true;
-                            return Ok(());
-                        }
-                        if content.len() != 2 {
-                            return Err(CodecError::AlertTruncated { got: content.len() }.into());
-                        }
-                        let _ = AlertLevel::from_u8(content[0])?;
-                        return Err(ClientError::ServerAlert {
-                            level: content[0],
-                            description: content[1],
-                        });
-                    }
-                    ContentType::Handshake => {
-                        // NewSessionTicket / KeyUpdate / client-auth after the
-                        // handshake: out of scope by charter — distinct error.
-                        let t = content.first().copied().unwrap_or(0);
-                        return Err(match t {
-                            4 | 5 | 13 | 24 => ClientError::UnsupportedHandshake(t),
-                            _ => ClientError::UnexpectedMessage {
-                                expected: "application data after the handshake",
-                                got: t,
-                            },
-                        });
-                    }
-                    ContentType::ChangeCipherSpec => {
-                        return Err(ClientError::MalformedChangeCipherSpec);
-                    }
-                }
-            }
-            other => return Err(CodecError::RecordUnknownContentType(other).into()),
-        }
-        Ok(())
     }
 
     /// Best-effort fatal alert for app-phase aborts (encrypted with the
@@ -1690,6 +1583,233 @@ impl ClientConn {
         self.stream.flush().map_err(ClientError::Io)?;
         self.stream.shutdown(Shutdown::Write).ok();
         Ok(())
+    }
+
+    /// Split into independent read/write halves for two-thread relaying
+    /// (the holo-socks pump model: one thread per direction).  The socket is
+    /// duplicated (`try_clone`); the read half keeps the record-reader state,
+    /// the write half the record-writer — per-direction key sequences stay
+    /// exact because TLS 1.3 keys are unidirectional (§7.2).
+    pub fn split_rw(self) -> (ClientReadHalf, ClientWriteHalf) {
+        let rstream = self.stream.try_clone().expect("tls: stream try_clone");
+        (
+            ClientReadHalf {
+                stream: rstream,
+                aead: self.aead,
+                rkeys: self.rkeys,
+                rx_buf: self.rx_buf,
+                eof: self.eof,
+            },
+            ClientWriteHalf {
+                stream: self.stream,
+                aead: self.aead,
+                wkeys: self.wkeys,
+            },
+        )
+    }
+}
+
+/// Advance the app-data read state (buffered plaintext first, then ONE
+/// protected record) until `buf` can be served; shared by [`ClientConn`]
+/// and [`ClientReadHalf`].  Clean peer closes (close_notify / TCP EOF) map
+/// to `*eof = true` + Ok(0); everything else is a fatal error.
+fn read_app(
+    stream: &mut TcpStream,
+    aead: AeadAlg,
+    rkeys: &mut ReadKeys,
+    rx_buf: &mut Vec<u8>,
+    eof: &mut bool,
+    buf: &mut [u8],
+) -> Result<usize, ClientError> {
+    if buf.is_empty() {
+        return Ok(0);
+    }
+    loop {
+        if !rx_buf.is_empty() {
+            let n = buf.len().min(rx_buf.len());
+            buf[..n].copy_from_slice(&rx_buf[..n]);
+            rx_buf.drain(..n);
+            return Ok(n);
+        }
+        if *eof {
+            return Ok(0);
+        }
+        match next_app_record(stream, aead, rkeys, rx_buf, eof) {
+            Ok(()) => continue,
+            Err(e) => {
+                if e.is_eof() {
+                    *eof = true;
+                    return Ok(0);
+                }
+                return Err(e);
+            }
+        }
+    }
+}
+
+fn next_app_record(
+    stream: &mut TcpStream,
+    aead: AeadAlg,
+    rkeys: &mut ReadKeys,
+    rx_buf: &mut Vec<u8>,
+    eof: &mut bool,
+) -> Result<(), ClientError> {
+    let mut hdr = [0u8; 5];
+    stream.read_exact(&mut hdr).map_err(ClientError::Io)?;
+    let len = u16::from_be_bytes([hdr[3], hdr[4]]) as usize;
+    match hdr[0] {
+        20 => {
+            let mut payload = vec![0u8; len];
+            stream.read_exact(&mut payload).map_err(ClientError::Io)?;
+            if payload != [0x01] {
+                return Err(ClientError::MalformedChangeCipherSpec);
+            }
+        }
+        21 => {
+            let mut payload = vec![0u8; len];
+            stream.read_exact(&mut payload).map_err(ClientError::Io)?;
+            if payload.len() == 2
+                && payload[0] == AlertLevel::Warning.as_u8()
+                && payload[1] == AlertDescription::CloseNotify.as_u8()
+            {
+                *eof = true;
+                return Ok(());
+            }
+            if payload.len() != 2 {
+                return Err(CodecError::AlertTruncated { got: payload.len() }.into());
+            }
+            let _ = AlertLevel::from_u8(payload[0])?;
+            return Err(ClientError::ServerAlert {
+                level: payload[0],
+                description: payload[1],
+            });
+        }
+        22 => {
+            // A plaintext handshake record after the handshake —
+            // protocol violation (everything after the ServerHello is
+            // protected, §5.2); read the payload for stream sanity, then
+            // abort with the right distinct error.
+            let mut payload = vec![0u8; len];
+            stream.read_exact(&mut payload).map_err(ClientError::Io)?;
+            let t = payload.first().copied().unwrap_or(0);
+            return Err(match t {
+                4 | 5 | 13 | 24 => ClientError::UnsupportedHandshake(t),
+                _ => ClientError::UnexpectedMessage {
+                    expected: "protected application records",
+                    got: 22,
+                },
+            });
+        }
+        23 => {
+            record::decode_ciphertext_header(&hdr)?;
+            let mut payload = vec![0u8; len];
+            stream.read_exact(&mut payload).map_err(ClientError::Io)?;
+            let (ct, content) = open_record(aead, rkeys, &hdr, &payload)?;
+            match ct {
+                ContentType::ApplicationData => {
+                    *rx_buf = content;
+                    return Ok(());
+                }
+                ContentType::Alert => {
+                    if content.len() == 2
+                        && content[0] == AlertLevel::Warning.as_u8()
+                        && content[1] == AlertDescription::CloseNotify.as_u8()
+                    {
+                        *eof = true;
+                        return Ok(());
+                    }
+                    if content.len() != 2 {
+                        return Err(CodecError::AlertTruncated { got: content.len() }.into());
+                    }
+                    let _ = AlertLevel::from_u8(content[0])?;
+                    return Err(ClientError::ServerAlert {
+                        level: content[0],
+                        description: content[1],
+                    });
+                }
+                ContentType::Handshake => {
+                    // NewSessionTicket / KeyUpdate / client-auth after the
+                    // handshake: out of scope by charter — distinct error.
+                    let t = content.first().copied().unwrap_or(0);
+                    return Err(match t {
+                        4 | 5 | 13 | 24 => ClientError::UnsupportedHandshake(t),
+                        _ => ClientError::UnexpectedMessage {
+                            expected: "application data after the handshake",
+                            got: t,
+                        },
+                    });
+                }
+                ContentType::ChangeCipherSpec => {
+                    return Err(ClientError::MalformedChangeCipherSpec);
+                }
+            }
+        }
+        other => return Err(CodecError::RecordUnknownContentType(other).into()),
+    }
+    Ok(())
+}
+
+fn conn_io_err(e: ClientError) -> std::io::Error {
+    std::io::Error::new(std::io::ErrorKind::ConnectionAborted, e.to_string())
+}
+
+/// The read half of [`ClientConn::split_rw`].  EOF (peer close_notify or TCP
+/// close) reads as Ok(0); fatal protocol errors surface as io::Error.  A
+/// fatal READ error cannot send an alert (the write half owns the write
+/// keys); the relay loop tears the connection down instead — same visible
+/// outcome for the peer, honestly noted here.
+#[derive(Debug)]
+pub struct ClientReadHalf {
+    stream: TcpStream,
+    aead: AeadAlg,
+    rkeys: ReadKeys,
+    rx_buf: Vec<u8>,
+    eof: bool,
+}
+
+impl std::io::Read for ClientReadHalf {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        read_app(
+            &mut self.stream,
+            self.aead,
+            &mut self.rkeys,
+            &mut self.rx_buf,
+            &mut self.eof,
+            buf,
+        )
+        .map_err(conn_io_err)
+    }
+}
+
+/// The write half of [`ClientConn::split_rw`]: seals one application-data
+/// record per call (fragmenting at the §5.4 TLSInnerPlaintext bound;
+/// `write_all` loops), mirroring [`ClientConn::write`] semantics.
+#[derive(Debug)]
+pub struct ClientWriteHalf {
+    stream: TcpStream,
+    aead: AeadAlg,
+    wkeys: WriteKeys,
+}
+
+impl std::io::Write for ClientWriteHalf {
+    fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+        if data.is_empty() {
+            return Ok(0);
+        }
+        let take = data.len().min(MAX_APP_CONTENT);
+        let wire = seal_record(
+            self.aead,
+            &mut self.wkeys,
+            ContentType::ApplicationData,
+            &data[..take],
+        )
+        .map_err(conn_io_err)?;
+        self.stream.write_all(&wire)?;
+        self.stream.flush()?;
+        Ok(take)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.stream.flush()
     }
 }
 
@@ -1852,17 +1972,30 @@ mod tests {
     }
 
     #[test]
-    fn e2e_aes256gcm_suite_negotiated() {
+    fn e2e_server_selecting_unoffered_suite_aborts() {
+        // A server that selects TLS_AES_256_GCM_SHA384 (0x1302) — which the
+        // client deliberately does NOT offer (its SHA-384 schedule is not
+        // implemented; gate-0005 A2-C1) — is a protocol violation: the
+        // loopback server refuses it (SuiteNotOffered) and the handshake
+        // aborts on both sides. Fail-closed, never a silent SHA-256
+        // re-interpretation.
         let mut server = LoopbackServer::bind().unwrap();
         server.suite = 0x1302;
         let (addr, join) = spawn(server, Some(0xC0FFEE_0004));
-        let mut conn =
-            client_connect(addr, &cfg_for("localhost"), Some(0xC0FFEE_0003), false)
-                .expect("handshake");
-        assert_eq!(conn.cipher_suite(), 0x1302);
-        echo_round(&mut conn, b"aes-256 echo");
-        conn.send_close_notify().unwrap();
-        join.join().unwrap().expect("server clean");
+        let err = client_connect(addr, &cfg_for("localhost"), Some(0xC0FFEE_0003), false)
+            .expect_err("a server suite outside the offer MUST abort the handshake");
+        // The server refuses BEFORE ServerHello (SuiteNotOffered), so the
+        // client's visible outcome is a closed connection mid-handshake.
+        let msg = format!("{err}");
+        assert!(
+            msg.contains("fill whole buffer") || msg.contains("closed"),
+            "got: {msg}"
+        );
+        let srv = join.join().unwrap();
+        assert!(
+            matches!(srv, Err(ServerError::SuiteNotOffered(0x1302))),
+            "server must refuse the unoffered suite, got: {srv:?}"
+        );
     }
 
     // ---- 4. HelloRetryRequest with a fresh key share ----------------------
@@ -2068,8 +2201,8 @@ mod tests {
         assert_eq!(ch.legacy_session_id.len(), 32);
         assert_eq!(
             ch.cipher_suites,
-            vec![0x1301, 0x1302, 0x1303],
-            "suites [0x1301, 0x1302, 0x1303]"
+            vec![0x1301, 0x1303],
+            "suites [0x1301, 0x1303] — 0x1302 deliberately not offered (A2-C1)"
         );
         let ext_types: Vec<u16> = ch.extensions.iter().map(|e| e.ext_type).collect();
         assert_eq!(
@@ -2110,10 +2243,12 @@ mod tests {
         // digest was captured from the first implementation run and pinned
         // here; any profile drift changes this hash.
         let digest = sha256::digest(&f1.client_hello);
-        // Re-pinned after the lead's wire-fix session (the builder itself is
-        // separately pinned byte-identical against the RFC 8448 trace); the
-        // anchor exists to catch silent profile drift between builds.
-        let pinned = "f20ba9facb8cb8d85c08af04359e4943b71fffca3d041299ba4b71f448b8c907";
+        // Re-pinned after the lead's wire-fix session and again for the
+        // gate-0005 A2-C1 change (0x1302 removed from the offered list;
+        // the builder itself is separately pinned byte-identical against
+        // the RFC 8448 trace); the anchor exists to catch silent profile
+        // drift between builds.
+        let pinned = "530a2b24e80bfaccdc817aefbc43a082312b30d6875c104ce22ef6fb0b714e67";
         let got: String = digest.iter().map(|b| format!("{b:02x}")).collect();
         assert_eq!(got, pinned, "ClientHello flight bytes drifted");
 

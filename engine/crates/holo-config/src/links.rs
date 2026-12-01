@@ -251,6 +251,9 @@ fn parse_trojan(rest: &str) -> Result<P, String> {
     if let Some(t) = qget(&query, "type") {
         params.insert("network".into(), t);
     }
+    if let Some(pin) = qget(&query, "pinSHA256") {
+        params.insert("pin_sha256".into(), pin);
+    }
     Ok(profile("trojan", &host, port, &name, params))
 }
 
@@ -378,6 +381,11 @@ mod tests {
         let ps = parse_line("trojan://s3cret@example.com:443?sni=cdn.example.com#tj").unwrap();
         assert_eq!(get_or_empty(&ps[0].params, "password"), "s3cret");
         assert_eq!(get_or_empty(&ps[0].params, "sni"), "cdn.example.com");
+        let ps = parse_line(
+            "trojan://s3cret@example.com:443?sni=cdn.example.com&pinSHA256=abcd1234#tj",
+        )
+        .unwrap();
+        assert_eq!(get_or_empty(&ps[0].params, "pin_sha256"), "abcd1234");
         let ps = parse_line("hy2://auth@h.example.com:8443?obfs=salamander&obfs-password=xyz#hy")
             .unwrap();
         assert_eq!(ps[0].driver, "hysteria2");

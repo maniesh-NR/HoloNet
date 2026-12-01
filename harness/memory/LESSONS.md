@@ -307,3 +307,13 @@
   direct-query rule is proven necessary. Do not "fix" poll_ci.sh by
   re-trying the same filter — query without the filter and match the
   sha client-side, as the rule says.
+- (run 14, interop job) Extracting archives in `$RUNNER_TEMP` on
+  windows-latest with Git-bash GNU tar: a `D:`-prefixed path is parsed as
+  a REMOTE HOST ("tar: Cannot connect to D: resolve failed"). The obvious
+  fix `--force-local` is a GNU-ism that macOS bsdtar REJECTS outright,
+  and it would not have saved Windows anyway — the Windows release
+  packages are `.zip`, which tar cannot read. Portable recipe adopted in
+  ci.yml: `cd "$RUNNER_TEMP"` and use RELATIVE paths everywhere; extract
+  zips with `python -m zipfile -e` (python is preinstalled on all
+  runners) and only tar.xz with `tar -xf`. Two CI attempts were burned
+  learning this; do not "fix" it back to absolute paths.

@@ -1,0 +1,9 @@
+[package]
+name = "holo-quic"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "HoloNet QUIC v1 client-relay profile (RFC 9000/9001/9221) — pure std, loopback-only, no 0-RTT/migration/qlog/v2"
+
+[dependencies]
+holo-crypto = { path = "../holo-crypto" }

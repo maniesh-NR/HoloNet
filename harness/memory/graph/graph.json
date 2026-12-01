@@ -48,8 +48,8 @@
    "harness/adversarial/verdicts/",
    "docs/THREAT-MODEL.md"
   ],
-  "updated": "2026-11-21",
-  "updated_by": "run 2026-11-21a (XChaCha wire fix): +D-0029 +SES-2026-11-21a +3 test nodes; GAP-xchacha closed; component/stage/condition summaries refreshed; stale planned-test nodes flipped to shipped."
+  "updated": "2026-11-30",
+  "updated_by": "run 25 (S3 layer 6 landed): +SES-2026-11-30q, +T-quic-loss; counts 244->250 / 230->236; next = layer 7 (relay profile through holo-engine)."
  },
  "nodes": [
   {
@@ -57,7 +57,7 @@
    "type": "decision",
    "label": "Project charter",
    "status": "binding",
-   "summary": "GPL-3.0 monorepo; Win7 SP1+/macOS 10.15+/Android 8+/Linux Mint 20+; portable builds; client-only — no servers, no embedded credentials.",
+   "summary": "GPL-3.0 monorepo; Win7 SP1+/macOS 10.15+/Android 8+/Linux Mint 20+; portable builds; client-only \u2014 no servers, no embedded credentials.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -273,7 +273,7 @@
    "type": "stage",
    "label": "holo-tls (TLS 1.3 client)",
    "status": "chartered",
-   "summary": "From-scratch RFC 8446; SPKI pinning on raw DER (no X.509 parser); SNI masking defined-or-cut; ONE TLS driver wired into session.connect.",
+   "summary": "From-scratch RFC 8446; SPKI pinning on raw DER (no X.509 parser); ONE TLS driver (trojan, D-0014/D-0035) wired into session.connect \u2014 LANDED run 13 (2026-11-30). REMAINS: R-05 interop harness + gate 0005.",
    "refs": [
     "harness/memory/ROADMAP.md"
    ]
@@ -282,8 +282,8 @@
    "id": "S3",
    "type": "stage",
    "label": "holo-quic (QUIC v1, client-relay profile)",
-   "status": "chartered",
-   "summary": "Rescoped: no 0-RTT/migration/qlog/v2; reuses holo-net CUBIC.",
+   "status": "in_progress",
+   "summary": "Rescoped: no 0-RTT/migration/qlog/v2; reuses holo-net CUBIC. Test plan PINNED before implementation (run 19, docs/S3-TEST-PLAN.md; A3-C3/A4-C3). Layer 1 (varint, 6 tests) run 19; layer 2 (packet-protection primitives, 5) run 20; layer 3 (initial secrets, 1) run 21; layer 4 (headers + pn window, 5) run 22; layer 5 (CRYPTO reassembly + CID alias map, 3) run 23; layers 6-7 next.",
    "refs": [
     "harness/memory/ROADMAP.md"
    ]
@@ -444,7 +444,7 @@
    "type": "condition",
    "label": "A2-C4 carried checks at gate 0003",
    "status": "open_gate0003",
-   "summary": "Gate-0003(now 0004) checklist; ALL carried checks LANDED (rand-split D-0024, ProbeGuard decay + jittered slow-close + read deadline D-0023, off-loopback A3-C4, XChaCha standard switch D-0029) — the checklist item itself stays open until gate record 0004 is written.",
+   "summary": "Gate-0003(now 0004) checklist; ALL carried checks LANDED (rand-split D-0024, ProbeGuard decay + jittered slow-close + read deadline D-0023, off-loopback A3-C4, XChaCha standard switch D-0029) \u2014 the checklist item itself stays open until gate record 0004 is written.",
    "refs": [
     "harness/memory/ROADMAP.md"
    ]
@@ -614,7 +614,7 @@
    "type": "owner_decision",
    "label": "Trojan descope default (D-0014)",
    "status": "decided",
-   "summary": "DECIDED via D-0035 (2026-11-26): owner RATIFIED D-0014 unchanged — trojan over holo-tls is the named v1.0 second LIVE protocol; hy2/tuic alternates iff S3 on schedule; tripwire N=4 + terminal gate unchanged.",
+   "summary": "DECIDED via D-0035 (2026-11-26): owner RATIFIED D-0014 unchanged \u2014 trojan over holo-tls is the named v1.0 second LIVE protocol; hy2/tuic alternates iff S3 on schedule; tripwire N=4 + terminal gate unchanged.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -634,7 +634,7 @@
    "type": "component",
    "label": "holo-crypto",
    "status": "live",
-   "summary": "ChaCha20/Poly1305/AEAD/XChaCha20/AES-256-GCM/SHA-2/HMAC/HKDF/EVP; 20 vector tests incl. draft-irtf-cfrg-xchacha-03 2.2.1/A.2.1/A.1.",
+   "summary": "ChaCha20/Poly1305/AEAD/XChaCha20/AES-256-GCM/SHA-2/HMAC/HKDF/EVP + QUIC packet-protection primitives (RFC 9001 \u00a75.4 hp mask, \u00a75.2 initial secrets, \u00a75.1 key/iv/hp; RFC 9000 \u00a717.1/A.3 pn window); RFC/NIST vector tests incl. draft-irtf-cfrg-xchacha-03 2.2.1/A.2.1/A.1 and RFC 9001 A.1/A.2/A.3/A.5.",
    "refs": [
     "engine/crates/holo-crypto"
    ]
@@ -1461,7 +1461,7 @@
    "type": "session",
    "label": "BLAKE2s shipped (S1b item 1)",
    "status": "recorded",
-   "summary": "holo-crypto::blake2s (RFC 7693): hash/mac/digest one-shot, keyed+unkeyed §3.3 counter semantics; SIGMA dual-sourced (§2.7 == Appendix D blake2s.c); Appendix B trace replayed state-by-state through the production compression path; Appendix E self-test grand hash + 16 KATs (orphan expectations re-verified vs Python hashlib + OpenSSL 3.5.7); +5 tests, local 97-green, static 99, lock v3 held; run-9 push 6331952 — harness-audit first flagged the missing SES node (this fix closes it), all test jobs green.",
+   "summary": "holo-crypto::blake2s (RFC 7693): hash/mac/digest one-shot, keyed+unkeyed \u00a73.3 counter semantics; SIGMA dual-sourced (\u00a72.7 == Appendix D blake2s.c); Appendix B trace replayed state-by-state through the production compression path; Appendix E self-test grand hash + 16 KATs (orphan expectations re-verified vs Python hashlib + OpenSSL 3.5.7); +5 tests, local 97-green, static 99, lock v3 held; run-9 push 6331952 \u2014 harness-audit first flagged the missing SES node (this fix closes it), all test jobs green.",
    "refs": [
     "harness/memory/sessions/2026-11-21b-blake2s.md"
    ]
@@ -1481,7 +1481,7 @@
    "type": "test",
    "label": "blake2s_rfc7693_appendix_b_trace",
    "status": "passing",
-   "summary": "Round-exact replay of the RFC's 'abc' trace: all 11 v[16] states + final h + digest, through the ONE production compression fn (Option trace hook — no second code path).",
+   "summary": "Round-exact replay of the RFC's 'abc' trace: all 11 v[16] states + final h + digest, through the ONE production compression fn (Option trace hook \u2014 no second code path).",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1491,7 +1491,7 @@
    "type": "test",
    "label": "blake2s_kat_unkeyed / blake2s_kat_keyed",
    "status": "passing",
-   "summary": "16 KATs (8+8, lengths 0..255, keyed with 00..1f) — D-0020 orphan's expectations, each re-verified against Python hashlib.blake2s and OpenSSL 3.5.7 dgst -blake2s256 before reuse; pins the keyed counter semantics (final t = ll + bb).",
+   "summary": "16 KATs (8+8, lengths 0..255, keyed with 00..1f) \u2014 D-0020 orphan's expectations, each re-verified against Python hashlib.blake2s and OpenSSL 3.5.7 dgst -blake2s256 before reuse; pins the keyed counter semantics (final t = ll + bb).",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1501,7 +1501,7 @@
    "type": "test",
    "label": "blake2s_selftest_rfc7693_appendix_e",
    "status": "passing",
-   "summary": "The RFC's own exhaustive vector: grand hash-of-hashes 6a411f08...4c1dfe over 48 digests (outlen 16/20/28/32 x inlen 0/3/64/65/255/1024 x keyed+unkeyed) — includes the >=31-byte inputs that hid the orphan's SIGMA[3][8] defect.",
+   "summary": "The RFC's own exhaustive vector: grand hash-of-hashes 6a411f08...4c1dfe over 48 digests (outlen 16/20/28/32 x inlen 0/3/64/65/255/1024 x keyed+unkeyed) \u2014 includes the >=31-byte inputs that hid the orphan's SIGMA[3][8] defect.",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1511,7 +1511,7 @@
    "type": "session",
    "label": "S1b items 3/4/5 landed (AES-CFB128, TLS 1.3 schedule, bignum+RSA verify)",
    "status": "recorded",
-   "summary": "Owner-authorized autonomous roadmap session. Three parallel implementation agents delivered into isolated scratch workspaces (AES-CFB128 SP 800-38A w/ mechanical pub(crate)+grep-audit enforcement; tls13 HKDF-Expand-Label/Derive-Secret RFC 8446 §7.1 with RFC 8448 chain replay; bignum CIOS Montgomery + RSA PKCS#1 v1.5/PSS verify with Python-big-int + OpenSSL ground truth). X25519 and the python-KAT subagents died twice (empty/deadline); X25519 taken over by the lead mid-session. Lead merged the three lib.rs deliverables via 3-way diff (2 conflicts, additive; 3 brace-structure repairs; cfg(test) gates re-added to helpers whose enclosing test module the merge dropped). Independent spot-checks green (openssl CFB KAT, python HMAC early secret, rsa_ground_truth.py rerun). cfb_usage_audit negative demo live (planted holo-socks probe -> FAIL file:line -> removed -> green). Local 114-green (97+5+3+9), static 116, lock v3 held.",
+   "summary": "Owner-authorized autonomous roadmap session. Three parallel implementation agents delivered into isolated scratch workspaces (AES-CFB128 SP 800-38A w/ mechanical pub(crate)+grep-audit enforcement; tls13 HKDF-Expand-Label/Derive-Secret RFC 8446 \u00a77.1 with RFC 8448 chain replay; bignum CIOS Montgomery + RSA PKCS#1 v1.5/PSS verify with Python-big-int + OpenSSL ground truth). X25519 and the python-KAT subagents died twice (empty/deadline); X25519 taken over by the lead mid-session. Lead merged the three lib.rs deliverables via 3-way diff (2 conflicts, additive; 3 brace-structure repairs; cfg(test) gates re-added to helpers whose enclosing test module the merge dropped). Independent spot-checks green (openssl CFB KAT, python HMAC early secret, rsa_ground_truth.py rerun). cfb_usage_audit negative demo live (planted holo-socks probe -> FAIL file:line -> removed -> green). Local 114-green (97+5+3+9), static 116, lock v3 held.",
    "refs": [
     "harness/memory/sessions/2026-11-25-s1b-completion.md"
    ]
@@ -1531,7 +1531,7 @@
    "type": "decision",
    "label": "D-0031: bignum/RSA constant-time accepted-risk (public-operand verify path)",
    "status": "accepted",
-   "summary": "A3-C6/F13 criterion recorded as accepted-risk: bignum+rsa process PUBLIC data only (sigs, pubkeys, e, hashes, salts); variable-time mont_pow/final-subtract accepted for this stage; no secret-operand op in scope; secret-operand CT becomes a consumer requirement (S2 client-side) — handed to A2 at the S1->S2 gate. RSA shipped verify-only.",
+   "summary": "A3-C6/F13 criterion recorded as accepted-risk: bignum+rsa process PUBLIC data only (sigs, pubkeys, e, hashes, salts); variable-time mont_pow/final-subtract accepted for this stage; no secret-operand op in scope; secret-operand CT becomes a consumer requirement (S2 client-side) \u2014 handed to A2 at the S1->S2 gate. RSA shipped verify-only.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1591,7 +1591,7 @@
    "type": "decision",
    "label": "D-0032: X25519 execution mode (iterated vectors release-mode-only) + CT checklist record",
    "status": "accepted",
-   "summary": "A3-C5/F5: RFC 7748 §5.2 iterated vectors (1k + 1M) are #[ignore]-gated, RELEASE-MODE ONLY, never default debug CI; executed 2026-11-25 (1k PASS 0.12s release; 1M PASS release, journal addendum). A3-C6/F13: the constant-time criterion is recorded in CHECKLIST form in holo-crypto::x25519's module docs (branch-free ladder + fixed fold rounds; XOR-mask cswap; branch-free decodes; 255 fixed iterations; fe_invert branches only on the public p-2 constant; all-zero check via ct_eq; no division on secret data). Both handed to A2 at the S1->S2 gate.",
+   "summary": "A3-C5/F5: RFC 7748 \u00a75.2 iterated vectors (1k + 1M) are #[ignore]-gated, RELEASE-MODE ONLY, never default debug CI; executed 2026-11-25 (1k PASS 0.12s release; 1M PASS release, journal addendum). A3-C6/F13: the constant-time criterion is recorded in CHECKLIST form in holo-crypto::x25519's module docs (branch-free ladder + fixed fold rounds; XOR-mask cswap; branch-free decodes; 255 fixed iterations; fe_invert branches only on the public p-2 constant; all-zero check via ct_eq; no division on secret data). Both handed to A2 at the S1->S2 gate.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1601,7 +1601,7 @@
    "type": "test",
    "label": "x25519_rfc7748_5_2_vector1/_vector2_non_canonical_u/_6_1_dh/_rejects_all_zero/_public_matches + _p_minus_2_exponent_constant",
    "status": "passing",
-   "summary": "RFC §5.2 single-iteration pair (vector2's top-bit u doubles as the non-canonical-acceptance test with the §5 MUST-mask sentence quoted verbatim), §6.1 DH both directions, u=0 all-zero rejection via ct_eq, basepoint consistency, and the p-2 limb-0 0xffffffeb byte-form pin. Independently cross-verified: RFC's own §5 python decode code + §4 pseudocode transcription, ALL 9 CHECKS PASSED (scripts/verify_x25519_rfc7748.py).",
+   "summary": "RFC \u00a75.2 single-iteration pair (vector2's top-bit u doubles as the non-canonical-acceptance test with the \u00a75 MUST-mask sentence quoted verbatim), \u00a76.1 DH both directions, u=0 all-zero rejection via ct_eq, basepoint consistency, and the p-2 limb-0 0xffffffeb byte-form pin. Independently cross-verified: RFC's own \u00a75 python decode code + \u00a74 pseudocode transcription, ALL 9 CHECKS PASSED (scripts/verify_x25519_rfc7748.py).",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1611,7 +1611,7 @@
    "type": "test",
    "label": "x25519_iterated_rfc7748_1000 / _1m (#[ignore], release-mode-only per D-0032)",
    "status": "passing",
-   "summary": "RFC §5.2 iterated vectors: (k,u) := (X25519(k,u), k) from 0900...00. 1,000-iter PASSED release-mode 0.12s; 1M-iter PASSED release-mode (journal addendum). Never run in default debug CI (A3-C5/F5).",
+   "summary": "RFC \u00a75.2 iterated vectors: (k,u) := (X25519(k,u), k) from 0900...00. 1,000-iter PASSED release-mode 0.12s; 1M-iter PASSED release-mode (journal addendum). Never run in default debug CI (A3-C5/F5).",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1621,7 +1621,7 @@
    "type": "decision",
    "label": "D-0033: SNI masking CUT from S2 (gate 0004)",
    "status": "accepted",
-   "summary": "Resolves the S2 charter's binding pre-start amendment (A3-C2/F6 + A1-C1): SNI masking CUT — masked SNI would break SPKI-pinning semantics (the pin would not certify the identity actually reached) and add fingerprinting surface; ECH out of scope for a no-X.509-parser client. S2 charter body amended.",
+   "summary": "Resolves the S2 charter's binding pre-start amendment (A3-C2/F6 + A1-C1): SNI masking CUT \u2014 masked SNI would break SPKI-pinning semantics (the pin would not certify the identity actually reached) and add fingerprinting surface; ECH out of scope for a no-X.509-parser client. S2 charter body amended.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1631,7 +1631,7 @@
    "type": "decision",
    "label": "D-0034: RSA public-exponent validation enforced (gate 0004, A2-C1)",
    "status": "accepted",
-   "summary": "public_key_checks rejects e < 3 or even e (RFC 8017 §3.1) with a distinct error string; named test rsa_rejects_degenerate_exponent pins e=1/2/empty across both verify fns. Closes the forged-signature hole before any S2 config-sourced keys.",
+   "summary": "public_key_checks rejects e < 3 or even e (RFC 8017 \u00a73.1) with a distinct error string; named test rsa_rejects_degenerate_exponent pins e=1/2/empty across both verify fns. Closes the forged-signature hole before any S2 config-sourced keys.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1639,7 +1639,7 @@
   {
    "id": "GATE-0004",
    "type": "gate_record",
-   "label": "Record 0004: the S1->S2 gate — PASSED (4x PROCEED_WITH_CONDITIONS, 0 BLOCK)",
+   "label": "Record 0004: the S1->S2 gate \u2014 PASSED (4x PROCEED_WITH_CONDITIONS, 0 BLOCK)",
    "status": "passed",
    "summary": "Four blind parallel reviewers (prompts archived verbatim, verdicts transcribed exactly): ALL PROCEED_WITH_CONDITIONS -> transition ALLOWED. S1 CLOSED at 9cf3114f (CI 45491740796, ledger 120/119/119 reconciled). Conditions executed in the closure push: D-0033 SNI cut, D-0034 exponent validation, pub(crate) aes (A2-C2), ledger citations refreshed (A1-C2/A3-C6/A4-C2), verify scripts deposited harness/scripts/verify/ (A1-C3/A3-C4), LESSONS entries (poll_ci false-negative + background-job fragility), ROADMAP acceptance-text amendments + ct_eq-exception re-annotation (A3-C3/C5), R-05/07/09/13 dispositions carried (A3-C7). S2 STARTS.",
    "refs": [
@@ -1661,7 +1661,7 @@
    "type": "decision",
    "label": "D-0035: owner decisions 2026-11-26 (D-0014 ratified; PAT kept; CVE poll delegated)",
    "status": "accepted",
-   "summary": "(1) D-0014 trojan descope default RATIFIED unchanged (descope rule owner-ratified; closes the 'owner may override' window). (2) PAT rotation declined this round — old token kept, owner-accepted residual; env-var discipline unchanged. (3) CVE polling delegated to the executor: first poll 2026-11-26 cve_id still null (repo-scoped advisory endpoint; global endpoint 404s until promotion); daily automated poll scheduled, mechanical backfill on assignment.",
+   "summary": "(1) D-0014 trojan descope default RATIFIED unchanged (descope rule owner-ratified; closes the 'owner may override' window). (2) PAT rotation declined this round \u2014 old token kept, owner-accepted residual; env-var discipline unchanged. (3) CVE polling delegated to the executor: first poll 2026-11-26 cve_id still null (repo-scoped advisory endpoint; global endpoint 404s until promotion); daily automated poll scheduled, mechanical backfill on assignment.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1671,7 +1671,7 @@
    "type": "session",
    "label": "Owner decisions executed (D-0035): D-0014 ratified, PAT kept, CVE poll delegated",
    "status": "recorded",
-   "summary": "Docs/harness-only session (zero engine changes; baseline = d8aac80, CI run 45495227224 SUCCESS). Executed the three gate-0004-C7 owner residuals: D-0014 ratified unchanged; PAT rotation declined (residual accepted); CVE polling delegated — first authenticated poll 2026-11-26T06:52Z found cve_id null, daily automated poll scheduled with a mechanical backfill procedure recorded in D-0035. Memory: DECISIONS +D-0035, ROADMAP descope header annotated, OD-d0014 flipped to decided, STATE run-11 header, PROJECT_MEMORY playbook closed.",
+   "summary": "Docs/harness-only session (zero engine changes; baseline = d8aac80, CI run 45495227224 SUCCESS). Executed the three gate-0004-C7 owner residuals: D-0014 ratified unchanged; PAT rotation declined (residual accepted); CVE polling delegated \u2014 first authenticated poll 2026-11-26T06:52Z found cve_id null, daily automated poll scheduled with a mechanical backfill procedure recorded in D-0035. Memory: DECISIONS +D-0035, ROADMAP descope header annotated, OD-d0014 flipped to decided, STATE run-11 header, PROJECT_MEMORY playbook closed.",
    "refs": [
     "harness/memory/sessions/2026-11-26-owner-decisions.md"
    ]
@@ -1681,7 +1681,7 @@
    "type": "decision",
    "label": "D-0036: standing daily autonomous session 18:00 UTC (poll + roadmap)",
    "status": "accepted",
-   "summary": "Owner instruction: the standalone CVE-poll job (549422) is replaced by a merged daily 18:00 UTC autonomous session (job 549467) — ritual, CVE poll (D-0035 mechanics), owner-input-free roadmap implementation as far as stage gates allow, per-stage backups, run-10 agent parallelization, and a MANDATORY pre-close next-day task refresh (create replacement before deleting; journal the id chain; degrades to poll-only when the owner-free roadmap is exhausted).",
+   "summary": "Owner instruction: the standalone CVE-poll job (549422) is replaced by a merged daily 18:00 UTC autonomous session (job 549467) \u2014 ritual, CVE poll (D-0035 mechanics), owner-input-free roadmap implementation as far as stage gates allow, per-stage backups, run-10 agent parallelization, and a MANDATORY pre-close next-day task refresh (create replacement before deleting; journal the id chain; degrades to poll-only when the owner-free roadmap is exhausted).",
    "refs": [
     "harness/memory/DECISIONS.md",
     "harness/memory/sessions/2026-11-26-owner-decisions.md"
@@ -1690,7 +1690,7 @@
   {
    "id": "D-0037",
    "type": "decision",
-   "label": "D-0037: CFB audit matcher — hex-data exception (run 12)",
+   "label": "D-0037: CFB audit matcher \u2014 hex-data exception (run 12)",
    "status": "accepted",
    "summary": "cfb_usage_audit tripped on three spki.rs DER fixtures whose hex constants contain 'cfb' by nibble chance. Matcher now exempts only occurrences WHOLLY inside >=12-char hex runs (data); code-context references (imports, paths, mod, comments) still trip with file:line. Allowlist unchanged. Negative demo re-run green (planted code-context reference -> FAIL -> removed -> green).",
    "refs": [
@@ -1711,9 +1711,9 @@
   {
    "id": "holo-tls",
    "type": "component",
-   "label": "holo-tls — TLS 1.3 client (RFC 8446), S2",
+   "label": "holo-tls \u2014 TLS 1.3 client (RFC 8446), S2",
    "status": "in_progress",
-   "summary": "S2 crate: record/codec/transcript/alerts + spki pinning + key schedule + client handshake state machine + loopback test server (63 tests, CI-verified 194/193/193 ledger incl. e2e over real loopback TCP). REMAINS for S2 closure: the session.connect driver deliverable (trojan framing, binding condition 1) + R-05 interop harness, then gate 0005.",
+   "summary": "S2 crate: record/codec/transcript/alerts + spki pinning + key schedule + client handshake state machine + loopback test server + split-halves two-thread relay support (ClientConn/ServerEchoSession split_rw; 63 tests, CI-verified 194/193/193 ledger). The driver deliverable (holo-trojan wired into session.connect) landed run 13.",
    "refs": [
     "engine/crates/holo-tls/src/lib.rs"
    ]
@@ -1723,7 +1723,7 @@
    "type": "test",
    "label": "holo-tls record/codec/transcript suite (21 named tests, RFC 8448 traces byte-identical)",
    "status": "passing",
-   "summary": "holo-tls record/codec/transcript suite — 21 named tests, RFC 8448 traces byte-identical",
+   "summary": "holo-tls record/codec/transcript suite \u2014 21 named tests, RFC 8448 traces byte-identical",
    "refs": [
     "engine/crates/holo-tls/src/lib.rs"
    ]
@@ -1733,7 +1733,7 @@
    "type": "test",
    "label": "rsa_sign suite (10 tests)",
    "status": "passing",
-   "summary": "rsa_sign suite — 10 tests: NIST CAVS 186-2 + Wycheproof tcIds 81-88 + frozen OpenSSL signature, byte-exact; 64 roundtrips vs verifiers",
+   "summary": "rsa_sign suite \u2014 10 tests: NIST CAVS 186-2 + Wycheproof tcIds 81-88 + frozen OpenSSL signature, byte-exact; 64 roundtrips vs verifiers",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1743,7 +1743,7 @@
    "type": "test",
    "label": "spki suite (17 tests)",
    "status": "passing",
-   "summary": "spki suite — 17 tests: DER walk, pin over full SPKI span (tag+len), RFC 6125 hostname rules, NUL guard; 11 pins python-verified",
+   "summary": "spki suite \u2014 17 tests: DER walk, pin over full SPKI span (tag+len), RFC 6125 hostname rules, NUL guard; 11 pins python-verified",
    "refs": [
     "engine/crates/holo-tls/src/spki.rs"
    ]
@@ -1753,7 +1753,7 @@
    "type": "test",
    "label": "tls13 schedule suite (12 tests)",
    "status": "passing",
-   "summary": "tls13 schedule suite — 12 tests: RFC 8446 7.1 full chain, RFC 8448 3 pinned incl. both Finished verify_data",
+   "summary": "tls13 schedule suite \u2014 12 tests: RFC 8446 7.1 full chain, RFC 8448 3 pinned incl. both Finished verify_data",
    "refs": [
     "engine/crates/holo-tls/src/schedule.rs"
    ]
@@ -1768,6 +1768,394 @@
     "engine/crates/holo-tls/src/client.rs",
     "engine/crates/holo-tls/src/server.rs"
    ]
+  },
+  {
+   "id": "SES-2026-11-30",
+   "type": "session",
+   "label": "Run 13: S2 driver deliverable \u2014 trojan wired into session.connect",
+   "status": "recorded",
+   "summary": "SHA-224 in holo-crypto (shared SHA-2 compression); holo-tls ClientConn/ServerEchoSession split_rw halves for two-thread relay; NEW holo-trojan crate (trojan-gfw framing over holo-tls, SPKI-pinned fail-closed, 8 tests incl. 300 KB loopback e2e + wrong-password/wrong-pin refusals) with shipped testserver; trojan link pinSHA256 import; holo-engine start_data_plane dispatches ss+trojan with a full-handshake probe. 206 green local, 210 countable, lock v3 held, MSRV 1.77.2 green. REMAINS: R-05 interop harness + gate 0005.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s2-trojan-driver.md"
+   ]
+  },
+  {
+   "id": "holo-trojan",
+   "type": "component",
+   "label": "holo-trojan \u2014 trojan-gfw framing over holo-tls (D-0014/D-0035)",
+   "status": "shipped",
+   "summary": "The ONE TLS-based driver the S2 charter delivers: hex(SHA224(password)) CRLF + SOCKS5-address request CRLF over the holo-tls TLS 1.3 client; SPKI pin required (fail-closed, no insecure mode); UDP refused as v0.4 milestone; TrojanConn implements TunnelConn via split halves; testserver = shipped loopback test infrastructure.",
+   "refs": [
+    "engine/crates/holo-trojan/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-trojan-driver-suite",
+   "type": "test",
+   "label": "holo-trojan suite (8 tests incl. loopback e2e)",
+   "status": "passing",
+   "summary": "Auth hash vs Python hashlib ground truth; strict 64-hex pin parsing; request framing bytes (domain/v4/v6); UDP milestone error; probe-then-dial; 300 KB loopback e2e relay; wrong-password refusal (server closes, never relays); wrong-pin refusal (handshake aborts).",
+   "refs": [
+    "engine/crates/holo-trojan/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-sha224-suite",
+   "type": "test",
+   "label": "sha224 suite (2 tests)",
+   "status": "passing",
+   "summary": "FIPS 180-4 vectors cross-checked against Python hashlib (incl. the 1e6-'a' stress vector); domain-separation pin sha224(m) != sha256(m)[:28].",
+   "refs": [
+    "engine/crates/holo-crypto/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-engine-trojan-e2e",
+   "type": "test",
+   "label": "holo-engine trojan integration (2 tests, full IPC chain)",
+   "status": "passing",
+   "summary": "full_chain_ipc_socks_trojan_upstream: import trojan:// link (pinSHA256) \u2192 session.connect \u2192 SOCKS5 \u2192 trojan TLS tunnel \u2192 300 KB echo \u2192 stats \u2192 disconnect; trojan_connect_refuses_profiles_without_pin: missing pin_sha256 refuses connect (fail-closed).",
+   "refs": [
+    "engine/crates/holo-engine/tests/integration.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30b",
+   "type": "session",
+   "label": "Run 14: R-05 subprocess-oracle interop harness (last S2 binding condition)",
+   "status": "recorded",
+   "summary": "NEW holo-ss/tests/interop.rs: 10 #[ignore]d interop tests vs pinned shadowsocks-rust v1.25.0 (ssserver/sslocal) + sing-box v1.14.6 release binaries as subprocesses (D-0002 intact), both directions x chacha20/xchacha20(sing-box only)/aes-256-gcm, 300 KiB echo roundtrips; missing oracle = hard failure in the explicit suite. New CI job 'Interop oracle' (3 OSes). Caught + fixed real shipped defect: holo-crypto mac_data prepended 16 zero bytes for empty AAD (every ss AEAD chunk) -> incompatible with all reference peers while 2.8.2 (12-byte AAD) vectors stayed green; pinned by aead_chacha20poly1305_empty_and_aligned_aad. holo-ss ClientConn read-half init made LAZY (reference servers send salt only after first authenticated chunk; eager init deadlocked). 207/0/13 hermetic, interop 10/10, countable 221, lock v3, MSRV green. REMAINS: gate 0005.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-r05-interop-harness.md"
+   ]
+  },
+  {
+   "id": "T-ss-interop-oracle",
+   "type": "test",
+   "label": "holo-ss R-05 interop suite (10 #[ignore]d tests vs real oracles)",
+   "status": "passing",
+   "summary": "Direction A (our client -> oracle server): ssserver chacha20/aes-256-gcm, sing-box chacha20/xchacha20/aes-256-gcm. Direction B (oracle client -> our server via serve_conn loopback): sslocal chacha20/aes-256-gcm, sing-box chacha20/xchacha20/aes-256-gcm. 300 KiB deterministic echo roundtrip each; explicit --ignored run only; missing oracle binary = hard failure.",
+   "refs": [
+    "engine/crates/holo-ss/tests/interop.rs",
+    ".github/workflows/ci.yml"
+   ]
+  },
+  {
+   "id": "T-aead-empty-aad-pin",
+   "type": "test",
+   "label": "holo-crypto aead_chacha20poly1305_empty_and_aligned_aad (mac_data pin)",
+   "status": "passing",
+   "summary": "pad16 must add ZERO bytes when len % 16 == 0 (empty AAD = every shadowsocks AEAD chunk). Empty-AAD + 16-byte-AAD ciphertexts cross-verified against an independent Python RFC 8439 reference; asserts identical ciphertext + distinct tags. The 2.8.2 vector (12-byte AAD) could not catch this.",
+   "refs": [
+    "engine/crates/holo-crypto/src/lib.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-20g",
+   "type": "session",
+   "label": "Cross-validation progress review 0003 (REVIEW-0003)",
+   "status": "recorded",
+   "summary": "Independent adversarial cross-validation run (owner charge): baseline re-verified 75/75 green; orphan triage of a non-compiling BLAKE2 file (E0422 scoping, KAT failures diagnosed); sandbox-recycle lessons folded into WORKFLOW; produced the record-0003 cross-validation review. Journal previously absent from the graph \u2014 gap caught by the hardened coverage gate (gate-0005 A4-C3) and backfilled here.",
+   "refs": [
+    "harness/memory/sessions/2026-11-20-cross-validation.md"
+   ]
+  },
+  {
+   "id": "GATE-0005",
+   "type": "gate_record",
+   "label": "Record 0005: the S2->S3 gate \u2014 HALTED (1x PROCEED_WITH_CONDITIONS, 3x BLOCK)",
+   "status": "blocked",
+   "summary": "Four blind parallel reviewers convened via Copilot cloud agents (issues #5/#8/#9/#10, base 70f76fd; launch history disclosed in-record). A1 PROCEED_WITH_CONDITIONS; A2, A3, A4 BLOCK \u2014 transition HALTED, no stage authority. Verdicts transcribed verbatim; prompts archived; chain 55f3f989 (0004's verified hash). Binding remediation conditions compiled in-record: A2-C1/C2 (0x1302 + threat model + parser), A3-C1..C4, A4-C3/C4. Remediation runs as run-15 on PR #4; blocking reviewers re-launch afterwards (record 0006).",
+   "refs": [
+    "harness/adversarial/verdicts/0005-s2-to-s3-gate.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30c",
+   "type": "session",
+   "label": "Run 15: gate-0005 remediation \u2014 all binding conditions executed",
+   "status": "recorded",
+   "summary": "Remediation of every compiled condition in record 0005 (S2->S3 HALTED: 1x PWC, 3x BLOCK). A2-C1: 0x1302 removed (offered [0x1301,0x1303], catch-all UnsupportedCipherSuite, replaced test 1:1, flight digest re-pinned 530a2b24). A2-C2: holo-trojan parse_request bounds + prefix-fuzz test; THREAT-MODEL amended to D-0033. A3-C1: ~1004 lines of crate-scope holo-crypto tests moved into mod tests (counts unchanged 62+2i). A3-C2: trojan/TLS throughput (8 MB, 0.1 MB/s debug floor) + RSS (64 MB -> +788 KB < 8 MB D-0015) regressions; ROADMAP standing text reconciled to D-0015. A3-C3: S3 charter amended with deterministic loss/fixture criteria, dependency order, perf/mem acceptance. A3-C4: 6 oracle artifact sha256s pinned in ci.yml + staged-version checks + one-change bump policy. A1-C1: README badge/totals -> 224 countable (210 green + 13 ignored), 120/120 marked HISTORICAL, ARCHITECTURE counts, ROADMAP script paths. A4-C3: coverage gate hardened (full journal identity via refs, required tested_by links; negative demos: removing run-14 node or interop edge FAILS check); SES-2026-11-20g backfilled; 8 missing tested_by edges added; GATE-0005 node added. A4-C4: RESTORE.md status-classification table. 210/0/13 hermetic, countable 224, interop 10/10 local, graph 180+/15x check+smoke, lock v3, MSRV green. REMAINS: re-launch A2/A3/A4 -> record 0006.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-gate0005-remediation.md"
+   ]
+  },
+  {
+   "id": "T-trojan-parser-truncation",
+   "type": "test",
+   "label": "holo-trojan parse_request_truncated_inputs_return_none_never_panic (A2-C2/F3 pin)",
+   "status": "passing",
+   "summary": "Every strict prefix of a valid trojan request parses to None (never panics); bare ATYP cases and unknown ATYP covered. Pins the A2-F3 fix: ATYP 0x03 guards rest.len()<2, domain bound consumed+4 (port 2 bytes + CRLF).",
+   "refs": [
+    "engine/crates/holo-trojan/src/lib.rs"
+   ]
+  },
+  {
+   "id": "T-trojan-relay-perf",
+   "type": "test",
+   "label": "trojan/TLS relay throughput + RSS regressions (grouped; A3-C2)",
+   "status": "passing",
+   "summary": "performance_throughput_trojan_tls_loopback: 8 MB through SOCKS5 -> trojan/TLS -> echo, 0.1 MB/s debug floor (measured 0.6 solo / 0.2 under parallel debug load; release-mode precision per D-0032 precedent). memory_stays_bounded_under_trojan_tls_relay (Linux): 64 MB relayed, RSS growth +788 KB observed, asserted < 8 MB per D-0015. Both via setup_trojan_socks (pinned SPKI, runtime-computed).",
+   "refs": [
+    "engine/crates/holo-engine/tests/integration.rs"
+   ]
+  },
+  {
+   "id": "D-0038",
+   "type": "decision",
+   "label": "D-0038: external-LLM reviewer mechanism for adversarial gates",
+   "status": "active",
+   "summary": "When the Copilot cloud-agent launcher is exhausted (gate-0006: 8 recorded attempts), a reviewer role may be conducted as a one-shot no-execution LLM review through an external model API (owner-approved keys; OpenRouter free-tier nvidia/nemotron-3-ultra-550b-a55b for A2 at gate 0006). Binding rules: verbatim prompt + verbatim in-scope sources with marked elisions; keys env-only, never tracked; raw reply transcribed verbatim with mechanism disclosed; aggregator mechanically verifies every evidence claim and REJECTS non-resolving citations (A2 pass 1 was rejected on exactly these grounds).",
+   "refs": [
+    "harness/memory/DECISIONS.md",
+    "harness/adversarial/verdicts/0006-reviewer-prompts.md"
+   ]
+  },
+  {
+   "id": "GATE-0006",
+   "type": "gate_record",
+   "label": "Record 0006: S2->S3 re-review gate \u2014 HALTED STANDS (A2 PROCEED, A3 PWC, A4 BLOCK); A4-only gate 0007 next",
+   "status": "blocked",
+   "summary": "Re-review of the gate-0005 remediation at aaa9f989 (base CI run 46356239320 9/9 SUCCESS). A2 PROCEED via D-0038 external-LLM mechanism (12 findings, all mechanically verified; 8 failed Copilot launches disclosed in-record). A3 PROCEED_WITH_CONDITIONS (C1 satisfied by the record's completed-run citation; C2 satisfied by b724183 S3 thresholds). A4 BLOCK (C1 b724183; C2 the record's disclosure; C3 b724183). Consensus rule => BLOCK stands. Next: gate 0007 = A4-only re-review citing b724183 + the record commit; non-BLOCK => all-non-BLOCK consensus => S3 authority.",
+   "refs": [
+    "harness/adversarial/verdicts/0006-s2-to-s3-gate.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30h",
+   "type": "session",
+   "label": "Run 16: gate-0006 A2 mechanism (D-0038) + record-0006 aggregation",
+   "status": "recorded",
+   "summary": "Copilot A2 path exhausted (8 attempts recorded); owner supplied alternative provider keys and approved the external-LLM fallback. A2 verdict PROCEED obtained via OpenRouter free-tier nemotron-3-ultra-550b (pass 1 rejected for non-resolving citations, pass 2 accepted with verbatim-quote evidence; all 12 findings mechanically verified in-tree). Record 0006 aggregated: consensus BLOCK \u2014 transition REMAINS HALTED; A3-C1/A4-C2 satisfied by the record, A3-C2/A4-C1/A4-C3 by b724183. Next: gate-0007 A4-only re-review.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-gate0006-review-aggregation.md"
+   ]
+  },
+  {
+   "id": "D-0039",
+   "type": "decision",
+   "label": "D-0039: owner consent for A4-only single-reviewer re-review gates",
+   "status": "active",
+   "summary": "Owner directed gate 0007 as an A4-only re-review (run 17). Binding rule: when a gate BLOCKs and remediation stays inside the blocking finding's scope, the Consensus rule (ADVERSARIAL.md) governs \u2014 re-run ONLY the blocking reviewer; the full panel is not re-convened. Standing rule: non-BLOCK verdicts whose conditions are already satisfied are not re-launched. Standing escalation rule: if a repeat BLOCK re-raises resolved items, relies on paraphrase-not-verbatim evidence, or rests on contested interpretations, escalate to the owner with the dissent verbatim instead of auto-remediating.",
+   "refs": [
+    "harness/memory/DECISIONS.md",
+    "harness/adversarial/verdicts/0007-s2-to-s3-re-review.md"
+   ]
+  },
+  {
+   "id": "GATE-0007",
+   "type": "gate_record",
+   "label": "Record 0007: S2->S3 A4-only re-review \u2014 BLOCK, grounds narrowed; A4-0007-C1..C4 satisfied; gate 0008 A4-only next",
+   "status": "blocked",
+   "summary": "A4-only re-review via D-0038 (OpenRouter nemotron-3-ultra-550b, base = record-0006 commit). Verdict BLOCK with 13 findings / 4 conditions. Aggregator verification: F1/F4/F5/F6/F10/F11 founded verbatim; F7/F8 paraphrase-not-verbatim (substance true); F2 design artifact (A2 content redacted for blindness); F3 CI evidence orchestrator-provided (suspected); F9/F12/F13 unfounded (misread PR-based delivery and the Consensus rule 're-run ONLY the blocking reviewer'). Remediation: C1 per-row RESTORE provenance labels; C2 D-0039 owner consent; C3 BACKUPS append-only delivery clarification; C4 D-0038 adequacy assessment. Consensus BLOCK \u2014 halt stands. Next: gate 0008 = A4-only re-review, base = record-0007 commit.",
+   "refs": [
+    "harness/adversarial/verdicts/0007-s2-to-s3-re-review.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30i",
+   "type": "session",
+   "label": "Run 17: gate-0007 A4-only re-review (D-0038) + record-0007 aggregation",
+   "status": "recorded",
+   "summary": "A4 re-review executed via the external-LLM mechanism on a blindness-redacted record-0006 package with an orchestrator-provided CI appendix. Verdict BLOCK (13 findings); aggregator mechanically verified each finding and ruled F9/F12/F13 unfounded per the Consensus rule. All four conditions remediated in-tree: RESTORE per-row provenance, D-0039, BACKUPS clarification, D-0038 adequacy assessment. Record 0007 written (chain = record-0006 blob 482155479e...). Next: gate-0008 A4-only re-review; repeat-BLOCK on resolved grounds escalates to owner.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-gate0007-a4-rereview.md"
+   ]
+  },
+  {
+   "id": "GATE-0008",
+   "type": "gate_record",
+   "label": "Record 0008: S2->S3 A4-only re-review \u2014 PROCEED; consensus ALL NON-BLOCK; S2->S3 transition authority restored",
+   "status": "passed",
+   "summary": "A4-only re-review via D-0038 (OpenRouter nemotron-3-ultra-550b, base = run-17 closure d0927a7; records 0006+0007 blindness-redacted; CI appendix (suspected)). Verdict PROCEED, 9 findings, NO conditions; aggregator mechanically verified all claims (F5/F7 paraphrase-not-verbatim substance true; F3 one misattributed sub-claim; F7 resolved by consolidating the escalation rule into D-0039; F9 correctly suspected). Dissent recorded verbatim: rubber-stamp risk of a third consecutive A4-only external-LLM re-review. Standing: D-0038's limit bars wholesale panel replacement; full gates convene the full panel with live-evidence mechanisms; D-0039 escalation rule governs future repeat-BLOCKs. S2 COMPLETE; next = S3 holo-quic, test plan first (A3-C2/A4-C3 thresholds binding).",
+   "refs": [
+    "harness/adversarial/verdicts/0008-s2-to-s3-re-review.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30j",
+   "type": "session",
+   "label": "Run 18: gate-0008 A4-only re-review (D-0038) \u2014 S2->S3 authority restored",
+   "status": "recorded",
+   "summary": "A4 re-review executed via the external-LLM mechanism on blindness-redacted records 0006+0007 packages with an orchestrator-provided CI appendix. Verdict PROCEED (9 findings, no conditions); every claim mechanically verified; two quote-style paraphrases and one misattribution recorded without altering substance; the D-0039 escalation rule consolidated into DECISIONS.md so the reviewer's citation resolves. Consensus all non-BLOCK -> S2->S3 transition authority restored (gate-0005 halt lifted). Next: S3 holo-quic implementation, test plan first.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-gate0008-a4-rereview.md"
+   ]
+  },
+  {
+   "id": "holo-quic",
+   "type": "component",
+   "label": "holo-quic \u2014 QUIC v1 client-relay profile (RFC 9000/9001/9221; S3)",
+   "status": "in_progress",
+   "summary": "QUIC v1 client-relay profile. Layer 1 varint (6 tests) run 19; layer 4 headers + pn window (5) run 22; layer 5 CRYPTO reassembly + CID alias map (3) run 23; layers 6-7 (loss recovery + the pinned lossy-link acceptance, relay profile) next. Acceptance = the pinned lossy-link 100 KB criteria + 8 MB/64 MB relay regressions (docs/S3-TEST-PLAN.md).",
+   "refs": [
+    "engine/crates/holo-quic/src/lib.rs",
+    "docs/S3-TEST-PLAN.md"
+   ]
+  },
+  {
+   "id": "T-quic-varint",
+   "type": "test",
+   "label": "holo-quic varint suite (6 tests: roundtrip, RFC 9000 \u00a716 vectors, minimality, truncation, length forms, trailing bytes)",
+   "status": "passing",
+   "summary": "Layer-1 regression pin: minimal encoder; decoder accepts all four declared-length forms and rejects truncated input without panicking; RFC \u00a716 example byte patterns (0x7bbd\u219215293, 0x9d7f3e7d\u2192494878333, 0xc2197c5eff14d889\u2192151288809941948553) pinned byte-exact.",
+   "refs": [
+    "engine/crates/holo-quic/src/varint.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30k",
+   "type": "session",
+   "label": "Run 19: S3 start \u2014 test plan first (docs/S3-TEST-PLAN.md) + layer 1 varint",
+   "status": "recorded",
+   "summary": "First S3 run after record 0008 restored transition authority. Binding test plan written BEFORE implementation with the pinned quantitative acceptance; holo-quic crate scaffolded; layer 1 (varint) landed with 6 green tests; ci.yml + README/ARCHITECTURE counts updated (224\u2192230 / 210\u2192216).",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-start.md"
+   ]
+  },
+  {
+   "id": "T-quic-pnprotect",
+   "type": "test",
+   "label": "holo-crypto quic suite (5 tests: AES-HP masks A.2/A.3 + AES-256 cross-check, ChaCha20-HP mask A.5, sample-after-pn-field, pn cipher roundtrip + window seeding, pn len/window edges)",
+   "status": "passing",
+   "summary": "Layer-2 regression pin: RFC 9001 sec 5.4 header-protection masks byte-exact (A.2 437b9aec36, A.3 2ec0d8356a with the draft-era errata value discarded, A.5 aefefe7d03, AES-256 cross-check e58ceeaf9d); sample taken at pn_offset+4; pn cipher RFC 9000 A.3 decode + sec 17.1 window edges incl. wrap at MAX_PACKET_NUMBER.",
+   "refs": [
+    "engine/crates/holo-crypto/src/lib.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30l",
+   "type": "session",
+   "label": "Run 20: S3 layer 2 \u2014 packet-protection primitives (holo-crypto quic module)",
+   "status": "recorded",
+   "summary": "Header protection (RFC 9001 sec 5.4 AES/ChaCha20 5-byte mask, sample AFTER the pn field) + pn cipher (sec 5.4.1) + RFC 9000 sec 17.1/A.2/A.3 pn window landed on holo-crypto with 5 byte-exact vector tests; counts re-pinned 230\u2192235 / 216\u2192221; Cargo.lock v3 held.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer2.md"
+   ]
+  },
+  {
+   "id": "T-quic-initial",
+   "type": "test",
+   "label": "initial_secrets_rfc9001_section52_vectors (RFC 9001 A.1: initial_secret, client/server in, key/iv/hp per side, all byte-exact + \u00a75.1\u2192\u00a75.4 hp-mask cross-tie)",
+   "status": "passing",
+   "summary": "Layer-3 regression pin: RFC 9001 \u00a75.2 initial secrets (HKDF-Extract(0x38762cf7\u20267f0a, DCID) used directly as PRK) + \u00a75.1 quic key/iv/hp derivation via the tls13 HkdfLabel encoder (label field = 'tls13 ' + 'quic key' etc., per the A.1 published encodings); closes the \u00a75.1\u2192\u00a75.4 chain by reproducing the A.2/A.5 layer-2 masks from the derived hp keys.",
+   "refs": [
+    "engine/crates/holo-crypto/src/lib.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30m",
+   "type": "session",
+   "label": "Run 21: S3 layer 3 \u2014 initial secrets (holo-crypto quic module)",
+   "status": "recorded",
+   "summary": "RFC 9001 \u00a75.2 initial secrets + \u00a75.1 key/iv/hp derivation landed on holo-crypto reusing tls13::hkdf_expand_label; 1 byte-exact A.1 vector test; caught+fixed a real PRK-vs-reexpand bug at write time; counts re-pinned 235\u2192236 / 221\u2192222; Cargo.lock v3 held.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer3.md"
+   ]
+  },
+  {
+   "id": "T-quic-header",
+   "type": "test",
+   "label": "holo-quic header suite (5 tests: long Initial A.2/A.3 fixtures, derived Handshake fixture, short A.5 fixture, version/fixed-bit/CID fail-closed, pn window seeded from first packet)",
+   "status": "passing",
+   "summary": "Layer-4 regression pin: RFC 9000 sec 17 long/short header codecs fail-closed (VN + non-version-1 rejected, fixed bit, CID length > 20, 0-RTT parse-only reject, Retry out of profile, truncation at every field boundary); A.2/A.3/A.5 fixtures byte-exact (A.5 mask recomputed = published aefefe7d03); pn window seeded from the FIRST received packet, wrap at 2^62-1.",
+   "refs": [
+    "engine/crates/holo-quic/src/header.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30n",
+   "type": "session",
+   "label": "Run 22: S3 layer 4 \u2014 headers + pn window (holo-quic header module)",
+   "status": "recorded",
+   "summary": "RFC 9000 sec 17 long/short header codecs + pn window landed in holo-quic with 5 tests over RFC 9001 A.2/A.3/A.5 fixtures (+ a documented derived Handshake fixture); holo-quic gained its holo-crypto path dep; Cargo.lock v3 held by regenerating with cargo +1.77.2 after cargo 1.100 rewrote it to v4; run-20 defect fixed (missing #[cfg(test)] on mod quic_tests); counts re-pinned 236\u2192241 / 222\u2192227.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer4.md"
+   ]
+  },
+  {
+   "id": "T-quic-crypto-cid",
+   "type": "test",
+   "label": "holo-quic layer-5 suite (3 tests: crypto reassembly out-of-order/dup offsets, gap reported not delivered, SCID alias map NEW_CONNECTION_ID)",
+   "status": "passing",
+   "summary": "Layer-5 regression pin: RFC 9000 sec 7.5 CRYPTO reassembly (in-order delivery from offset 0, each byte once; gap-held data never delivered; byte-exact conflict check fails closed on tamper; 64 KiB cap = CRYPTO_BUFFER_EXCEEDED; 2^62-1 offset limit) + sec 5.1.1/19.15 SCID alias map (SCID=seq 0, +1 sequence rule, idempotent duplicate frames, PROTOCOL_VIOLATION/FRAME_ENCODING_ERROR/CONNECTION_ID_LIMIT_ERROR mappings).",
+   "refs": [
+    "engine/crates/holo-quic/src/crypto.rs",
+    "engine/crates/holo-quic/src/cid.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30o",
+   "type": "session",
+   "label": "Run 23: S3 layer 5 \u2014 CRYPTO reassembly + CID alias map (holo-quic)",
+   "status": "recorded",
+   "summary": "CRYPTO frame parse + reassembly buffer and the server-CID alias map landed in holo-quic with 3 green tests; RFC 9000 sec 7.5/19.6/19.15/5.1.1 pinned verbatim; counts re-pinned 241\u2192244 / 227\u2192230; lock v3 held.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer5.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30p",
+   "type": "session",
+   "label": "Run 24: S3 layer 6 test plan drafted (loss recovery + seeded lossy link)",
+   "status": "recorded",
+   "summary": "Layer 6 detailed plan drafted into docs/S3-TEST-PLAN.md BEFORE implementation per the binding test-plan-first rule: RFC 9002 sec 6.1/6.1.1/6.1.2/6.2 + Appendix A pinned (rfc9002.md sha256 e8897b05...6ed); RFC 9002 has no wire vectors, so byte-exact pinning = the lossy-link MMIX LCG stream (seed 42, first 20 decision values pinned, independently recomputed in Python); loss engine pinned to injected logical time, per-pn-space tracking, A.10 boundary semantics verbatim, retransmit-only-unacked; 6 named tests; counts 244->250 / 230->236 expected at landing. No code changed this run (244/230 held).",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer6-test-plan.md"
+   ]
+  },
+  {
+   "id": "SES-2026-11-30q",
+   "type": "session",
+   "label": "Run 25: S3 layer 6 \u2014 loss recovery + pinned lossy-link charter acceptance (holo-quic)",
+   "status": "recorded",
+   "summary": "RFC 9002 sec 6/A loss engine on injected logical time (A.10 boundary semantics verbatim, retransmit-only-unacked ranges, PTO never marks packets lost) + minimal ACK/STREAM codecs + the test-only MMIX-LCG lossy-link harness landed in holo-quic; the seed-42 100 KB charter acceptance passes at 43 rounds with 13 app retransmissions (ceiling 258); 6 green tests; counts re-pinned 244->250 / 230->236; lock v3 held.",
+   "refs": [
+    "harness/memory/sessions/2026-11-30-s3-layer6.md"
+   ]
+  },
+  {
+   "id": "T-quic-loss",
+   "type": "test",
+   "label": "holo-quic layer-6 suite (6 tests: packet/time threshold boundaries, retransmit-only-unacked, LCG stream pin, lossy-link determinism, seed-42 100 KB charter acceptance)",
+   "status": "passing",
+   "summary": "Layer-6 regression pin: RFC 9002 sec 6.1.1/6.1.2/6.2 + Appendix A loss detection on injected logical time (boundary equalities verbatim, loss delay max(9/8*max(latest,smoothed), 1 ms), retransmit only unacked ranges, PTO expiry never marks packets lost) + the seeded MMIX-LCG lossy link (10% drop + 5% pairwise reorder per 200-datagram window) driving the full simulated client exchange; charter ceilings: app retransmissions <= 258, handshake spaces <= 3x ideal each.",
+   "refs": [
+    "engine/crates/holo-quic/src/loss.rs",
+    "engine/crates/holo-quic/src/lossy_link.rs",
+    "engine/crates/holo-quic/src/frames.rs"
+   ]
+  },
+  {
+   "id": "SES-2026-12-01a",
+   "type": "session",
+   "label": "Run 26 (execution 4): S3 layer 7 \u2014 relay profile through holo-engine + owner-directed loss-recovery audit",
+   "status": "recorded",
+   "summary": "Owner directive executed on the PR-#4 delivery line (exec-2026-12-01 = ff of fcb82ef; main untouched per the 2026-12-01 PR-discipline rule): (1) the PTO-armed-after-acked defect CONFIRMED and FIXED (pto_deadline_ms None when unacked_in_flight==0, RFC 9002 sec 6.2.2/A.3) with duplicate-ACK non-trigger pinned; (2) holo-quic conn.rs lifts the layer-6 machinery into production (real Initial keys, PSK-model Handshake/1-RTT secrets \u2014 disclosed boundary, FIN/EOF monotonic total, CUBIC byte-window seam); lossy_link drives RelayConn (seed-42 acceptance runs the PRODUCTION path); (3) quic_driver: QuicDialer + pump-thread client + per-peer echo server + CUBIC feedback; engine dispatch 'quic' driver (PSK secret fail-closed); 4 named e2e over REAL loopback UDP (full chain 2.85s local, perf 0.11 MB/s vs 0.1 floor local / CI-authoritative, mem +2720KB < 8MB over 64MB); bring-up defects fixed: EOF-on-drain, per-peer routing, detached server, FIN-ACK on exit, ingestion gating, PIGGYBACK-ONLY ACK DEADLOCK (ACK-only datagrams per RFC 9000 B), acked-bytes pre-drain, interleaved transmit; lock v4 regen caught, v3 restored; counts 250->263 / 236->249 expected.",
+   "refs": [
+    "harness/memory/sessions/2026-12-01-s3-layer7.md"
+   ]
+  },
+  {
+   "id": "T-quic-loss-regressions",
+   "type": "test",
+   "label": "holo-quic loss regression suite (3 tests: PTO disarmed when all ack-eliciting acked + per-space disarm isolation; duplicate-ACK non-trigger)",
+   "status": "passing",
+   "summary": "Owner-directed audit regressions: pto_deadline_ms returns None once no ack-eliciting packet is in flight (RFC 9002 sec 6.2.2/A.3) and re-arms on new ack-eliciting sends (per-space, connection-wide RTT re-derivation pinned); a duplicate ACK advancing largest_acked without newly tracked packets never triggers loss detection (profile semantics documented: conservative defer, timers still progress)."
+  },
+  {
+   "id": "T-quic-conn",
+   "type": "test",
+   "label": "holo-quic conn suite (2 tests: lossless echo + FIN/EOF both directions; server lazy Initial-key derivation from the first packet's DCID)",
+   "status": "passing",
+   "summary": "The production RelayConn driven over an in-memory lossless link with a logical clock: establish \u2192 stream data byte-exact \u2192 FIN \u2192 peer EOF \u2192 echo \u2192 client EOF; the server derives Initial keys lazily from the first datagram (RFC 9001 sec 5.2)."
+  },
+  {
+   "id": "T-quic-driver",
+   "type": "test",
+   "label": "holo-engine QUIC relay driver suite (4 named e2e over REAL loopback UDP + 2 direct driver tests)",
+   "status": "passing",
+   "summary": "full_chain_ipc_socks_quic_upstream (import via Params->Profile registry \u2192 session.connect \u2192 SOCKS \u2192 tunnel \u2192 echo \u2192 stats \u2192 disconnect), quic_connect_refuses_profiles_without_secret (fail-closed PSK param), performance_throughput_quic_relay_loopback (8 MB, debug floor 0.1 MB/s), memory_stays_bounded_under_quic_relay (Linux-only, 64 MB relayed, RSS +2720 KB < D-0015 8 MB ceiling); direct tests: client echo roundtrip, probe-then-dial server reset sequence."
   }
  ],
  "edges": [
@@ -2508,6 +2896,313 @@
    "rel": "tested_by",
    "dst": "T-tls-handshake-e2e",
    "note": ""
+  },
+  {
+   "src": "SES-2026-11-30",
+   "rel": "implements",
+   "dst": "S2",
+   "note": "binding condition 1: the driver deliverable (trojan framing, D-0014/D-0035)"
+  },
+  {
+   "src": "SES-2026-11-30",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "implements",
+   "dst": "D-0014",
+   "note": "trojan over holo-tls, ratified D-0035"
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "tested_by",
+   "dst": "T-trojan-driver-suite",
+   "note": ""
+  },
+  {
+   "src": "holo-crypto",
+   "rel": "tested_by",
+   "dst": "T-sha224-suite",
+   "note": ""
+  },
+  {
+   "src": "holo-engine",
+   "rel": "tested_by",
+   "dst": "T-engine-trojan-e2e",
+   "note": ""
+  },
+  {
+   "src": "SES-2026-11-30b",
+   "rel": "implements",
+   "dst": "S2",
+   "note": "R-05 interop harness, the last S2 binding condition"
+  },
+  {
+   "src": "SES-2026-11-30b",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "holo-ss",
+   "rel": "tested_by",
+   "dst": "T-ss-interop-oracle",
+   "note": "R-05 subprocess-oracle suite (ignored in the default run; CI job 'Interop oracle')"
+  },
+  {
+   "src": "holo-crypto",
+   "rel": "tested_by",
+   "dst": "T-aead-empty-aad-pin",
+   "note": "mac_data empty-AAD pin; defect found live by T-ss-interop-oracle"
+  },
+  {
+   "src": "holo-util",
+   "rel": "tested_by",
+   "dst": "T-entropy-fail-closed"
+  },
+  {
+   "src": "holo-util",
+   "rel": "tested_by",
+   "dst": "T-entropy-win-success"
+  },
+  {
+   "src": "holo-util",
+   "rel": "tested_by",
+   "dst": "T-entropy-win-fail-closed"
+  },
+  {
+   "src": "holonetd",
+   "rel": "tested_by",
+   "dst": "T-datadir-no-cwd"
+  },
+  {
+   "src": "holo-engine",
+   "rel": "tested_by",
+   "dst": "T-mem-bounded"
+  },
+  {
+   "src": "holo-ss",
+   "rel": "tested_by",
+   "dst": "T-ss-probe-tests"
+  },
+  {
+   "src": "holo-ss",
+   "rel": "tested_by",
+   "dst": "T-salt-replay"
+  },
+  {
+   "src": "holo-socks",
+   "rel": "tested_by",
+   "dst": "T-loopback-refusal"
+  },
+  {
+   "src": "GATE-0005",
+   "rel": "gates",
+   "dst": "S3",
+   "note": "S2->S3 transition HALTED (1x PWC, 3x BLOCK); remediation in progress"
+  },
+  {
+   "src": "GATE-0005",
+   "rel": "reviewed_in",
+   "dst": "SES-2026-11-30b",
+   "note": "review exercised the run-14 S2 tree"
+  },
+  {
+   "src": "SES-2026-11-30c",
+   "rel": "satisfies",
+   "dst": "GATE-0005",
+   "note": "all binding conditions executed; re-review (record 0006) pending"
+  },
+  {
+   "src": "SES-2026-11-30c",
+   "rel": "part_of",
+   "dst": "S2",
+   "note": ""
+  },
+  {
+   "src": "holo-trojan",
+   "rel": "tested_by",
+   "dst": "T-trojan-parser-truncation",
+   "note": "gate-0005 A2-C2 remediation"
+  },
+  {
+   "src": "holo-engine",
+   "rel": "tested_by",
+   "dst": "T-trojan-relay-perf",
+   "note": "gate-0005 A3-C2 remediation"
+  },
+  {
+   "src": "GATE-0006",
+   "rel": "gates",
+   "dst": "S3",
+   "note": "S2->S3 re-review: consensus BLOCK \u2014 halt stands; A4-only gate 0007 next"
+  },
+  {
+   "src": "GATE-0006",
+   "rel": "reviewed_in",
+   "dst": "SES-2026-11-30h",
+   "note": "review exercised the run-15 remediation tree @ aaa9f989"
+  },
+  {
+   "src": "SES-2026-11-30h",
+   "rel": "authored",
+   "dst": "GATE-0006",
+   "note": "run-16 aggregation session produced the record"
+  },
+  {
+   "src": "GATE-0006",
+   "rel": "cites",
+   "dst": "D-0038",
+   "note": "A2 verdict obtained via the external-LLM mechanism"
+  },
+  {
+   "src": "GATE-0007",
+   "rel": "gates",
+   "dst": "S3",
+   "note": "S2->S3 A4-only re-review: consensus BLOCK \u2014 halt stands; A4-0007-C1..C4 satisfied; gate 0008 A4-only next"
+  },
+  {
+   "src": "GATE-0007",
+   "rel": "reviewed_in",
+   "dst": "SES-2026-11-30i",
+   "note": "review exercised the record-0006 tree + remediation commits"
+  },
+  {
+   "src": "SES-2026-11-30i",
+   "rel": "authored",
+   "dst": "GATE-0007",
+   "note": "run-17 aggregation session produced the record"
+  },
+  {
+   "src": "GATE-0007",
+   "rel": "cites",
+   "dst": "D-0039",
+   "note": "A4-only design per owner consent; standing re-launch + escalation rules"
+  },
+  {
+   "src": "GATE-0008",
+   "rel": "gates",
+   "dst": "S3",
+   "note": "S2->S3 A4-only re-review: consensus ALL NON-BLOCK \u2014 transition authority restored; gate-0005 halt lifted"
+  },
+  {
+   "src": "GATE-0008",
+   "rel": "reviewed_in",
+   "dst": "SES-2026-11-30j",
+   "note": "review exercised the record-0007 tree @ d0927a7"
+  },
+  {
+   "src": "SES-2026-11-30j",
+   "rel": "authored",
+   "dst": "GATE-0008",
+   "note": "run-18 aggregation session produced the record"
+  },
+  {
+   "src": "GATE-0008",
+   "rel": "cites",
+   "dst": "D-0039",
+   "note": "A4-only design per owner consent; escalation rule consolidated into D-0039 at run 18"
+  },
+  {
+   "src": "holo-quic",
+   "rel": "part_of",
+   "dst": "S3",
+   "note": ""
+  },
+  {
+   "src": "holo-quic",
+   "rel": "tested_by",
+   "dst": "T-quic-varint",
+   "note": "layer-1 varint suite (run 19)"
+  },
+  {
+   "src": "SES-2026-11-30k",
+   "rel": "authored",
+   "dst": "holo-quic",
+   "note": "run-19 S3 start session: test plan + crate scaffold + layer 1"
+  },
+  {
+   "src": "holo-crypto",
+   "rel": "tested_by",
+   "dst": "T-quic-pnprotect",
+   "note": "layer-2 packet-protection suite (run 20)"
+  },
+  {
+   "src": "SES-2026-11-30l",
+   "rel": "authored",
+   "dst": "holo-crypto",
+   "note": "run-20 S3 layer-2 session: quic module + 5 vector tests"
+  },
+  {
+   "src": "holo-crypto",
+   "rel": "tested_by",
+   "dst": "T-quic-initial",
+   "note": "layer-3 initial-secrets suite (run 21)"
+  },
+  {
+   "src": "SES-2026-11-30m",
+   "rel": "authored",
+   "dst": "holo-crypto",
+   "note": "run-21 S3 layer-3 session: initial secrets + key derivation"
+  },
+  {
+   "src": "holo-quic",
+   "rel": "tested_by",
+   "dst": "T-quic-header",
+   "note": "layer-4 header suite (run 22)"
+  },
+  {
+   "src": "SES-2026-11-30n",
+   "rel": "authored",
+   "dst": "holo-quic",
+   "note": "run-22 S3 layer-4 session: header codecs + pn window"
+  },
+  {
+   "src": "holo-quic",
+   "rel": "tested_by",
+   "dst": "T-quic-crypto-cid",
+   "note": "layer-5 reassembly + alias suite (run 23)"
+  },
+  {
+   "src": "SES-2026-11-30o",
+   "rel": "authored",
+   "dst": "holo-quic",
+   "note": "run-23 S3 layer-5 session: CRYPTO reassembly + CID alias map"
+  },
+  {
+   "src": "SES-2026-11-30p",
+   "rel": "authored",
+   "dst": "S3",
+   "note": "run-24 session drafted the layer-6 detailed plan into docs/S3-TEST-PLAN.md"
+  },
+  {
+   "src": "holo-quic",
+   "rel": "tested_by",
+   "dst": "T-quic-loss",
+   "note": "layer-6 loss-recovery + lossy-link charter suite (run 25)"
+  },
+  {
+   "src": "SES-2026-12-01a",
+   "dst": "T-quic-loss-regressions",
+   "rel": "tested_by"
+  },
+  {
+   "src": "SES-2026-12-01a",
+   "dst": "T-quic-conn",
+   "rel": "tested_by"
+  },
+  {
+   "src": "SES-2026-12-01a",
+   "dst": "T-quic-driver",
+   "rel": "tested_by"
   }
  ]
 }

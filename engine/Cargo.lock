@@ -25,6 +25,8 @@ dependencies = [
  "holo-socks",
  "holo-ss",
  "holo-theme",
+ "holo-tls",
+ "holo-trojan",
  "holo-util",
 ]
 
@@ -35,6 +37,13 @@ version = "0.3.0"
 [[package]]
 name = "holo-proto"
 version = "0.3.0"
+
+[[package]]
+name = "holo-quic"
+version = "0.3.0"
+dependencies = [
+ "holo-crypto",
+]
 
 [[package]]
 name = "holo-socks"
@@ -63,6 +72,16 @@ name = "holo-tls"
 version = "0.3.0"
 dependencies = [
  "holo-crypto",
+ "holo-util",
+]
+
+[[package]]
+name = "holo-trojan"
+version = "0.3.0"
+dependencies = [
+ "holo-crypto",
+ "holo-proto",
+ "holo-tls",
  "holo-util",
 ]
 

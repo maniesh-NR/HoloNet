@@ -84,11 +84,36 @@ def coverage(g):
                 missing.append(f"record {f.name} (no graph node {node_id})")
 
     if SESSIONS.exists():
+        # Full journal identity (gate-0005 A4-C3): a journal is covered only
+        # by a SESSION node that references its FULL repo-relative path in
+        # `refs`. Date-prefix ID derivation is FORBIDDEN here: it collapsed
+        # same-day journals (both 2026-11-30 runs -> SES-2026-11-30), so a
+        # deleted run node still passed coverage.
+        owners = {}
+        for n in g["nodes"]:
+            for r in n.get("refs", []):
+                owners.setdefault(r, []).append(n["id"])
         for f in sorted(SESSIONS.glob("*.md")):
-            date = f.name.split("-")[0:3]
-            node_id = f"SES-{'-'.join(date)}"
-            if node_id not in graph_ids:
-                missing.append(f"session {f.name} (no graph node {node_id})")
+            rel = f"harness/memory/sessions/{f.name}"
+            ses = [i for i in owners.get(rel, []) if i.startswith("SES-")]
+            if not ses:
+                missing.append(
+                    f"session {f.name} (no graph node refs {rel})"
+                )
+            elif len(ses) > 1:
+                missing.append(
+                    f"session {f.name} (referenced by multiple session nodes: {sorted(ses)})"
+                )
+
+    # Required tested_by links (gate-0005 A4-C3): a T-* test node must be
+    # the destination of at least one tested_by edge — a test in the graph
+    # with no recorded subject is exactly the drift this gate exists for.
+    tested = {e["dst"] for e in g["edges"] if e["rel"] == "tested_by"}
+    for n in g["nodes"]:
+        if n["id"].startswith("T-") and n["id"] not in tested:
+            missing.append(
+                f"test node {n['id']} (no tested_by edge — required link missing)"
+            )
 
     return missing
 

@@ -50,8 +50,13 @@ The primary adversary. In scope.
   random bytes; three ciphers; per-direction independent nonces.
 - Padding policies (traffic-analysis countermeasures with literature
   citations, `docs/TECHNIQUES.md`) are opt-in per profile.
-- TLS 1.3 (S2) and QUIC (S3) staging adds SNI masking and QUIC-framed
-  paths.
+- TLS 1.3 (S2) and QUIC (S3) staging add QUIC-framed paths. SNI masking
+  was CUT from S2 at gate 0004 (D-0033): the client pins the SPKI of the
+  specific server it reaches, so a masked/borrowed SNI would certify an
+  identity the client did NOT reach (breaking pinning semantics) while
+  adding a distinct fingerprinting surface; ECH/encrypted-SNI is out of
+  scope for a no-X.509-parser client. (This section amended at the
+  gate-0005 re-review remediation, condition A2-C2, to match D-0033.)
 
 Accepted limits: volume/timing metadata remain visible unless padding is
 enabled; no cover traffic; TCP-level behavioral fingerprinting is only

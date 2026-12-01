@@ -345,6 +345,12 @@ pub struct ClientConn {
     sock: TcpStream,
     write: Direction,
     read: Option<Direction>,
+    // kept for LAZY read-direction init: reference servers (shadowsocks-rust,
+    // sing-box) send their salt only AFTER the client's first authenticated
+    // chunk, so the read half cannot be initialized before the first write
+    // (R-05 interop finding — eager init deadlocked the production dial).
+    master: [u8; 32],
+    method: Method,
     salt_sent: bool,
     inbuf: Vec<u8>, // decrypted payload waiting to be read
     target: Target,
@@ -370,6 +376,8 @@ impl ClientConn {
             sock,
             write,
             read: None,
+            master: *master,
+            method,
             salt_sent: false,
             inbuf: Vec::new(),
             target,
@@ -386,7 +394,10 @@ impl ClientConn {
     }
 
     /// Provide the master key for the read direction (server → client).
-    /// Must be called after `connect` before the first read.
+    /// Optional: the read half also initializes lazily on the first read
+    /// (eager init before the first write deadlocks against reference
+    /// servers, which send their salt only after the first authenticated
+    /// client chunk — R-05 interop finding).
     pub fn set_read_master(&mut self, master: &[u8; 32], method: Method) {
         if self.read.is_none() {
             if let Ok(salt_bytes) = Framing::read_exact(&mut self.sock, SALT_LEN) {
@@ -395,6 +406,18 @@ impl ClientConn {
                 self.read = Some(Direction::new(method, master, &salt));
             }
         }
+    }
+
+    /// Blocking lazy init of the read direction: pull the server's 32-byte
+    /// salt, then build the Direction.
+    fn init_read(&mut self) -> std::io::Result<()> {
+        if self.read.is_none() {
+            let salt_bytes = Framing::read_exact(&mut self.sock, SALT_LEN)?;
+            let mut salt = [0u8; 32];
+            salt.copy_from_slice(&salt_bytes);
+            self.read = Some(Direction::new(self.method, &self.master, &salt));
+        }
+        Ok(())
     }
 
     pub fn target(&self) -> &Target {
@@ -429,6 +452,8 @@ impl holo_proto::TunnelConn for ClientConn {
                             Box::new(ClientReadHalf {
                                 sock: s2,
                                 read: None,
+                                master: [0u8; 32],
+                                method: Method::Aes256Gcm,
                                 inbuf: Vec::new(),
                             }),
                             Box::new(ClientWriteHalf {
@@ -445,6 +470,8 @@ impl holo_proto::TunnelConn for ClientConn {
         let rh = ClientReadHalf {
             sock: sock_r,
             read: self.read,
+            master: self.master,
+            method: self.method,
             inbuf: self.inbuf,
         };
         let wh = ClientWriteHalf {
@@ -463,23 +490,35 @@ impl holo_proto::TunnelConn for ClientConn {
 pub struct ClientReadHalf {
     sock: TcpStream,
     read: Option<Direction>,
+    master: [u8; 32],
+    method: Method,
     inbuf: Vec<u8>,
+}
+
+impl ClientReadHalf {
+    /// Lazy read-direction init (same R-05 rationale as `ClientConn`).
+    fn init_read(&mut self) -> std::io::Result<()> {
+        if self.read.is_none() {
+            let salt_bytes = Framing::read_exact(&mut self.sock, SALT_LEN)?;
+            let mut salt = [0u8; 32];
+            salt.copy_from_slice(&salt_bytes);
+            self.read = Some(Direction::new(self.method, &self.master, &salt));
+        }
+        Ok(())
+    }
 }
 
 impl Read for ClientReadHalf {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        let Some(d) = self.read.as_mut() else {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::NotConnected,
-                "ss: read side not initialized",
-            ));
-        };
+        // drain buffered payload first
         if !self.inbuf.is_empty() {
             let n = buf.len().min(self.inbuf.len());
             buf[..n].copy_from_slice(&self.inbuf[..n]);
             self.inbuf.drain(..n);
             return Ok(n);
         }
+        self.init_read()?;
+        let d = self.read.as_mut().unwrap();
         loop {
             match Framing::read_chunk(&mut self.sock, d) {
                 Ok(Some(payload)) => {
@@ -541,12 +580,6 @@ impl Write for ClientWriteHalf {
 
 impl Read for ClientConn {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        if self.read.is_none() {
-            return Err(std::io::Error::new(
-                std::io::ErrorKind::NotConnected,
-                "ss: read side not initialized (call set_read_master)",
-            ));
-        }
         // drain buffered payload first
         if !self.inbuf.is_empty() {
             let n = buf.len().min(self.inbuf.len());
@@ -554,8 +587,10 @@ impl Read for ClientConn {
             self.inbuf.drain(..n);
             return Ok(n);
         }
+        self.init_read()?;
+        let d = self.read.as_mut().unwrap();
         loop {
-            match Framing::read_chunk(&mut self.sock, self.read.as_mut().unwrap()) {
+            match Framing::read_chunk(&mut self.sock, d) {
                 Ok(Some(payload)) => {
                     if payload.is_empty() {
                         continue; // empty chunk: keep reading
@@ -879,14 +914,16 @@ impl holo_proto::Dialer for SsDialer {
         }
         let target = Target::parse(addr)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e))?;
-        let mut c = ClientConn::connect(
+        // read direction initializes lazily on the first read: reference
+        // servers send their salt only after the first authenticated client
+        // chunk, so an eager read-init here deadlocked the dial (R-05).
+        let c = ClientConn::connect(
             &self.server,
             &self.master,
             self.method,
             target,
             DIAL_TIMEOUT,
         )?;
-        c.set_read_master(&self.master, self.method);
         Ok(Box::new(c))
     }
 }

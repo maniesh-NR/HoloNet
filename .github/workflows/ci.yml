@@ -47,6 +47,10 @@ jobs:
         run: cargo test -p holo-ss
       - name: Tests (holo-tls)
         run: cargo test -p holo-tls
+      - name: Tests (holo-trojan)
+        run: cargo test -p holo-trojan
+      - name: Tests (holo-quic)
+        run: cargo test -p holo-quic
       - name: Tests (holo-socks)
         run: |
           cargo test -p holo-socks -- --nocapture --test-threads=1 > socks-test.log 2>&1 || true
@@ -66,6 +70,62 @@ jobs:
         run: |
           echo "::error::failing crate identified by which step failed; rerun locally with RUST_BACKTRACE=1 for details"
           cargo test --workspace --no-run 2>&1 | tail -20
+
+  interop:
+    name: Interop oracle (shadowsocks-rust / sing-box)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust (stable)
+        run: |
+          rustup toolchain install stable --profile minimal --no-self-update
+          rustup default stable
+      - name: Stage pinned oracle binaries (R-05; D-0002 intact — subprocesses only)
+        working-directory: .
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/interop-bin" "$RUNNER_TEMP/extract-ss" "$RUNNER_TEMP/extract-sb"
+          case "$RUNNER_OS" in
+            Linux)   ss=shadowsocks-v1.25.0.x86_64-unknown-linux-gnu.tar.xz; sb=sing-box-1.14.6-linux-amd64.tar.gz ;;
+            macOS)   ss=shadowsocks-v1.25.0.aarch64-apple-darwin.tar.xz;    sb=sing-box-1.14.6-darwin-arm64.tar.gz ;;
+            Windows) ss=shadowsocks-v1.25.0.x86_64-pc-windows-msvc.zip;     sb=sing-box-1.14.6-windows-amd64.zip ;;
+          esac
+          # A3-C4 (gate-0005): pinned artifact digests. BUMP POLICY: a
+          # version bump, the hash update below, and a full three-OS interop
+          # re-run MUST land in ONE change (no hash-only or version-only PRs).
+          curl -fsSL -o "$RUNNER_TEMP/ss.pkg" "https://github.com/shadowsocks/shadowsocks-rust/releases/download/v1.25.0/$ss"
+          curl -fsSL -o "$RUNNER_TEMP/sb.pkg" "https://github.com/SagerNet/sing-box/releases/download/v1.14.6/$sb"
+          cd "$RUNNER_TEMP"
+          case "$RUNNER_OS" in
+            Linux)   ss_sha=874f817fcf3e6d7681ec715a1c13c686c6eaae936524d102639b38364f3966ae; sb_sha=273e16c1c7881bee94d71e2e38f5bbb5e14971995fd8dd4e145394bf6d23311b ;;
+            macOS)   ss_sha=58e0caf0cc9266c4ea226f38aa20fb28c1be12efc87a73cf5903197867555208; sb_sha=86846438c4e4f1ae15dacf3567fe8cedbc33381162d0a474d921755683aa8174 ;;
+            Windows) ss_sha=882151ea5c52941d4a3360ebd12c74c6d6bd1b599596089ef1811b379c705666; sb_sha=c298c9c295d320ac838aa284a36121cd6f1450feb6768b56fa4ed59f0d24517b ;;
+          esac
+          echo "$ss_sha  ss.pkg" | sha256sum -c -
+          echo "$sb_sha  sb.pkg" | sha256sum -c -
+          case "$ss" in
+            *.zip) python -m zipfile -e ss.pkg extract-ss/ ;;
+            *)     tar -xf ss.pkg -C extract-ss ;;
+          esac
+          case "$sb" in
+            *.zip) python -m zipfile -e sb.pkg extract-sb/ ;;
+            *)     tar -xf sb.pkg -C extract-sb ;;
+          esac
+          cp extract-ss/sslocal* extract-ss/ssserver* interop-bin/
+          find extract-sb -type f -name 'sing-box*' -exec cp {} interop-bin/ \;
+          echo "HOLO_INTEROP_BIN_DIR=$RUNNER_TEMP/interop-bin" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/interop-bin/"sslocal* --version 2>/dev/null | head -1 | grep -q '1.25.0'
+          "$RUNNER_TEMP/interop-bin/"sing-box* version 2>/dev/null | head -1 | grep -q '1.14.6'
+      - name: Interop suite (explicit --ignored run; missing oracle = hard failure)
+        working-directory: engine
+        run: cargo test -p holo-ss --test interop -- --ignored --test-threads=2
 
   cross-check:
     name: Cross-compile check (musl / Android)

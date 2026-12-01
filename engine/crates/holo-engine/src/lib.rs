@@ -3,8 +3,9 @@
 //! holo-engine — the daemon core: IPC (NDJSON JSON-RPC 2.0 over
 //! 127.0.0.1:7977, token auth) + the Material You theme bridge (`theme.get`
 //! serves the full M3 role set derived from the user's seed color) + the
-//! live data plane (session.connect starts a Shadowsocks tunnel with a
-//! local SOCKS5 entry point; holo-net shaping applies user rate limits).
+//! live data plane (session.connect starts a Shadowsocks AEAD or trojan
+//! TLS tunnel with a local SOCKS5 entry point; holo-net shaping applies
+//! user rate limits).
 use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{mpsc, Arc, Mutex};
@@ -274,37 +275,20 @@ impl Engine {
         Ok(self.state())
     }
 
-    /// Start the protocol data plane for a profile. Shadowsocks AEAD is
-    /// live (v0.3.0); every other driver reports its milestone honestly.
+    /// Start the protocol data plane for a profile. Shadowsocks AEAD and
+    /// trojan (over holo-tls, D-0014/D-0035) are live; every other driver
+    /// reports its milestone honestly.
     fn start_data_plane(self: &Arc<Self>, profile: &Profile) -> Result<Box<ActiveSession>, String> {
-        if profile.driver != "shadowsocks" {
-            return Err(format!(
-                "holonet/{}: data plane is a milestone (v0.4+; docs/RESTORE.md) — live now: shadowsocks",
-                profile.driver
-            ));
-        }
-        let method_s = profile.params.get("method").cloned().unwrap_or_default();
-        let password = profile.params.get("password").cloned().unwrap_or_default();
-        let method = holo_ss::Method::parse(&method_s)
-            .ok_or_else(|| format!("ss: unsupported method {:?} (live: chacha20-ietf-poly1305, xchacha20-ietf-poly1305, aes-256-gcm)", method_s))?;
-        if password.is_empty() {
-            return Err("ss: profile has no password".into());
-        }
-        let server = format!("{}:{}", profile.server, profile.port);
-        // reachability probe at connect time — "connected" means the tunnel
-        // endpoint answered, not just that a local listener came up
-        {
-            use std::net::ToSocketAddrs;
-            let addr = server
-                .to_socket_addrs()
-                .map_err(|e| format!("ss: cannot resolve {server}: {e}"))?
-                .next()
-                .ok_or_else(|| format!("ss: unresolvable server {server}"))?;
-            std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(3))
-                .map_err(|e| format!("ss: server {server} unreachable: {e}"))?;
-        }
-        let dialer: Arc<dyn holo_proto::Dialer> =
-            Arc::new(holo_ss::SsDialer::new(&server, &password, method));
+        let dialer: Arc<dyn holo_proto::Dialer> = match profile.driver.as_str() {
+            "shadowsocks" => self.ss_dialer(profile)?,
+            "trojan" => self.trojan_dialer(profile)?,
+            "quic" => self.quic_dialer(profile)?,
+            other => {
+                return Err(format!(
+                    "holonet/{other}: data plane is a milestone (v0.4+; docs/RESTORE.md) — live now: shadowsocks, trojan"
+                ))
+            }
+        };
         // local SOCKS listener from settings (proxy_listen), rate limit
         // (relay.max_rate_kbps, 0 = unlimited) — the paper-technique
         // shaping path: TokenBucket + DRR fairness across streams
@@ -334,6 +318,79 @@ impl Engine {
             server: srv,
             handle,
         }))
+    }
+
+    fn ss_dialer(self: &Arc<Self>, profile: &Profile) -> Result<Arc<dyn holo_proto::Dialer>, String> {
+        let method_s = profile.params.get("method").cloned().unwrap_or_default();
+        let password = profile.params.get("password").cloned().unwrap_or_default();
+        let method = holo_ss::Method::parse(&method_s)
+            .ok_or_else(|| format!("ss: unsupported method {:?} (live: chacha20-ietf-poly1305, xchacha20-ietf-poly1305, aes-256-gcm)", method_s))?;
+        if password.is_empty() {
+            return Err("ss: profile has no password".into());
+        }
+        let server = format!("{}:{}", profile.server, profile.port);
+        // reachability probe at connect time — "connected" means the tunnel
+        // endpoint answered, not just that a local listener came up
+        probe_tcp(&server, "ss")?;
+        Ok(Arc::new(holo_ss::SsDialer::new(&server, &password, method)))
+    }
+
+    fn trojan_dialer(self: &Arc<Self>, profile: &Profile) -> Result<Arc<dyn holo_proto::Dialer>, String> {
+        let password = profile.params.get("password").cloned().unwrap_or_default();
+        if password.is_empty() {
+            return Err("trojan: profile has no password".into());
+        }
+        let sni = profile
+            .params
+            .get("sni")
+            .filter(|s| !s.is_empty())
+            .cloned()
+            .unwrap_or_else(|| profile.server.clone());
+        let pin_hex = profile
+            .params
+            .get("pin_sha256")
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                "trojan: profile has no pin_sha256 — the holo-tls client is SPKI-pinned, fail-closed; import a trojan:// link with pinSHA256=<hex SHA-256 of the server certificate's SubjectPublicKeyInfo>".to_string()
+            })?;
+        let pin = holo_trojan::parse_pin_hex(pin_hex)?;
+        let server = format!("{}:{}", profile.server, profile.port);
+        let dialer = holo_trojan::TrojanDialer::new(&server, &password, &sni, pin);
+        // reachability probe at connect time is the full pinned TLS
+        // handshake itself (probe()) — "connected" means the tunnel endpoint
+        // authenticated, not just that a port answered
+        dialer.probe()?;
+        Ok(Arc::new(dialer))
+    }
+
+    /// QUIC relay profile (S3 layer 7, holo-quic client-relay profile
+    /// over real UDP): params `secret` (hex, exactly 64 hex chars =
+    /// 32 bytes — the PSK that derives the Handshake/1-RTT protection
+    /// secrets and the profile server SCID; fail-closed otherwise).
+    fn quic_dialer(self: &Arc<Self>, profile: &Profile) -> Result<Arc<dyn holo_proto::Dialer>, String> {
+        let secret_hex = profile
+            .params
+            .get("secret")
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                "quic: profile has no secret — the client-relay profile is PSK-based, fail-closed; provide a 32-byte secret (64 hex chars)".to_string()
+            })?;
+        if secret_hex.len() != 64 || !secret_hex.chars().all(|c| c.is_ascii_hexdigit()) {
+            return Err(format!(
+                "quic: secret must be exactly 64 hex chars (32 bytes), got {} chars",
+                secret_hex.len()
+            ));
+        }
+        let secret = holo_util::hex::decode(secret_hex)
+            .map_err(|e| format!("quic: secret hex decode: {e}"))?;
+        let mut secret_arr = [0u8; 32];
+        secret_arr.copy_from_slice(&secret);
+        let server = format!("{}:{}", profile.server, profile.port);
+        let dialer = quic_driver::QuicDialer::new(&server, secret_arr);
+        // The reachability probe is the full relay handshake itself
+        // (probe()) — "connected" means the relay authenticated.
+        dialer.probe()?;
+        Ok(Arc::new(dialer))
     }
 
     pub fn disconnect(&self) -> EngineState {
@@ -386,6 +443,21 @@ impl Engine {
     }
 }
 
+/// Reachability probe at connect time — "connected" means the tunnel
+/// endpoint answered, not just that a local listener came up (shared by the
+/// ss and trojan dialer builders).
+fn probe_tcp(server: &str, driver: &str) -> Result<(), String> {
+    use std::net::ToSocketAddrs;
+    let addr = server
+        .to_socket_addrs()
+        .map_err(|e| format!("{driver}: cannot resolve {server}: {e}"))?
+        .next()
+        .ok_or_else(|| format!("{driver}: unresolvable server {server}"))?;
+    std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(3))
+        .map_err(|e| format!("{driver}: server {server} unreachable: {e}"))?;
+    Ok(())
+}
+
 fn state_json(st: &EngineState) -> String {
     format!(
         "{{\"state\":\"{}\",\"profileId\":\"{}\",\"profileName\":\"{}\",\"error\":\"{}\"}}",
@@ -399,6 +471,8 @@ fn state_json(st: &EngineState) -> String {
 // ---------------------------------------------------------------------------
 // IPC server
 // ---------------------------------------------------------------------------
+
+pub mod quic_driver;
 
 pub fn serve_ipc(
     engine: Arc<Engine>,

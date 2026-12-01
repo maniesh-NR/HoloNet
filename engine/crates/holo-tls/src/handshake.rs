@@ -1238,8 +1238,9 @@ pub fn build_client_hello(params: &ClientHelloParams) -> Result<Vec<u8>> {
 }
 
 /// HoloNet's canonical ClientHello profile (task spec; every value traced to
-/// RFC 8446): cipher_suites [TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384,
-/// TLS_CHACHA20_POLY1305_SHA256] (§B.4); supported_groups [x25519] (§4.2.7
+/// RFC 8446): cipher_suites [TLS_AES_128_GCM_SHA256, TLS_CHACHA20_POLY1305_SHA256]
+/// (§B.4; 0x1302 deliberately excluded — its SHA-384 schedule is not
+/// implemented, gate-0005 A2-C1); supported_groups [x25519] (§4.2.7
 /// line 2615); signature_algorithms [ecdsa_secp256r1_sha256(0x0403),
 /// rsa_pss_rsae_sha256(0x0804), rsa_pss_rsae_sha384(0x0805),
 /// rsa_pss_rsae_sha512(0x0806)] (§4.2.3 lines 2306-2320 — NOTE the RFC's
@@ -1275,7 +1276,6 @@ pub fn canonical_client_hello(
         legacy_session_id: &session_id,
         cipher_suites: &[
             cipher_suite::TLS_AES_128_GCM_SHA256,
-            cipher_suite::TLS_AES_256_GCM_SHA384,
             cipher_suite::TLS_CHACHA20_POLY1305_SHA256,
         ],
         legacy_compression_methods: &[0],
@@ -2166,7 +2166,8 @@ mod tests {
     #[test]
     fn canonical_client_hello_profile_structure() {
         // The task's canonical profile: 32 zero-byte compat session id,
-        // suites [0x1301, 0x1302, 0x1303], groups [x25519],
+        // suites [0x1301, 0x1303] (0x1302 excluded — gate-0005 A2-C1),
+        // groups [x25519],
         // sigalgs [0x0403, 0x0804, 0x0805, 0x0806] (RFC 8446 §4.2.3 names:
         // 0x0403 = ecdsa_secp256r1_sha256, 0x0804/0x0805/0x0806 =
         // rsa_pss_rsae_sha256/384/512), supported_versions [0x0304],
@@ -2179,7 +2180,7 @@ mod tests {
         assert_eq!(ch.legacy_version, 0x0303);
         assert_eq!(ch.random, random);
         assert_eq!(ch.legacy_session_id, vec![0u8; 32], "compat mode: 32 zero bytes");
-        assert_eq!(ch.cipher_suites, vec![0x1301, 0x1302, 0x1303]);
+        assert_eq!(ch.cipher_suites, vec![0x1301, 0x1303]);
         assert_eq!(ch.legacy_compression_methods, vec![0]);
         let types: Vec<u16> = ch.extensions.iter().map(|e| e.ext_type).collect();
         assert_eq!(types, vec![10, 51, 43, 13]);

@@ -565,3 +565,67 @@
   hex-only token; real fixture hex runs are hundreds of chars.
   ALLOWLIST unchanged (exactly one entry). The three false-positive
   lines are quoted in the run-12 journal.
+- **D-0038 (2026-11-30, run 16 — external-LLM reviewer mechanism for
+  adversarial gates):** the Copilot cloud-agent launcher was exhausted
+  for record 0006 (8 attempts: 1 non-response + 5 identical
+  session-start credit errors + 1 alternate-endpoint 401 + 1 silent
+  mention — account-level gate, not the visible balance; full history
+  in 0006-reviewer-prompts.md addenda 1–7). Owner supplied alternative
+  provider keys (OpenRouter / NVIDIA NIM / Google AI Studio) and
+  approved the fallback. Mechanism: a reviewer role may be conducted as
+  a ONE-SHOT, NO-EXECUTION LLM review through an external model API;
+  the orchestrator assembles a read-only context package (verbatim
+  single-role prompt + full verbatim in-scope sources with elisions
+  marked inline; elisions restricted to out-of-scope regions); keys
+  travel via env vars only and are NEVER written to tracked files; the
+  raw reply is transcribed verbatim into the gate record with the
+  mechanism disclosed; the aggregator MECHANICALLY VERIFIES every
+  evidence claim in-tree and REJECTS the reply if citations do not
+  resolve (pass 1 of the A2 review was rejected on exactly these
+  grounds — fabricated line numbers + a nonexistent file — and pass 2
+  with verbatim-quote evidence rules was accepted after all 12 findings
+  verified). Record: gate 0006 A2 (PROCEED) ran on OpenRouter free-tier
+  nvidia/nemotron-3-ultra-550b-a55b under this decision. Limits
+  disclosed: no command execution, orchestrator-curated package,
+  same-orchestrator conflict already disclosed in-record.
+  ADEQUACY ASSESSMENT (gate-0007 A4-C4): what the mechanism WEAKENS —
+  (a) epistemic independence (one orchestrator assembles the context,
+  selects the model, and transcribes the reply); (b) context control
+  (elisions are orchestrator-chosen, marked but not externally
+  audited); (c) tool-verification depth (no command execution — no
+  test runs, no CI queries by the reviewer). COMPENSATING CONTROLS —
+  verbatim-quote evidence rules with mechanical in-tree verification
+  (non-resolving citations = rejection, demonstrated at gate-0006 A2
+  pass 1); per-finding (verified | suspected) marking with
+  orchestrator-provided evidence forced to (suspected); raw reply
+  transcribed verbatim + mechanism + package manifest archived;
+  owner-approved keys, env-only. ADEQUACY VERDICT: adequate for
+  reviewer roles whose scope is static code/document analysis
+  (A2-style); INADEQUATE ALONE for roles requiring live CI/API or
+  command evidence (A4-style) — for those, orchestrator-provided API
+  output must be labeled (suspected) and any BLOCK grounded solely on
+  unverifiable evidence is escalatable to the owner. Standing limit:
+  the mechanism must never be used to REPLACE a panel wholesale —
+  ADVERSARIAL.md's consensus rule (re-run ONLY the blocking reviewer)
+  bounds it to re-reviews and single-role failures.
+- **D-0039 (2026-11-30, run 17 — OWNER CONSENT: A4-only re-review design
+  recorded):** gate-0007 A4 (BLOCK) contested the A4-only re-review design
+  (F12: claimed it violates ADVERSARIAL.md Independence requirements 1-3).
+  AGGREGATOR RULING (evidence: ADVERSARIAL.md Consensus rule, lines
+  63-66): "Remediate what is addressable, re-run ONLY the blocking
+  reviewer, record the re-review — and the re-review MUST cite the
+  remediation commit SHAs as evidence" — the single-blocking-reviewer
+  re-review is the protocol's OWN remediation loop, not a violation; the
+  full-panel trigger (remediation outside the blocking finding's scope)
+  did not fire. Owner consent is recorded: the owner directed "launch
+  gate 0007 now" on exactly this A4-only basis after record 0006's
+  decision section specified it. Standing rule for future gates: an
+  A2/A3-style non-BLOCK verdict with satisfied conditions is NOT
+  re-launched; only the blocking reviewer(s) re-run, each launch
+  mechanism failure recorded as in gate 0006. ESCALATION RULE
+  (consolidated here at run 18 from record 0007's decision section so
+  the rule is citable from DECISIONS.md — gate-0008 F7 cited it from
+  this entry): a repeat BLOCK whose only grounds repeat resolved items,
+  rely on paraphrased evidence, or rest on contested protocol
+  interpretations escalates to the owner with the dissent quoted
+  verbatim instead of auto-remediation.
