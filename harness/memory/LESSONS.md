@@ -307,3 +307,23 @@
   direct-query rule is proven necessary. Do not "fix" poll_ci.sh by
   re-trying the same filter — query without the filter and match the
   sha client-side, as the rule says.
+- (run 13, CI-caught on the branch line) Resource-envelope tests that
+  measure PROCESS-WIDE state (RSS via /proc/self/status, wall-clock
+  throughput) MUST serialize among themselves when cargo runs them as
+  parallel threads of one binary: the gate-0005-remediation trio (SS
+  64MB, trojan 16MB, QUIC 64MB RSS ceilings) measured each other — CI
+  observed SS +70192 KB, trojan +16620 KB, QUIC +8852 KB against an
+  8 MB ceiling, and the QUIC throughput floor collapsed to 0.04 MB/s
+  (207 s) under the same CPU contention — every solo run was green
+  ("solo-verified" locally is NOT parallel-safe). The fix is the
+  RELAY_BENCH pattern (a shared `static Mutex<()>` guarding ONLY the
+  measuring tests; poison-recovered via into_inner; assertions
+  UNCHANGED — it is measurement hygiene, not a budget change), applied
+  on the branch as f790e9f and on main's integration.rs in the same
+  run. Corollary: "solo-verified" must never be treated as CI-proof
+  for shared-process measurements.
+- (run 13, tooling) backup.sh cuts its message arg at 200 chars
+  (`cut -c1-200`) BEFORE matching the `--allow-untracked` suffix — a
+  message longer than ~185 chars SILENTLY DROPS the flag and the run
+  refuses (loudly, at least) on untracked files. Keep backup messages
+  ≤ 185 chars total INCLUDING any flag.
