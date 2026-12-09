@@ -331,22 +331,27 @@
   NO workflow run created — f790e9f (branch tip, pushed 2026-12-01T19:36Z,
   PR #4 head updated 19:36:33Z) produced ZERO runs of any event type
   (proven by a client-side sha match over ALL 156 runs — the established
-  direct-query rule, applied to the whole list). Contributing fragility:
-  ci.yml `on.push.branches` has been the mangled scalar `ain]` (should be
-  `[main]`) on BOTH lines, and ci.yml declares NO workflow_dispatch — a
-  run cannot be requested on demand; branch CI fires only via
-  pull_request events, and that one synchronize produced nothing (cause
+  direct-query rule, applied to the whole list). Trigger surface is
+  HEALTHY (byte-verified): ci.yml on.push.branches: [main] +
+  pull_request:, NO workflow_dispatch — so push runs fire only for
+  main, branch CI arrives only via pull_request events, and no run can
+  be requested on demand; that one synchronize produced nothing (cause
   unknown, GitHub-side). Distinct failure mode from L-invalid-workflow
-  (there: a run EXISTS and fails with 0 jobs; here: no run at all). Rule:
-  CI verification over any tip = query the runs list and match the sha
-  CLIENT-side; never infer "CI will have run" from the push landing; if
-  no run exists, record the gap and name the remedies (fresh PR event,
-  add workflow_dispatch, fix the branches filter, verification
-  branch+PR). Two corollaries: (1) CI job-log lines carry runner
-  timestamp prefixes — grep "Z test result:", not "^test result:"
-  (naive greps return 0 and can fake an "empty ledger"); (2) a sandbox
-  restore can silently REGRESS the working tree to an older snapshot
-  (run 14: run-12-era tree with foreign untracked files + root-owned
-  dirs while origin/main was 4 commits ahead) — the runbook's
-  ls-remote-FIRST rule is what catches it; trust the remote, quarantine
-  the local tree.
+  (there: a run EXISTS and fails with 0 jobs; here: no run at all).
+  Rule: CI verification over any tip = query the runs list and match
+  the sha CLIENT-side; never infer "CI will have run" from the push
+  landing; if no run exists, record the gap and name the remedies
+  (fresh PR event, add workflow_dispatch, verification branch+PR).
+  Corollaries: (1) CI job-log lines carry runner timestamp prefixes —
+  grep "Z test result:", not "^test result:" (naive greps return 0 and
+  can fake an "empty ledger"); (2) a sandbox restore can silently
+  REGRESS the working tree to an older snapshot (run 14: run-12-era
+  tree with foreign untracked files + root-owned dirs while origin/main
+  was 4 commits ahead) — the runbook's ls-remote-FIRST rule is what
+  catches it; trust the remote, quarantine the local tree; (3) BYTE-
+  VERIFY suspicious "corruption" before recording it as fact — this
+  session's tool-output rendering ate `[m` sequences (ANSI-escape
+  artifact): ci.yml DISPLAYED as `branches: ain]` and `git worktree
+  list` showed the branch as `ain]`; `od -c` (space-separated bytes)
+  exposed both as display artifacts of healthy `…[main]…` content, and
+  an already-pushed claim had to be corrected in a follow-up commit.

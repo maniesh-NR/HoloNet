@@ -58,3 +58,4 @@ UTC time | prev-commit | run summary
 2026-12-01T19:50:19Z | prev=509c7e2 | run 13 final: cron 550825->558452 journaled; LESSONS + relay-bench serialization + backup-msg-length --allow-untracked
 2026-12-01T20:21:13Z | prev=76450cf | run 13 CI-VERIFIED: 46735310599 @ 76450cf 6/6 green, ledger 217/216/216 reconciled; branch server.rs converged; windows pump fix --allow-untracked
 2026-12-09T18:22:22Z | prev=07ab5df | run 14: CVE null; main 07ab5df CI 46736759388 6/6 ledger 217/216/216 re-reconciled; f790e9f NO CI run, gate 0009 deferred; stale-tree quarantine; cron 558452->569008 --allow-untracked
+2026-12-09T18:29:21Z | prev=21482f1 | run 14 correction: retract output-artifact YAML claim (ci.yml healthy, od-verified); byte-verify lesson; cron 569008->569024 pre-fire --allow-untracked

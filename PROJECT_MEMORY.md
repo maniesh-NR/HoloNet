@@ -186,7 +186,8 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   grep). Sandbox-start anomaly: restored tree was a run-12-era
   snapshot → quarantined, fresh-cloned (trust the remote, ls-remote
   FIRST). Branch tip f790e9f has NO CI run (all 156 runs searched;
-  ci.yml 'ain]' branches scalar, no workflow_dispatch) → gate 0009
+  ci.yml is healthy: [main] filter + pull_request, NO
+  workflow_dispatch; the sync simply produced no run) → gate 0009
   deferral recorded, stays DRAFT. CVE poll null; PR #25 untouched;
   cron 558452 → 569008.
 

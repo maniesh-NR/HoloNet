@@ -32,9 +32,10 @@ deferral recorded.**
 - Branch tip f790e9f (the RELAY_BENCH serialization CI fix): **NO CI
   RUN EXISTS** — client-side sha match over all 156 runs; the push
   (2026-12-01T19:36Z) registered on PR #4's head but fired no run of
-  any event type. ci.yml `on.push.branches` is the mangled scalar
-  `ain]` (both lines), NO workflow_dispatch; branch CI fires only via
-  pull_request events and this synchronize produced nothing. Gate 0009
+  any event type. ci.yml is HEALTHY (byte-verified via od -c:
+  on.push.branches: [main] + pull_request:, NO workflow_dispatch);
+  branch CI arrives only via pull_request events and this synchronize
+  produced nothing (cause unknown, GitHub-side). Gate 0009
   precondition (green CI over the gate base) therefore UNMET, and the
   staged A4 item ("verify main untouched at 93838e1") would force the
   fork adjudication — **gate 0009 NOT convened, stays DRAFT**; the
@@ -49,9 +50,11 @@ deferral recorded.**
   branches, no main commits, no PR merges — for this session" vs the
   cron line's backup.sh-to-main). Main recorded NO new D-* again (the
   branch owns D-0038..D-0041). PR #25 untouched.
-- Cron chain: 550825 → 558452 → 569008 (replacement created + verified
-  BEFORE deletion; old job deleted after the closure push). Graph
-  184/149 check + RAG smoke green.
+- Cron chain: 550825 → 558452 → 569008 (never fired) → 569024
+  (replaced pre-fire to carry the run-14 correction; 569008 deleted
+  after 569024 was verified). First closure backup 21482f1 CI
+  48373015559 6/6; the correction push re-verified after landing.
+  Graph 184/149 check + RAG smoke green.
 
 Prior state: 2026-12-02 (UTC, run 13 — cron-fired 18:00 UTC session,
 job 550825): **S2 DRIVER DELIVERABLE LIVE ON MAIN** (the binding
