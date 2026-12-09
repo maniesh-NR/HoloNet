@@ -57,3 +57,4 @@ UTC time | prev-commit | run summary
 2026-12-01T19:49:11Z | prev=91db369 | run 13 closure: driver LIVE on main 217/0/3 lock v3; gate records 0005-0008 verbatim chain-verified; branch CI fix f790e9f; fork=owner decision; cron 550825->replacement --allow-untracked
 2026-12-01T19:50:19Z | prev=509c7e2 | run 13 final: cron 550825->558452 journaled; LESSONS + relay-bench serialization + backup-msg-length --allow-untracked
 2026-12-01T20:21:13Z | prev=76450cf | run 13 CI-VERIFIED: 46735310599 @ 76450cf 6/6 green, ledger 217/216/216 reconciled; branch server.rs converged; windows pump fix --allow-untracked
+2026-12-09T18:22:22Z | prev=07ab5df | run 14: CVE null; main 07ab5df CI 46736759388 6/6 ledger 217/216/216 re-reconciled; f790e9f NO CI run, gate 0009 deferred; stale-tree quarantine; cron 558452->569008 --allow-untracked

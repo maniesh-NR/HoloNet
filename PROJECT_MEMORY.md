@@ -180,11 +180,20 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   poll scheduled (D-0035).
 - Hygiene: `SaltCache::len` unused outside tests (run-4 artifact,
   warning only, recorded in the run-5 journal).
+- Run 14 (2026-12-10, job 558452): CI-VERIFIED MAINTENANCE, no engine
+  changes — main HEAD 07ab5df re-verified (run 46736759388 6/6; ledger
+  217/216/216 RE-RECONCILED from job logs; "Z test result:" prefix
+  grep). Sandbox-start anomaly: restored tree was a run-12-era
+  snapshot → quarantined, fresh-cloned (trust the remote, ls-remote
+  FIRST). Branch tip f790e9f has NO CI run (all 156 runs searched;
+  ci.yml 'ain]' branches scalar, no workflow_dispatch) → gate 0009
+  deferral recorded, stays DRAFT. CVE poll null; PR #25 untouched;
+  cron 558452 → 569008.
 
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 07ab5df - backup: run 13 CI-VERIFIED: 46735310599 @ 76450cf 6/6 green, ledger 217/216/216 reconciled; branch server.rs converged; windows pump fix --allow-untracked (maniesh-NR, 2026-12-01)
 ### Commit: 76450cf - Two-direction testkit relay pump + take the branch's server split halves (S2->S3 gate-reviewed code) (maniesh-NR, 2026-12-01)
 ### Commit: e54841b - Windows close semantics on the split path: tolerate post-data ConnectionReset as end-of-stream (maniesh-NR, 2026-12-01)
-### Commit: c4d0ef5 - Fix windows CI: keep the split write half alive until the echo is consumed (maniesh-NR, 2026-12-01)
 ```

@@ -1,6 +1,59 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-12-02 (UTC, run 13 — cron-fired 18:00 UTC session,
+Last updated: 2026-12-09 (UTC, run 14 — cron-fired 2026-12-10 02:00
++08:00 session, job 558452 per D-0036): **CI-VERIFIED MAINTENANCE — no
+engine changes; main HEAD re-verified with a fresh ledger
+reconciliation; the branch tip's CI gap documented; gate 0009
+deferral recorded.**
+
+- Sandbox-start ANOMALY, caught by the runbook's ls-remote-FIRST rule:
+  the restored working tree was a run-12-era snapshot (HEAD 93838e1,
+  run-13 commits absent from the local .git, 36 modified + 66 foreign
+  untracked files no session created, root-owned internal//packaging/
+  dirs) while origin/main was at 07ab5df — run 13 had CONTINUED past
+  the point its intermediate brief described (cron-chain journaling,
+  LESSONS port, windows CI fixes, the branch's gate-reviewed server
+  split halves, the CI-VERIFIED closure backup). Remote = clean
+  superset; the stale tree was QUARANTINED to scratch/
+  (quarantine-holonet-stale-run12era-20261210, never committed/never
+  trusted) and the repo fresh-cloned at 07ab5df (zero strays).
+  Baseline re-verified: **217 passed / 0 failed / 3 ignored, Cargo.lock
+  v3**. Toolchain reinstalled foreground (cargo 1.100.1; the background
+  install attempt died silently — nohup rule re-proven).
+- Main HEAD CI-VERIFIED: **run 46736759388 @ 07ab5df, 6/6 SUCCESS** (sha
+  matched client-side on the unfiltered 156-run list); per-OS ledger
+  RE-RECONCILED from the job logs this session: ubuntu 207 visible
+  (+10 socks redirected) = 217, windows 206 (+10) = 216, macos 206
+  (+10) = 216, 3 ignored each; the 1-test delta is the Linux-only SS
+  RSS test; log lines carry "Z test result:" timestamp prefixes (naive
+  greps fake an empty ledger). Code identity: 07ab5df vs 76450cf is a
+  memory-only diff, yet the ledger was re-derived from the new run's
+  own logs, not inherited.
+- Branch tip f790e9f (the RELAY_BENCH serialization CI fix): **NO CI
+  RUN EXISTS** — client-side sha match over all 156 runs; the push
+  (2026-12-01T19:36Z) registered on PR #4's head but fired no run of
+  any event type. ci.yml `on.push.branches` is the mangled scalar
+  `ain]` (both lines), NO workflow_dispatch; branch CI fires only via
+  pull_request events and this synchronize produced nothing. Gate 0009
+  precondition (green CI over the gate base) therefore UNMET, and the
+  staged A4 item ("verify main untouched at 93838e1") would force the
+  fork adjudication — **gate 0009 NOT convened, stays DRAFT**; the
+  disposition is in SES-2026-12-10 + GAP-main-branch-fork + the run-14
+  journal (owner remedies surfaced, not acted on).
+- CVE poll (D-0035/D-0036): cve_id STILL null (repo-scoped
+  authenticated endpoint). PR #25 (release/v0.3.2, HoloNet-SA-0002)
+  open, unmerged, mergeable_state clean — owner call, untouched.
+- Owner decisions unchanged (GAP-main-branch-fork open_owner): fork
+  merge order AND the delivery-discipline reconciliation (branch
+  BACKUPS.md run-26 line: "owner directive 2026-12-01: feature
+  branches, no main commits, no PR merges — for this session" vs the
+  cron line's backup.sh-to-main). Main recorded NO new D-* again (the
+  branch owns D-0038..D-0041). PR #25 untouched.
+- Cron chain: 550825 → 558452 → 569008 (replacement created + verified
+  BEFORE deletion; old job deleted after the closure push). Graph
+  184/149 check + RAG smoke green.
+
+Prior state: 2026-12-02 (UTC, run 13 — cron-fired 18:00 UTC session,
 job 550825): **S2 DRIVER DELIVERABLE LIVE ON MAIN** (the binding
 condition 1 from gate 0001, now in the S2 charter) + **the parallel
 branch campaign discovered and reconciled into main's memory**.
