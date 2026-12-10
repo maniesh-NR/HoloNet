@@ -44,6 +44,20 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 15 (2026-12-11, cron-fired session, job 569024): CI-VERIFIED
+MAINTENANCE, no engine changes — main HEAD f172e46 re-verified (run
+48374424390 6/6; ledger re-reconciled from that run's own job logs:
+217 Linux / 216 macOS / 216 Windows incl. the +10 socks-redirect
+correction on every OS; mechanism: per-package CI steps, holo-socks
+output redirected into socks-test.log so its result line never hits
+stdout — job green + the step's grep gate prove it; +10 re-verified
+from the tree). Branch tip f790e9f STILL run-less (second 158-run
+audit) → gate 0009 stays DRAFT; fork merge order + PR #25 remain
+owner calls; no new D-* (branch owns D-0038..D-0041). New lesson
+L-display-mask: the eaten-display trap cuts both ways — byte-verify
+before recording AND before fixing. Cron chain 569024 → 570276.
+Background (run 13):
+
 RUN 13 (2026-12-02, cron-fired session, job 550825): **S2 DRIVER
 DELIVERABLE LIVE ON MAIN** — the holo-trojan crate (sha224 password
 hash, upstream port-LAST request framing per trojan-gfw protocol.md,
@@ -78,9 +92,13 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   (D-0018 — the expected-red window is CLOSED). Verified green:
   run 44728988531 @ 937554f (2026-11-20; earlier 44703200189 @
   f433de4, 44700103379 @ d9e137e). Per-OS ledger for the CURRENT
-  tree: 87 Linux / 86 macOS / 86 Windows (holo-socks redirected to
-  socks-test.log in CI logs — reconcile before summing; 1 Linux-only
-  integration test, cfg-gated util/config deltas).
+  tree (f172e46, run-15-verified from run 48374424390's logs): 217
+  Linux / 216 macOS / 216 Windows — visible sums 207/206/206 PLUS the
+  redirected holo-socks 10 per OS (its result line never reaches job
+  stdout; job green + the step's grep gate prove it; +10 re-verified
+  from the tree); log lines carry "Z test result:" timestamp prefixes
+  — reconcile before summing; 1 Linux-only SS RSS test is the per-OS
+  delta; 3 ignored per OS.
 - Memory regression budget: RSS growth < 8 MB over 64 MB relayed
   (D-0015; local reference +88–376 KB; runner variance absorbed).
 - 89→99 `#[test]` countable: `grep -rn "#\[test\]" engine/crates
@@ -190,11 +208,22 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   workflow_dispatch; the sync simply produced no run) → gate 0009
   deferral recorded, stays DRAFT. CVE poll null; PR #25 untouched;
   cron 558452 → 569008.
+- Run 15 (2026-12-11, job 569024): CI-VERIFIED MAINTENANCE, no engine
+  changes — main HEAD f172e46 re-verified (run 48374424390 6/6;
+  ledger 217/216/216 re-reconciled from that run's own job logs; the
+  +10 socks-redirect mechanism identified at CI-step level and
+  re-verified from the tree: cargo test -p holo-socks = 10). Second
+  stale-tree restore caught by ls-remote-FIRST (local 93838e1, remote
+  f172e46 strict-ahead → ff-only, no quarantine). f790e9f STILL no CI
+  run (158-run audit) → gate 0009 stays DRAFT. L-display-mask lesson:
+  eaten-display cuts both ways (byte-verify before recording AND
+  before fixing); SES-2026-12-10's stored artifact corrected at byte
+  level. CVE null; PR #25 untouched; cron 569024 → 570276.
 
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: f172e46 - backup: run 14 correction: retract output-artifact YAML claim (ci.yml healthy, od-verified); byte-verify lesson; cron 569008->569024 pre-fire --allow-untracked (Z User, 2026-12-09)
+### Commit: 21482f1 - backup: run 14: CVE null; main 07ab5df CI 46736759388 6/6 ledger 217/216/216 re-reconciled; f790e9f NO CI run, gate 0009 deferred; stale-tree quarantine; cron 558452->569008 --allow-untracked (Z User, 2026-12-09)
 ### Commit: 07ab5df - backup: run 13 CI-VERIFIED: 46735310599 @ 76450cf 6/6 green, ledger 217/216/216 reconciled; branch server.rs converged; windows pump fix --allow-untracked (maniesh-NR, 2026-12-01)
-### Commit: 76450cf - Two-direction testkit relay pump + take the branch's server split halves (S2->S3 gate-reviewed code) (maniesh-NR, 2026-12-01)
-### Commit: e54841b - Windows close semantics on the split path: tolerate post-data ConnectionReset as end-of-stream (maniesh-NR, 2026-12-01)
 ```

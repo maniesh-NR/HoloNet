@@ -1,6 +1,62 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-12-09 (UTC, run 14 — cron-fired 2026-12-10 02:00
+Last updated: 2026-12-10 (UTC, run 15 — cron-fired 2026-12-11 02:00
++08:00 session, job 569024 per D-0036): **CI-VERIFIED MAINTENANCE — no
+engine changes; main HEAD f172e46 re-verified with a fresh ledger
+reconciliation; f790e9f still run-less after a second audit; gate 0009
+deferral re-confirmed.**
+
+- Session-start: SECOND stale-tree restore caught by the runbook's
+  ls-remote-FIRST rule — local HEAD 93838e1 (run-12 closure) while
+  origin/main was at f172e46 (run-14 correction tip; 11 commits ahead,
+  local HEAD a strict ancestor, zero strays). Unlike run 14 the local
+  .git already held the remote objects: `git merge --ff-only
+  origin/main` fast-forwarded cleanly — no quarantine, no fresh clone.
+  Toolchain reinstalled foreground (cargo 1.100.1 — tenth recycle
+  wipe). Baseline BEFORE changes: **217 passed / 0 failed / 3
+  ignored, Cargo.lock v3**.
+- Main HEAD CI-VERIFIED: **run 48374424390 @ f172e46, 6/6 SUCCESS**
+  (sha matched client-side on the unfiltered 158-run list — this is
+  the run-14 correction push's run). Per-OS ledger RE-RECONCILED from
+  that run's own job logs: ubuntu 207 visible (+10 socks redirected)
+  = 217, macos 206 (+10) = 216, windows 206 (+10) = 216, 3 ignored
+  each. THE SOCKS +10 MECHANISM IDENTIFIED: CI test jobs run
+  per-package steps and the holo-socks step redirects ALL output into
+  socks-test.log — its result line never reaches stdout; the step's
+  grep gate + overall job green prove it, and the count needs the
+  +10 correction on EVERY OS. The +10 re-verified from the tree
+  (cargo test -p holo-socks = 10 passed).
+- Branch tip f790e9f: STILL NO CI RUN — second client-side sha audit
+  over all 158 runs (the +2 runs since run 14's audit are the run-14
+  main pushes 21482f1/f172e46, both 6/6). Gate 0009 CI precondition
+  UNMET, stays DRAFT (journal 2026-12-11-run15-maintenance +
+  SES-2026-12-11 + GAP refresh). Owner remedies re-surfaced, NOT
+  acted on: a fresh branch push (fires pull_request sync runs),
+  workflow_dispatch in ci.yml, or an authorized verification
+  branch+PR.
+- New lesson L-display-mask (LESSONS entry + graph node): the
+  eaten-display trap cuts BOTH ways — healthy stored bracket-main
+  text renders as the mangled form AND genuinely-stored mangled text
+  renders identically; byte-verify (counts/ord dumps) is the only
+  discriminator. Run-15 byte-proof: the GAP summary stores healthy
+  text (0x5b 0x6d 0x61) while the SES-2026-12-10 summary stored the
+  real artifact bytes (0x27 61 69 6e 5d 27) — run 14's correction had
+  fixed the former and missed the latter; SES-10 corrected this
+  session at byte level.
+- CVE poll: cve_id STILL null (repo-scoped authenticated endpoint).
+  PR #25 (release/v0.3.2, HoloNet-SA-0002) open, unmerged, clean —
+  owner call, untouched.
+- Owner decisions unchanged (GAP-main-branch-fork open_owner): fork
+  merge order AND the delivery-discipline reconciliation. Main
+  recorded NO new D-* (the branch owns D-0038..D-0041). NO parallel
+  work this run (S4 gated behind 0009 — nothing owner-input-free to
+  build).
+- Cron chain: 558452 → 569008 (never fired) → 569024 → 570276
+  (verified via get: same name/cron/tz/priority, next_run
+  2026-12-11T18:00Z). Graph 186 nodes / 152 edges, check + RAG smoke
+  green. Closure backup push CI verified after landing.
+
+Prior state: 2026-12-09 (UTC, run 14 — cron-fired 2026-12-10 02:00
 +08:00 session, job 558452 per D-0036): **CI-VERIFIED MAINTENANCE — no
 engine changes; main HEAD re-verified with a fresh ledger
 reconciliation; the branch tip's CI gap documented; gate 0009

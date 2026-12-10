@@ -57,7 +57,7 @@
    "type": "decision",
    "label": "Project charter",
    "status": "binding",
-   "summary": "GPL-3.0 monorepo; Win7 SP1+/macOS 10.15+/Android 8+/Linux Mint 20+; portable builds; client-only \u2014 no servers, no embedded credentials.",
+   "summary": "GPL-3.0 monorepo; Win7 SP1+/macOS 10.15+/Android 8+/Linux Mint 20+; portable builds; client-only — no servers, no embedded credentials.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -444,7 +444,7 @@
    "type": "condition",
    "label": "A2-C4 carried checks at gate 0003",
    "status": "open_gate0003",
-   "summary": "Gate-0003(now 0004) checklist; ALL carried checks LANDED (rand-split D-0024, ProbeGuard decay + jittered slow-close + read deadline D-0023, off-loopback A3-C4, XChaCha standard switch D-0029) \u2014 the checklist item itself stays open until gate record 0004 is written.",
+   "summary": "Gate-0003(now 0004) checklist; ALL carried checks LANDED (rand-split D-0024, ProbeGuard decay + jittered slow-close + read deadline D-0023, off-loopback A3-C4, XChaCha standard switch D-0029) — the checklist item itself stays open until gate record 0004 is written.",
    "refs": [
     "harness/memory/ROADMAP.md"
    ]
@@ -614,7 +614,7 @@
    "type": "owner_decision",
    "label": "Trojan descope default (D-0014)",
    "status": "decided",
-   "summary": "DECIDED via D-0035 (2026-11-26): owner RATIFIED D-0014 unchanged \u2014 trojan over holo-tls is the named v1.0 second LIVE protocol; hy2/tuic alternates iff S3 on schedule; tripwire N=4 + terminal gate unchanged.",
+   "summary": "DECIDED via D-0035 (2026-11-26): owner RATIFIED D-0014 unchanged — trojan over holo-tls is the named v1.0 second LIVE protocol; hy2/tuic alternates iff S3 on schedule; tripwire N=4 + terminal gate unchanged.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1461,7 +1461,7 @@
    "type": "session",
    "label": "BLAKE2s shipped (S1b item 1)",
    "status": "recorded",
-   "summary": "holo-crypto::blake2s (RFC 7693): hash/mac/digest one-shot, keyed+unkeyed \u00a73.3 counter semantics; SIGMA dual-sourced (\u00a72.7 == Appendix D blake2s.c); Appendix B trace replayed state-by-state through the production compression path; Appendix E self-test grand hash + 16 KATs (orphan expectations re-verified vs Python hashlib + OpenSSL 3.5.7); +5 tests, local 97-green, static 99, lock v3 held; run-9 push 6331952 \u2014 harness-audit first flagged the missing SES node (this fix closes it), all test jobs green.",
+   "summary": "holo-crypto::blake2s (RFC 7693): hash/mac/digest one-shot, keyed+unkeyed §3.3 counter semantics; SIGMA dual-sourced (§2.7 == Appendix D blake2s.c); Appendix B trace replayed state-by-state through the production compression path; Appendix E self-test grand hash + 16 KATs (orphan expectations re-verified vs Python hashlib + OpenSSL 3.5.7); +5 tests, local 97-green, static 99, lock v3 held; run-9 push 6331952 — harness-audit first flagged the missing SES node (this fix closes it), all test jobs green.",
    "refs": [
     "harness/memory/sessions/2026-11-21b-blake2s.md"
    ]
@@ -1481,7 +1481,7 @@
    "type": "test",
    "label": "blake2s_rfc7693_appendix_b_trace",
    "status": "passing",
-   "summary": "Round-exact replay of the RFC's 'abc' trace: all 11 v[16] states + final h + digest, through the ONE production compression fn (Option trace hook \u2014 no second code path).",
+   "summary": "Round-exact replay of the RFC's 'abc' trace: all 11 v[16] states + final h + digest, through the ONE production compression fn (Option trace hook — no second code path).",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1491,7 +1491,7 @@
    "type": "test",
    "label": "blake2s_kat_unkeyed / blake2s_kat_keyed",
    "status": "passing",
-   "summary": "16 KATs (8+8, lengths 0..255, keyed with 00..1f) \u2014 D-0020 orphan's expectations, each re-verified against Python hashlib.blake2s and OpenSSL 3.5.7 dgst -blake2s256 before reuse; pins the keyed counter semantics (final t = ll + bb).",
+   "summary": "16 KATs (8+8, lengths 0..255, keyed with 00..1f) — D-0020 orphan's expectations, each re-verified against Python hashlib.blake2s and OpenSSL 3.5.7 dgst -blake2s256 before reuse; pins the keyed counter semantics (final t = ll + bb).",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1501,7 +1501,7 @@
    "type": "test",
    "label": "blake2s_selftest_rfc7693_appendix_e",
    "status": "passing",
-   "summary": "The RFC's own exhaustive vector: grand hash-of-hashes 6a411f08...4c1dfe over 48 digests (outlen 16/20/28/32 x inlen 0/3/64/65/255/1024 x keyed+unkeyed) \u2014 includes the >=31-byte inputs that hid the orphan's SIGMA[3][8] defect.",
+   "summary": "The RFC's own exhaustive vector: grand hash-of-hashes 6a411f08...4c1dfe over 48 digests (outlen 16/20/28/32 x inlen 0/3/64/65/255/1024 x keyed+unkeyed) — includes the >=31-byte inputs that hid the orphan's SIGMA[3][8] defect.",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1511,7 +1511,7 @@
    "type": "session",
    "label": "S1b items 3/4/5 landed (AES-CFB128, TLS 1.3 schedule, bignum+RSA verify)",
    "status": "recorded",
-   "summary": "Owner-authorized autonomous roadmap session. Three parallel implementation agents delivered into isolated scratch workspaces (AES-CFB128 SP 800-38A w/ mechanical pub(crate)+grep-audit enforcement; tls13 HKDF-Expand-Label/Derive-Secret RFC 8446 \u00a77.1 with RFC 8448 chain replay; bignum CIOS Montgomery + RSA PKCS#1 v1.5/PSS verify with Python-big-int + OpenSSL ground truth). X25519 and the python-KAT subagents died twice (empty/deadline); X25519 taken over by the lead mid-session. Lead merged the three lib.rs deliverables via 3-way diff (2 conflicts, additive; 3 brace-structure repairs; cfg(test) gates re-added to helpers whose enclosing test module the merge dropped). Independent spot-checks green (openssl CFB KAT, python HMAC early secret, rsa_ground_truth.py rerun). cfb_usage_audit negative demo live (planted holo-socks probe -> FAIL file:line -> removed -> green). Local 114-green (97+5+3+9), static 116, lock v3 held.",
+   "summary": "Owner-authorized autonomous roadmap session. Three parallel implementation agents delivered into isolated scratch workspaces (AES-CFB128 SP 800-38A w/ mechanical pub(crate)+grep-audit enforcement; tls13 HKDF-Expand-Label/Derive-Secret RFC 8446 §7.1 with RFC 8448 chain replay; bignum CIOS Montgomery + RSA PKCS#1 v1.5/PSS verify with Python-big-int + OpenSSL ground truth). X25519 and the python-KAT subagents died twice (empty/deadline); X25519 taken over by the lead mid-session. Lead merged the three lib.rs deliverables via 3-way diff (2 conflicts, additive; 3 brace-structure repairs; cfg(test) gates re-added to helpers whose enclosing test module the merge dropped). Independent spot-checks green (openssl CFB KAT, python HMAC early secret, rsa_ground_truth.py rerun). cfb_usage_audit negative demo live (planted holo-socks probe -> FAIL file:line -> removed -> green). Local 114-green (97+5+3+9), static 116, lock v3 held.",
    "refs": [
     "harness/memory/sessions/2026-11-25-s1b-completion.md"
    ]
@@ -1531,7 +1531,7 @@
    "type": "decision",
    "label": "D-0031: bignum/RSA constant-time accepted-risk (public-operand verify path)",
    "status": "accepted",
-   "summary": "A3-C6/F13 criterion recorded as accepted-risk: bignum+rsa process PUBLIC data only (sigs, pubkeys, e, hashes, salts); variable-time mont_pow/final-subtract accepted for this stage; no secret-operand op in scope; secret-operand CT becomes a consumer requirement (S2 client-side) \u2014 handed to A2 at the S1->S2 gate. RSA shipped verify-only.",
+   "summary": "A3-C6/F13 criterion recorded as accepted-risk: bignum+rsa process PUBLIC data only (sigs, pubkeys, e, hashes, salts); variable-time mont_pow/final-subtract accepted for this stage; no secret-operand op in scope; secret-operand CT becomes a consumer requirement (S2 client-side) — handed to A2 at the S1->S2 gate. RSA shipped verify-only.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1591,7 +1591,7 @@
    "type": "decision",
    "label": "D-0032: X25519 execution mode (iterated vectors release-mode-only) + CT checklist record",
    "status": "accepted",
-   "summary": "A3-C5/F5: RFC 7748 \u00a75.2 iterated vectors (1k + 1M) are #[ignore]-gated, RELEASE-MODE ONLY, never default debug CI; executed 2026-11-25 (1k PASS 0.12s release; 1M PASS release, journal addendum). A3-C6/F13: the constant-time criterion is recorded in CHECKLIST form in holo-crypto::x25519's module docs (branch-free ladder + fixed fold rounds; XOR-mask cswap; branch-free decodes; 255 fixed iterations; fe_invert branches only on the public p-2 constant; all-zero check via ct_eq; no division on secret data). Both handed to A2 at the S1->S2 gate.",
+   "summary": "A3-C5/F5: RFC 7748 §5.2 iterated vectors (1k + 1M) are #[ignore]-gated, RELEASE-MODE ONLY, never default debug CI; executed 2026-11-25 (1k PASS 0.12s release; 1M PASS release, journal addendum). A3-C6/F13: the constant-time criterion is recorded in CHECKLIST form in holo-crypto::x25519's module docs (branch-free ladder + fixed fold rounds; XOR-mask cswap; branch-free decodes; 255 fixed iterations; fe_invert branches only on the public p-2 constant; all-zero check via ct_eq; no division on secret data). Both handed to A2 at the S1->S2 gate.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1601,7 +1601,7 @@
    "type": "test",
    "label": "x25519_rfc7748_5_2_vector1/_vector2_non_canonical_u/_6_1_dh/_rejects_all_zero/_public_matches + _p_minus_2_exponent_constant",
    "status": "passing",
-   "summary": "RFC \u00a75.2 single-iteration pair (vector2's top-bit u doubles as the non-canonical-acceptance test with the \u00a75 MUST-mask sentence quoted verbatim), \u00a76.1 DH both directions, u=0 all-zero rejection via ct_eq, basepoint consistency, and the p-2 limb-0 0xffffffeb byte-form pin. Independently cross-verified: RFC's own \u00a75 python decode code + \u00a74 pseudocode transcription, ALL 9 CHECKS PASSED (scripts/verify_x25519_rfc7748.py).",
+   "summary": "RFC §5.2 single-iteration pair (vector2's top-bit u doubles as the non-canonical-acceptance test with the §5 MUST-mask sentence quoted verbatim), §6.1 DH both directions, u=0 all-zero rejection via ct_eq, basepoint consistency, and the p-2 limb-0 0xffffffeb byte-form pin. Independently cross-verified: RFC's own §5 python decode code + §4 pseudocode transcription, ALL 9 CHECKS PASSED (scripts/verify_x25519_rfc7748.py).",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1611,7 +1611,7 @@
    "type": "test",
    "label": "x25519_iterated_rfc7748_1000 / _1m (#[ignore], release-mode-only per D-0032)",
    "status": "passing",
-   "summary": "RFC \u00a75.2 iterated vectors: (k,u) := (X25519(k,u), k) from 0900...00. 1,000-iter PASSED release-mode 0.12s; 1M-iter PASSED release-mode (journal addendum). Never run in default debug CI (A3-C5/F5).",
+   "summary": "RFC §5.2 iterated vectors: (k,u) := (X25519(k,u), k) from 0900...00. 1,000-iter PASSED release-mode 0.12s; 1M-iter PASSED release-mode (journal addendum). Never run in default debug CI (A3-C5/F5).",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1621,7 +1621,7 @@
    "type": "decision",
    "label": "D-0033: SNI masking CUT from S2 (gate 0004)",
    "status": "accepted",
-   "summary": "Resolves the S2 charter's binding pre-start amendment (A3-C2/F6 + A1-C1): SNI masking CUT \u2014 masked SNI would break SPKI-pinning semantics (the pin would not certify the identity actually reached) and add fingerprinting surface; ECH out of scope for a no-X.509-parser client. S2 charter body amended.",
+   "summary": "Resolves the S2 charter's binding pre-start amendment (A3-C2/F6 + A1-C1): SNI masking CUT — masked SNI would break SPKI-pinning semantics (the pin would not certify the identity actually reached) and add fingerprinting surface; ECH out of scope for a no-X.509-parser client. S2 charter body amended.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1631,7 +1631,7 @@
    "type": "decision",
    "label": "D-0034: RSA public-exponent validation enforced (gate 0004, A2-C1)",
    "status": "accepted",
-   "summary": "public_key_checks rejects e < 3 or even e (RFC 8017 \u00a73.1) with a distinct error string; named test rsa_rejects_degenerate_exponent pins e=1/2/empty across both verify fns. Closes the forged-signature hole before any S2 config-sourced keys.",
+   "summary": "public_key_checks rejects e < 3 or even e (RFC 8017 §3.1) with a distinct error string; named test rsa_rejects_degenerate_exponent pins e=1/2/empty across both verify fns. Closes the forged-signature hole before any S2 config-sourced keys.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1639,7 +1639,7 @@
   {
    "id": "GATE-0004",
    "type": "gate_record",
-   "label": "Record 0004: the S1->S2 gate \u2014 PASSED (4x PROCEED_WITH_CONDITIONS, 0 BLOCK)",
+   "label": "Record 0004: the S1->S2 gate — PASSED (4x PROCEED_WITH_CONDITIONS, 0 BLOCK)",
    "status": "passed",
    "summary": "Four blind parallel reviewers (prompts archived verbatim, verdicts transcribed exactly): ALL PROCEED_WITH_CONDITIONS -> transition ALLOWED. S1 CLOSED at 9cf3114f (CI 45491740796, ledger 120/119/119 reconciled). Conditions executed in the closure push: D-0033 SNI cut, D-0034 exponent validation, pub(crate) aes (A2-C2), ledger citations refreshed (A1-C2/A3-C6/A4-C2), verify scripts deposited harness/scripts/verify/ (A1-C3/A3-C4), LESSONS entries (poll_ci false-negative + background-job fragility), ROADMAP acceptance-text amendments + ct_eq-exception re-annotation (A3-C3/C5), R-05/07/09/13 dispositions carried (A3-C7). S2 STARTS.",
    "refs": [
@@ -1661,7 +1661,7 @@
    "type": "decision",
    "label": "D-0035: owner decisions 2026-11-26 (D-0014 ratified; PAT kept; CVE poll delegated)",
    "status": "accepted",
-   "summary": "(1) D-0014 trojan descope default RATIFIED unchanged (descope rule owner-ratified; closes the 'owner may override' window). (2) PAT rotation declined this round \u2014 old token kept, owner-accepted residual; env-var discipline unchanged. (3) CVE polling delegated to the executor: first poll 2026-11-26 cve_id still null (repo-scoped advisory endpoint; global endpoint 404s until promotion); daily automated poll scheduled, mechanical backfill on assignment.",
+   "summary": "(1) D-0014 trojan descope default RATIFIED unchanged (descope rule owner-ratified; closes the 'owner may override' window). (2) PAT rotation declined this round — old token kept, owner-accepted residual; env-var discipline unchanged. (3) CVE polling delegated to the executor: first poll 2026-11-26 cve_id still null (repo-scoped advisory endpoint; global endpoint 404s until promotion); daily automated poll scheduled, mechanical backfill on assignment.",
    "refs": [
     "harness/memory/DECISIONS.md"
    ]
@@ -1671,7 +1671,7 @@
    "type": "session",
    "label": "Owner decisions executed (D-0035): D-0014 ratified, PAT kept, CVE poll delegated",
    "status": "recorded",
-   "summary": "Docs/harness-only session (zero engine changes; baseline = d8aac80, CI run 45495227224 SUCCESS). Executed the three gate-0004-C7 owner residuals: D-0014 ratified unchanged; PAT rotation declined (residual accepted); CVE polling delegated \u2014 first authenticated poll 2026-11-26T06:52Z found cve_id null, daily automated poll scheduled with a mechanical backfill procedure recorded in D-0035. Memory: DECISIONS +D-0035, ROADMAP descope header annotated, OD-d0014 flipped to decided, STATE run-11 header, PROJECT_MEMORY playbook closed.",
+   "summary": "Docs/harness-only session (zero engine changes; baseline = d8aac80, CI run 45495227224 SUCCESS). Executed the three gate-0004-C7 owner residuals: D-0014 ratified unchanged; PAT rotation declined (residual accepted); CVE polling delegated — first authenticated poll 2026-11-26T06:52Z found cve_id null, daily automated poll scheduled with a mechanical backfill procedure recorded in D-0035. Memory: DECISIONS +D-0035, ROADMAP descope header annotated, OD-d0014 flipped to decided, STATE run-11 header, PROJECT_MEMORY playbook closed.",
    "refs": [
     "harness/memory/sessions/2026-11-26-owner-decisions.md"
    ]
@@ -1681,7 +1681,7 @@
    "type": "decision",
    "label": "D-0036: standing daily autonomous session 18:00 UTC (poll + roadmap)",
    "status": "accepted",
-   "summary": "Owner instruction: the standalone CVE-poll job (549422) is replaced by a merged daily 18:00 UTC autonomous session (job 549467) \u2014 ritual, CVE poll (D-0035 mechanics), owner-input-free roadmap implementation as far as stage gates allow, per-stage backups, run-10 agent parallelization, and a MANDATORY pre-close next-day task refresh (create replacement before deleting; journal the id chain; degrades to poll-only when the owner-free roadmap is exhausted).",
+   "summary": "Owner instruction: the standalone CVE-poll job (549422) is replaced by a merged daily 18:00 UTC autonomous session (job 549467) — ritual, CVE poll (D-0035 mechanics), owner-input-free roadmap implementation as far as stage gates allow, per-stage backups, run-10 agent parallelization, and a MANDATORY pre-close next-day task refresh (create replacement before deleting; journal the id chain; degrades to poll-only when the owner-free roadmap is exhausted).",
    "refs": [
     "harness/memory/DECISIONS.md",
     "harness/memory/sessions/2026-11-26-owner-decisions.md"
@@ -1690,7 +1690,7 @@
   {
    "id": "D-0037",
    "type": "decision",
-   "label": "D-0037: CFB audit matcher \u2014 hex-data exception (run 12)",
+   "label": "D-0037: CFB audit matcher — hex-data exception (run 12)",
    "status": "accepted",
    "summary": "cfb_usage_audit tripped on three spki.rs DER fixtures whose hex constants contain 'cfb' by nibble chance. Matcher now exempts only occurrences WHOLLY inside >=12-char hex runs (data); code-context references (imports, paths, mod, comments) still trip with file:line. Allowlist unchanged. Negative demo re-run green (planted code-context reference -> FAIL -> removed -> green).",
    "refs": [
@@ -1711,7 +1711,7 @@
   {
    "id": "holo-tls",
    "type": "component",
-   "label": "holo-tls \u2014 TLS 1.3 client (RFC 8446), S2",
+   "label": "holo-tls — TLS 1.3 client (RFC 8446), S2",
    "status": "in_progress",
    "summary": "S2 crate: record/codec/transcript/alerts + spki pinning + key schedule + client handshake state machine + loopback test server (63 tests, CI-verified 194/193/193 ledger incl. e2e over real loopback TCP). REMAINS for S2 closure: the session.connect driver deliverable (trojan framing, binding condition 1) + R-05 interop harness, then gate 0005.",
    "refs": [
@@ -1723,7 +1723,7 @@
    "type": "test",
    "label": "holo-tls record/codec/transcript suite (21 named tests, RFC 8448 traces byte-identical)",
    "status": "passing",
-   "summary": "holo-tls record/codec/transcript suite \u2014 21 named tests, RFC 8448 traces byte-identical",
+   "summary": "holo-tls record/codec/transcript suite — 21 named tests, RFC 8448 traces byte-identical",
    "refs": [
     "engine/crates/holo-tls/src/lib.rs"
    ]
@@ -1733,7 +1733,7 @@
    "type": "test",
    "label": "rsa_sign suite (10 tests)",
    "status": "passing",
-   "summary": "rsa_sign suite \u2014 10 tests: NIST CAVS 186-2 + Wycheproof tcIds 81-88 + frozen OpenSSL signature, byte-exact; 64 roundtrips vs verifiers",
+   "summary": "rsa_sign suite — 10 tests: NIST CAVS 186-2 + Wycheproof tcIds 81-88 + frozen OpenSSL signature, byte-exact; 64 roundtrips vs verifiers",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1743,7 +1743,7 @@
    "type": "test",
    "label": "spki suite (17 tests)",
    "status": "passing",
-   "summary": "spki suite \u2014 17 tests: DER walk, pin over full SPKI span (tag+len), RFC 6125 hostname rules, NUL guard; 11 pins python-verified",
+   "summary": "spki suite — 17 tests: DER walk, pin over full SPKI span (tag+len), RFC 6125 hostname rules, NUL guard; 11 pins python-verified",
    "refs": [
     "engine/crates/holo-tls/src/spki.rs"
    ]
@@ -1753,7 +1753,7 @@
    "type": "test",
    "label": "tls13 schedule suite (12 tests)",
    "status": "passing",
-   "summary": "tls13 schedule suite \u2014 12 tests: RFC 8446 7.1 full chain, RFC 8448 3 pinned incl. both Finished verify_data",
+   "summary": "tls13 schedule suite — 12 tests: RFC 8446 7.1 full chain, RFC 8448 3 pinned incl. both Finished verify_data",
    "refs": [
     "engine/crates/holo-tls/src/schedule.rs"
    ]
@@ -1784,7 +1784,7 @@
    "type": "test",
    "label": "holo-crypto sha224 suite",
    "status": "passing",
-   "summary": "sha224 suite \u2014 3 tests: RFC 3874 TV#1/#2 + empty + 55/56/64-byte padding boundaries + trojan-style password, all hashlib-verified; sha256 regression through the shared core",
+   "summary": "sha224 suite — 3 tests: RFC 3874 TV#1/#2 + empty + 55/56/64-byte padding boundaries + trojan-style password, all hashlib-verified; sha256 regression through the shared core",
    "refs": [
     "engine/crates/holo-crypto/src/lib.rs"
    ]
@@ -1794,7 +1794,7 @@
    "type": "test",
    "label": "holo-config trojan pin import suite",
    "status": "passing",
-   "summary": "trojan pin import suite \u2014 3 tests: uppercase normalized to lowercase, 63-char/non-hex fail-closed at import, absent pin valid at import (connect enforces)",
+   "summary": "trojan pin import suite — 3 tests: uppercase normalized to lowercase, 63-char/non-hex fail-closed at import, absent pin valid at import (connect enforces)",
    "refs": [
     "engine/crates/holo-config/src/links.rs"
    ]
@@ -1804,7 +1804,7 @@
    "type": "test",
    "label": "holo-tls ClientConn::split_rw suite",
    "status": "passing",
-   "summary": "ClientConn::split_rw suite \u2014 5 tests: echo roundtrip over loopback, 300 KB large stream (multi-record both directions), read EOF after server close_notify, write-half close_notify, halves are Send",
+   "summary": "ClientConn::split_rw suite — 5 tests: echo roundtrip over loopback, 300 KB large stream (multi-record both directions), read EOF after server close_notify, write-half close_notify, halves are Send",
    "refs": [
     "engine/crates/holo-tls/src/client.rs"
    ]
@@ -1842,7 +1842,7 @@
   {
    "id": "GATE-0008",
    "type": "gate_record",
-   "label": "Gate 0008 (A4-only re-review): PROCEED \u2014 S2->S3 transition authority RESTORED",
+   "label": "Gate 0008 (A4-only re-review): PROCEED — S2->S3 transition authority RESTORED",
    "status": "passed",
    "summary": "All active reviewers non-BLOCK (A2 PROCEED, A3 PWC carried, A4 PROCEED). The S2->S3 gate is PASSED through records 0005->0008; S3 layers 1-7 landed after it on the branch line (legitimate). Record: 0008-s2-to-s3-re-review.md. Gate 0009 (S3->S4) prompts staged as DRAFT, convening requires green CI on the layer-7 delivery head (the f790e9f fix exists for this).",
    "refs": [
@@ -1854,9 +1854,10 @@
    "type": "gap",
    "label": "main/branch fork: two S2-driver implementations; merge order is an owner decision",
    "status": "open_owner",
-   "summary": "main carries the cron-line driver line \u2014 CI-VERIFIED at 07ab5df (run 46736759388 6/6; ledger 217/216/216 re-reconciled from logs, run 14) \u2014 while the branch line (vibe/s2-trojan-driver-102b70 = exec-2026-12-01, PRs #2/#3/#4/#17-#20/#25) carries its own driver + R-05 interop + S3 layers 1-7 + gate records 0005-0008 + D-0038..D-0041 numbering (main's next-free number COLLIDES \u2014 no new D-* on main). Branch tip f790e9f (RELAY_BENCH serialization CI fix) has NEVER had a CI run (run-14 audit of all 156 runs; ci.yml is healthy \u2014 [main] filter + pull_request, NO workflow_dispatch \u2014 but the sync fired nothing) \u2192 gate 0009's convening precondition unmet; the staged A4 item ('verify main untouched at 93838e1') would force THIS decision. The owner must choose the merge order AND reconcile the two delivery disciplines (main-line backup.sh-to-main vs the branch campaign's 'owner directive 2026-12-01: feature branches, no main commits, for this session'); gate 0009 convening, S4 work, and D-number reconciliation follow it. Remedies for the f790e9f CI gap (surface, don't act): any fresh push to the branch fires pull_request sync runs; add workflow_dispatch to ci.yml; or authorize a verification branch+PR.",
+   "summary": "main carries the cron-line driver line — CI-VERIFIED at f172e46 (run 48374424390 6/6; ledger 217/216/216 re-reconciled from that run's own job logs with the +10 socks-redirect correction, run 15; sha matched client-side over the 158-run list) — while the branch line (vibe/s2-trojan-driver-102b70 = exec-2026-12-01, PRs #2/#3/#4/#17-#20/#25) carries its own driver + R-05 interop + S3 layers 1-7 + gate records 0005-0008 + D-0038..D-0041 numbering (main's next-free number COLLIDES — no new D-* on main). Branch tip f790e9f (RELAY_BENCH serialization CI fix) still has NO CI run after TWO audits (156 runs in run 14, 158 in run 15 — the +2 are the run-14 main pushes; ci.yml is byte-verified healthy: on.push.branches [main] + pull_request, NO workflow_dispatch; the one synchronize produced no run, cause unknown, GitHub-side) → gate 0009's convening precondition unmet; owner remedies surfaced, not acted on (fresh branch push / workflow_dispatch / verification branch+PR); the staged A4 item ('verify main untouched at 93838e1') would force THIS decision. The owner must choose the merge order AND reconcile the two delivery disciplines (main-line backup.sh-to-main vs the branch campaign's 'owner directive 2026-12-01: feature branches, no main commits, for this session'); gate 0009 convening, S4 work, and D-number reconciliation follow it. Remedies for the f790e9f CI gap (surface, don't act): any fresh push to the branch fires pull_request sync runs; add workflow_dispatch to ci.yml; or authorize a verification branch+PR.",
    "refs": [
-    "harness/memory/sessions/2026-12-02-s2-driver.md"
+    "harness/memory/sessions/2026-12-02-s2-driver.md",
+    "harness/memory/sessions/2026-12-11-run15-maintenance.md"
    ]
   },
   {
@@ -1864,7 +1865,7 @@
    "type": "test",
    "label": "holo-trojan holo-trojan suite on main",
    "status": "passing",
-   "summary": "holo-trojan suite on main \u2014 10 tests: password-hash vectors (hashlib-derived), byte-exact request vectors (upstream port-LAST order), target parse/rejects, honest UDP milestone, unresolvable-server error, loopback echo e2e, HRR-path e2e, probe-then-dial regression, wrong-password close, refused-upstream close",
+   "summary": "holo-trojan suite on main — 10 tests: password-hash vectors (hashlib-derived), byte-exact request vectors (upstream port-LAST order), target parse/rejects, honest UDP milestone, unresolvable-server error, loopback echo e2e, HRR-path e2e, probe-then-dial regression, wrong-password close, refused-upstream close",
    "refs": [
     "engine/crates/holo-trojan/src/lib.rs"
    ]
@@ -1874,7 +1875,7 @@
    "type": "test",
    "label": "holo-engine engine trojan e2e",
    "status": "passing",
-   "summary": "engine trojan e2e \u2014 2 tests: trojan_import_connect_tunnel_echo_stats (the binding-condition-1 named chain) + trojan_connect_refuses_profile_without_pin (fail-closed identity)",
+   "summary": "engine trojan e2e — 2 tests: trojan_import_connect_tunnel_echo_stats (the binding-condition-1 named chain) + trojan_connect_refuses_profile_without_pin (fail-closed identity)",
    "refs": [
     "engine/crates/holo-engine/tests/integration.rs"
    ]
@@ -1882,7 +1883,7 @@
   {
    "id": "holo-trojan",
    "type": "component",
-   "label": "holo-trojan \u2014 trojan client driver over holo-tls, S2 driver deliverable (main line)",
+   "label": "holo-trojan — trojan client driver over holo-tls, S2 driver deliverable (main line)",
    "status": "live",
    "summary": "New crate (merged from agent 3 + probe-survival fix): password_hash (sha224 hex), build_request (upstream port-LAST framing), TrojanDialer (pinned TLS via holo-tls, honest UDP milestone), TrojanConn with split halves relay; shipped testkit LoopbackTrojanServer (probe-surviving accept loop). 10 tests. Engine wiring: start_data_plane trojan arm (pin fail-closed, honest network milestone).",
    "refs": [
@@ -1894,16 +1895,37 @@
    "type": "session",
    "label": "Run 14 maintenance: main HEAD CI re-verified; f790e9f no-CI-run gap documented; gate 0009 deferred",
    "status": "recorded",
-   "summary": "Cron-fired 2026-12-10 02:00 +08 (job 558452; chain 550825\u2192558452\u2192569008). CVE poll: cve_id STILL null (repo-scoped authenticated endpoint). Sandbox-start ANOMALY: the restored working tree was a run-12-era snapshot (HEAD 93838e1, 36 modified + 66 foreign untracked files no session created, root-owned internal//packaging dirs) while origin/main was at 07ab5df \u2014 the runbook's ls-remote-FIRST reconciliation caught it; stale tree quarantined to scratch/ (never committed, never trusted), fresh clone at 07ab5df; toolchain reinstalled (cargo 1.100.1); baseline 217/0/3, Cargo.lock v3. Main HEAD CI-VERIFIED: run 46736759388 @ 07ab5df 6/6 SUCCESS, per-OS ledger RE-RECONCILED from job logs (ubuntu 207 visible +10 socks = 217, windows 206+10 = 216, macos 206+10 = 216, 3 ignored each; log lines carry 'Z test result:' timestamp prefixes). f790e9f (branch tip, the RELAY_BENCH serialization CI fix): NO CI RUN EXISTS \u2014 all 156 runs searched client-side; the push (2026-12-01T19:36Z) registered on PR #4's head but fired no run of any event type; ci.yml on.push.branches is the mangled scalar 'ain]' (no workflow_dispatch; branch CI = pull_request events only). Gate 0009 NOT convened: the CI precondition (green run over the gate base) is unmet AND the staged A4 item ('verify main untouched at 93838e1') would force the fork adjudication \u2014 stays DRAFT. PR #25 open/unmerged (owner). No engine changes; no new D-* (branch owns D-0038..D-0041)."
+   "summary": "Cron-fired 2026-12-10 02:00 +08 (job 558452; chain 550825→558452→569008). CVE poll: cve_id STILL null (repo-scoped authenticated endpoint). Sandbox-start ANOMALY: the restored working tree was a run-12-era snapshot (HEAD 93838e1, 36 modified + 66 foreign untracked files no session created, root-owned internal//packaging dirs) while origin/main was at 07ab5df — the runbook's ls-remote-FIRST reconciliation caught it; stale tree quarantined to scratch/ (never committed, never trusted), fresh clone at 07ab5df; toolchain reinstalled (cargo 1.100.1); baseline 217/0/3, Cargo.lock v3. Main HEAD CI-VERIFIED: run 46736759388 @ 07ab5df 6/6 SUCCESS, per-OS ledger RE-RECONCILED from job logs (ubuntu 207 visible +10 socks = 217, windows 206+10 = 216, macos 206+10 = 216, 3 ignored each; log lines carry 'Z test result:' timestamp prefixes). f790e9f (branch tip, the RELAY_BENCH serialization CI fix): NO CI RUN EXISTS — all 156 runs searched client-side; the push (2026-12-01T19:36Z) registered on PR #4's head but fired no run of any event type; ci.yml is byte-verified HEALTHY (on.push.branches [main] + pull_request, NO workflow_dispatch; an early display rendered [main] as 'ain]' - output artifact, retracted in the same session's correction; branch CI = pull_request events only). Gate 0009 NOT convened: the CI precondition (green run over the gate base) is unmet AND the staged A4 item ('verify main untouched at 93838e1') would force the fork adjudication — stays DRAFT. PR #25 open/unmerged (owner). No engine changes; no new D-* (branch owns D-0038..D-0041)."
   },
   {
    "id": "L-push-no-run",
    "type": "lesson",
    "label": "A push is not a CI run",
    "status": "active",
-   "summary": "f790e9f landed on the branch tip (PR #4 head updated) yet ZERO runs were created of any event type \u2014 never infer 'CI will have run' from the push landing; query the runs list and match the sha client-side. Trigger surface is HEALTHY (byte-verified): ci.yml on.push.branches [main] + pull_request, NO workflow_dispatch \u2014 push runs fire only for main, branch CI arrives only via pull_request events, and a run cannot be requested on demand. Distinct from L-invalid-workflow (that one: a run EXISTS and fails 0-jobs; here: no run at all). Tooling corollary (this session): the agent's tool-output rendering ate [m sequences (ANSI artifact) \u2014 ci.yml DISPLAYED as a mangled scalar and had to be byte-verified (od -c) and re-corrected in a follow-up commit; byte-verify suspicious corruption before recording it as fact.",
+   "summary": "f790e9f landed on the branch tip (PR #4 head updated) yet ZERO runs were created of any event type — never infer 'CI will have run' from the push landing; query the runs list and match the sha client-side. Trigger surface is HEALTHY (byte-verified): ci.yml on.push.branches [main] + pull_request, NO workflow_dispatch — push runs fire only for main, branch CI arrives only via pull_request events, and a run cannot be requested on demand. Distinct from L-invalid-workflow (that one: a run EXISTS and fails 0-jobs; here: no run at all). Tooling corollary (this session): the agent's tool-output rendering ate [m sequences (ANSI artifact) — ci.yml DISPLAYED as a mangled scalar and had to be byte-verified (od -c) and re-corrected in a follow-up commit; byte-verify suspicious corruption before recording it as fact.",
    "refs": [
     "harness/memory/LESSONS.md"
+   ]
+  },
+  {
+   "id": "SES-2026-12-11",
+   "type": "session",
+   "label": "Run 15 maintenance: f172e46 CI re-verified (socks +10 mechanism explained); f790e9f still run-less (158-run audit); gate 0009 deferral re-confirmed",
+   "status": "recorded",
+   "summary": "Cron-fired 2026-12-11 02:00 +08 (job 569024; chain 558452>569008>569024>570276). CVE poll: cve_id STILL null (repo-scoped authenticated endpoint); PR #25 open/unmerged/clean (owner call). Session-start: SECOND stale-tree restore caught by ls-remote-FIRST (local HEAD 93838e1, origin/main f172e46 11 ahead, strict ancestor, zero strays) - fast-forwarded cleanly, no quarantine needed; toolchain reinstalled (cargo 1.100.1); baseline 217/0/3, Cargo.lock v3. Main HEAD CI-VERIFIED: run 48374424390 @ f172e46 6/6 SUCCESS (sha matched client-side over the unfiltered 158-run list); per-OS ledger RE-RECONCILED from that run's own job logs (ubuntu 207 visible +10 socks redirected = 217, macos 206+10 = 216, windows 206+10 = 216, 3 ignored each). Socks +10 mechanism EXPLAINED at the level of the CI steps: per-package cargo steps with holo-socks redirected into socks-test.log (its result line never reaches stdout; job green + grep -q gate proves it); the +10 re-verified from the tree (cargo test -p holo-socks = 10). f790e9f (branch tip): STILL NO CI RUN - second client-side audit over all 158 runs (+2 runs are the run-14 main pushes); gate 0009 CI precondition UNMET, stays DRAFT; owner remedies re-surfaced, not acted on (fresh branch push / workflow_dispatch / verification branch+PR). No engine changes; no new D-* (branch owns D-0038..D-0041); no parallel work (S4 gated behind 0009). Cron 569024 > 570276.",
+   "refs": [
+    "harness/memory/sessions/2026-12-11-run15-maintenance.md"
+   ]
+  },
+  {
+   "id": "L-display-mask",
+   "type": "lesson",
+   "label": "The eaten-display trap cuts both ways: it fakes corruption AND masks real corruption",
+   "status": "active",
+   "summary": "Run-14's corollary 3 (byte-verify suspicious corruption) refined by run 15: the tool-output rendering that eats bracket-m sequences applies to STORED text displayed back through the pipeline, not only to raw command output. Consequence: healthy stored text containing [main] DISPLAYS as 'ain]' (fake corruption), while genuinely corrupted stored text 'ain]' displays identically (masked corruption) - display alone cannot distinguish them. Run 15 byte-proof (python ord() dumps): the GAP-main-branch-fork summary stores healthy [main] (0x5b 0x6d 0x61) though it displays 'ain]', while the SES-2026-12-10 summary stores literal 'ain]' bytes (0x27 61 69 6e 5d 27) - a real artifact run 14's correction missed, now corrected. Discipline: byte-verify (counts/ord dumps) BOTH before recording a corruption claim AND before 'fixing' one; build bracket sequences chr-safe in any patch script; an anchor assert built from a display rendering fails closed and is the canary that forces the byte check.",
+   "refs": [
+    "harness/memory/LESSONS.md",
+    "harness/memory/sessions/2026-12-11-run15-maintenance.md"
    ]
   }
  ],
@@ -2729,6 +2751,24 @@
    "rel": "affects",
    "dst": "GAP-main-branch-fork",
    "note": "the CI-precondition gap is part of the fork decision surface"
+  },
+  {
+   "src": "SES-2026-12-11",
+   "rel": "cites",
+   "dst": "SES-2026-12-10",
+   "note": "run-14 state verified and extended (f172e46 ledger re-reconciled from run 48374424390; f790e9f re-audited at 158 runs)"
+  },
+  {
+   "src": "SES-2026-12-11",
+   "rel": "affects",
+   "dst": "GAP-main-branch-fork",
+   "note": "second no-run audit for f790e9f; 0009 deferral re-confirmed; fork decision surface unchanged"
+  },
+  {
+   "src": "L-display-mask",
+   "rel": "learned_in",
+   "dst": "SES-2026-12-11",
+   "note": "two-sided display-eating trap proven by byte dumps of the GAP vs SES-10 summaries"
   }
  ]
 }
