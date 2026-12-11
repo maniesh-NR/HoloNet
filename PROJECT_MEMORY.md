@@ -44,6 +44,19 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 16 (2026-12-12, cron-fired session, job 570276): CI-VERIFIED
+MAINTENANCE, no engine changes — main HEAD 64bdbcfd (the run-15 closure
+backup) re-verified (run 48614464293 6/6; ledger re-reconciled fresh
+from that run's own job logs: 217 Linux / 216 macOS / 216 Windows incl.
+the +10 socks-redirect correction on every OS; "Z test result:" prefix
+greps; code identity vs f172e46 is memory-only). Third stale-tree
+restore caught by ls-remote-FIRST (local 93838e1, remote 64bdbcfd
+strict-ahead → reset --hard, no quarantine). Branch tip f790e9f STILL
+run-less (third 159-run audit) → gate 0009 stays DRAFT; fork merge
+order + PR #25 remain owner calls; no new D-* (branch owns
+D-0038..D-0041). No parallel work (S4 gated behind 0009). Cron chain
+570276 → 571589.
+
 RUN 15 (2026-12-11, cron-fired session, job 569024): CI-VERIFIED
 MAINTENANCE, no engine changes — main HEAD f172e46 re-verified (run
 48374424390 6/6; ledger re-reconciled from that run's own job logs:
@@ -92,7 +105,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   (D-0018 — the expected-red window is CLOSED). Verified green:
   run 44728988531 @ 937554f (2026-11-20; earlier 44703200189 @
   f433de4, 44700103379 @ d9e137e). Per-OS ledger for the CURRENT
-  tree (f172e46, run-15-verified from run 48374424390's logs): 217
+  tree (64bdbcfd, run-16-verified from run 48614464293's logs): 217
   Linux / 216 macOS / 216 Windows — visible sums 207/206/206 PLUS the
   redirected holo-socks 10 per OS (its result line never reaches job
   stdout; job green + the step's grep gate prove it; +10 re-verified
@@ -219,11 +232,20 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   eaten-display cuts both ways (byte-verify before recording AND
   before fixing); SES-2026-12-10's stored artifact corrected at byte
   level. CVE null; PR #25 untouched; cron 569024 → 570276.
+- Run 16 (2026-12-12, job 570276): CI-VERIFIED MAINTENANCE, no engine
+  changes — main HEAD 64bdbcfd re-verified (run 48614464293 6/6;
+  ledger 217/216/216 re-reconciled fresh from that run's own job
+  logs). THIRD stale-tree restore caught by ls-remote-FIRST (local
+  93838e1, remote 64bdbcfd strict-ahead → reset --hard, no
+  quarantine; eleventh toolchain wipe). f790e9f STILL no CI run
+  (third audit, 159 runs) → gate 0009 stays DRAFT. Tooling note: job-
+  logs 302 + python urllib auth-forwarding 401 — re-request Location
+  without auth. CVE null; PR #25 untouched; cron 570276 → 571589.
 
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 64bdbcf - backup: run 15: CVE null; f172e46 CI 48374424390 6/6 ledger 217/216/216 (socks +10 redirect explained); f790e9f still no run; 0009 DRAFT; cron 569024->570276 --allow-untracked (maniesh-NR, 2026-12-10)
 ### Commit: f172e46 - backup: run 14 correction: retract output-artifact YAML claim (ci.yml healthy, od-verified); byte-verify lesson; cron 569008->569024 pre-fire --allow-untracked (Z User, 2026-12-09)
 ### Commit: 21482f1 - backup: run 14: CVE null; main 07ab5df CI 46736759388 6/6 ledger 217/216/216 re-reconciled; f790e9f NO CI run, gate 0009 deferred; stale-tree quarantine; cron 558452->569008 --allow-untracked (Z User, 2026-12-09)
-### Commit: 07ab5df - backup: run 13 CI-VERIFIED: 46735310599 @ 76450cf 6/6 green, ledger 217/216/216 reconciled; branch server.rs converged; windows pump fix --allow-untracked (maniesh-NR, 2026-12-01)
 ```

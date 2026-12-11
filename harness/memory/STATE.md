@@ -1,6 +1,55 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-12-10 (UTC, run 15 — cron-fired 2026-12-11 02:00
+Last updated: 2026-12-11 (UTC, run 16 — cron-fired 2026-12-12 02:00
++08:00 session, job 570276 per D-0036): **CI-VERIFIED MAINTENANCE — no
+engine changes; main HEAD 64bdbcfd re-verified with a fresh ledger
+reconciliation from its own job logs; f790e9f still run-less after a
+third audit; gate 0009 deferral re-confirmed.**
+
+- Session-start: THIRD stale-tree restore caught by the runbook's
+  ls-remote-FIRST rule (runs 14/15/16 — a confirmed pattern): local
+  HEAD 93838e1 (run-12 closure) while origin/main was at 64bdbcfd (the
+  run-15 closure backup; 12 commits ahead, local HEAD a strict
+  ancestor, zero strays, clean tree). Fetch brought the remote
+  objects; `git reset --hard origin/main` — no quarantine, no fresh
+  clone. Toolchain reinstalled foreground (cargo/rustc 1.100.1 —
+  eleventh recycle wipe). Baseline BEFORE changes: **217 passed /
+  0 failed / 3 ignored, Cargo.lock v3**.
+- Main HEAD CI-VERIFIED: **run 48614464293 @ 64bdbcfd, 6/6 SUCCESS**
+  (Test ×3 OS, Harness audit, MSRV 1.77.2, Cross-compile) — the run-15
+  closure backup push's run, created 2026-12-10T18:17:37Z; sha matched
+  client-side on the unfiltered 159-run list. Per-OS ledger
+  RE-RECONCILED from that run's own job logs: ubuntu 207 visible (+10
+  socks redirected) = 217, macos 206 (+10) = 216, windows 206 (+10) =
+  216, 3 ignored each ("Z test result:" prefix greps; per-suite split
+  differences sum to the same totals; the 1-test delta is the
+  Linux-only SS RSS test). Code identity: 64bdbcfd vs f172e46 is a
+  memory-only diff.
+- Branch tip f790e9f: STILL NO CI RUN — third client-side sha audit
+  over all 159 runs (the +1 run since run 15's audit is the 64bdbcfd
+  main push itself). Gate 0009 CI precondition UNMET, stays DRAFT
+  (journal 2026-12-12-run16-maintenance + SES-2026-12-12 + GAP
+  refresh). Owner remedies re-surfaced, NOT acted on: a fresh branch
+  push (fires pull_request sync runs), workflow_dispatch in ci.yml, or
+  an authorized verification branch+PR.
+- Tooling note (journal-level): the job-logs endpoint 302s to a signed
+  blob URL; python urllib forwards Authorization to it and the blob
+  endpoint 401s — catch the 302 and re-request Location WITHOUT the
+  auth header (curl -L strips cross-host auth by default).
+- CVE poll: cve_id STILL null (repo-scoped authenticated endpoint).
+  PR #25 (release/v0.3.2, HoloNet-SA-0002) open, unmerged, clean —
+  owner call, untouched.
+- Owner decisions unchanged (GAP-main-branch-fork open_owner): fork
+  merge order AND the delivery-discipline reconciliation. Main
+  recorded NO new D-* (the branch owns D-0038..D-0041). NO parallel
+  work this run (S4 gated behind 0009 — nothing owner-input-free to
+  build).
+- Cron chain: 569024 → 570276 → 571589 (verified via get: same name/
+  cron/tz/priority, next_run 2026-12-12T18:00Z; old job 570276 deleted
+  after the closure push lands). Graph 187 nodes / 154 edges, check +
+  RAG smoke green. Closure backup push CI verified after landing.
+
+Prior state: 2026-12-10 (UTC, run 15 — cron-fired 2026-12-11 02:00
 +08:00 session, job 569024 per D-0036): **CI-VERIFIED MAINTENANCE — no
 engine changes; main HEAD f172e46 re-verified with a fresh ledger
 reconciliation; f790e9f still run-less after a second audit; gate 0009
