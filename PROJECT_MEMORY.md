@@ -255,7 +255,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: efb751a - backup: backup: run 17: CVE null; 0a772f1 CI 48844870815 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 4th audit; 0009 DRAFT; cron 571589->572682 --allow-untracked (maniesh-NR, 2026-12-12)
 ### Commit: 0a772f1 - backup: backup: run 16: CVE null; 64bdbcfd CI 48614464293 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 3rd audit; 0009 DRAFT; cron 570276->571589 --allow-untracked (maniesh-NR, 2026-12-11)
 ### Commit: 64bdbcf - backup: run 15: CVE null; f172e46 CI 48374424390 6/6 ledger 217/216/216 (socks +10 redirect explained); f790e9f still no run; 0009 DRAFT; cron 569024->570276 --allow-untracked (maniesh-NR, 2026-12-10)
-### Commit: f172e46 - backup: run 14 correction: retract output-artifact YAML claim (ci.yml healthy, od-verified); byte-verify lesson; cron 569008->569024 pre-fire --allow-untracked (Z User, 2026-12-09)
 ```
