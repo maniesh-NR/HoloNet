@@ -135,9 +135,19 @@ run-17 outcome: the 0a772f1 CI verification with the fresh per-OS
 ledger reconciliation, the fourth f790e9f no-run audit, the fourth
 stale-tree restore (twelfth toolchain wipe), and the unchanged
 owner-decision surface. Old job 571589 deleted AFTER the closure
-backup push (mandated order). BACKUPS line for this run rides the
-closure push; its CI is verified via direct query with client-side
-sha match before the final report.
+backup push (mandated order).
+
+TOOLING NOTE (session-level, first occurrence): exported env does NOT
+persist between shell invocations in this harness — the first
+backup.sh attempt ran WITHOUT HOLO_GITHUB_TOKEN set (backup.sh builds
+the push URL from it at line 119), the push was refused, and the
+script's durability guard appended the FAILED marker commit (c198b4c)
+exactly as designed ("PUSH FAILED — the run is NOT complete; nothing
+is claimed"). The re-push with the token exported in the SAME command
+landed both commits (efb751a = the run-17 backup line, c198b4c = the
+FAILED marker); its CI run 49008400470 @ c198b4c verified 6/6 with the
+per-OS ledger re-reconciled from that run's own logs (217/216/216, 3
+ignored each). A completion backup records the closure below.
 
 ## Stage records
 

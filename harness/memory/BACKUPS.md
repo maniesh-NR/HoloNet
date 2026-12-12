@@ -63,3 +63,4 @@ UTC time | prev-commit | run summary
 2026-12-11T18:13:08Z | prev=64bdbcf | backup: run 16: CVE null; 64bdbcfd CI 48614464293 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 3rd audit; 0009 DRAFT; cron 570276->571589 --allow-untracked
 2026-12-12T18:11:20Z | prev=0a772f1 | backup: run 17: CVE null; 0a772f1 CI 48844870815 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 4th audit; 0009 DRAFT; cron 571589->572682 --allow-untracked
 2026-12-12T18:11:20Z | FAILED | push did not land — run incomplete
+2026-12-12T18:14:55Z | prev=c198b4c | backup: run 17 completion: first push attempt lacked token env (push refused); re-push landed efb751a+c198b4c CI 49008400470 6/6 green --allow-untracked

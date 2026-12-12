@@ -43,8 +43,13 @@ fourth audit; gate 0009 deferral re-confirmed.**
   build).
 - Cron chain: 570276 → 571589 → 572682 (verified via get: same name/
   cron/tz/priority, next_run 2026-12-13T18:00Z; old job 571589 deleted
-  after the closure push lands). Graph 188 nodes / 156 edges, check +
-  RAG smoke green. Closure backup push CI verified after landing.
+  after the closure push landed). Graph 188 nodes / 156 edges, check +
+  RAG smoke green. Closure push c198b4c CI-VERIFIED: run 49008400470
+  6/6, ledger re-reconciled from its own logs (217/216/216); the
+  first backup.sh attempt's FAILED marker (env var not exported in
+  that shell) is recorded honestly and closed by a completion backup
+  — sandbox note: exported env does NOT persist across shell
+  invocations; export the token in the SAME command as backup.sh.
 
 Prior state: 2026-12-11 (UTC, run 16 — cron-fired 2026-12-12 02:00
 +08:00 session, job 570276 per D-0036): **CI-VERIFIED MAINTENANCE — no
