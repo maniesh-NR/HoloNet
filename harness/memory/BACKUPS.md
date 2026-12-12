@@ -61,3 +61,4 @@ UTC time | prev-commit | run summary
 2026-12-09T18:29:21Z | prev=21482f1 | run 14 correction: retract output-artifact YAML claim (ci.yml healthy, od-verified); byte-verify lesson; cron 569008->569024 pre-fire --allow-untracked
 2026-12-10T18:17:33Z | prev=f172e46 | run 15: CVE null; f172e46 CI 48374424390 6/6 ledger 217/216/216 (socks +10 redirect explained); f790e9f still no run; 0009 DRAFT; cron 569024->570276 --allow-untracked
 2026-12-11T18:13:08Z | prev=64bdbcf | backup: run 16: CVE null; 64bdbcfd CI 48614464293 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 3rd audit; 0009 DRAFT; cron 570276->571589 --allow-untracked
+2026-12-12T18:11:20Z | prev=0a772f1 | backup: run 17: CVE null; 0a772f1 CI 48844870815 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 4th audit; 0009 DRAFT; cron 571589->572682 --allow-untracked
