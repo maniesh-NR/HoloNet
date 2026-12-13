@@ -44,6 +44,25 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 18 (2026-12-13, cron-fired session, job 572682): CI-VERIFIED
+MAINTENANCE, no engine changes — main HEAD f3ff478 (the run-17
+completion backup) verified with a FRESH CI run over the completion
+commit itself (run 49008730756 6/6; ledger re-reconciled fresh from
+that run's own job logs: 217 Linux / 216 macOS / 216 Windows incl.
+the +10 socks-redirect correction on every OS; "Z test result:" prefix
+greps; the local 217/0/3 baseline runs holo-socks inline, tying the
+redirect math to the tree). Fifth stale-tree restore caught by
+ls-remote-FIRST (local 93838e1 — the same stale snapshot run 17
+caught, remote f3ff478 strict-ahead → reset --hard, no quarantine;
+thirteenth toolchain wipe). Snapshot-artifact trap recorded: the
+post-fetch "new" v0.3.2 tag family + release/* ui/* exec-2026-12-01
+copilot/* branches date-checked BEFORE recording as owner activity —
+they predate the session (v0.3.2-android published 2026-11-30). Branch
+tip f790e9f STILL run-less (fifth 162-run audit) → gate 0009 stays
+DRAFT; fork merge order + PR #25 remain owner calls; no new D-*
+(branch owns D-0038..D-0041). No parallel work (S4 gated behind 0009).
+Cron chain 572682 → 573702.
+
 RUN 17 (2026-12-12, cron-fired session, job 571589): CI-VERIFIED
 MAINTENANCE, no engine changes — main HEAD 0a772f1 (the run-16 closure
 backup) re-verified (run 48844870815 6/6; ledger re-reconciled fresh
@@ -106,7 +125,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   (D-0018 — the expected-red window is CLOSED). Verified green:
   run 44728988531 @ 937554f (2026-11-20; earlier 44703200189 @
   f433de4, 44700103379 @ d9e137e). Per-OS ledger for the CURRENT
-  tree (0a772f1, run-17-verified from run 48844870815's logs): 217
+  tree (f3ff478, run-18-verified from run 49008730756's logs): 217
   Linux / 216 macOS / 216 Windows — visible sums 207/206/206 PLUS the
   redirected holo-socks 10 per OS (its result line never reaches job
   stdout; job green + the step's grep gate prove it; +10 re-verified
@@ -255,7 +274,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: f3ff478 - backup: backup: run 17 completion: first push attempt lacked token env (push refused); re-push landed efb751a+c198b4c CI 49008400470 6/6 green --allow-untracked (maniesh-NR, 2026-12-12)
 ### Commit: c198b4c - backup: FAILED 2026-12-12T18:11:20Z (push did not land) (maniesh-NR, 2026-12-12)
 ### Commit: efb751a - backup: backup: run 17: CVE null; 0a772f1 CI 48844870815 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 4th audit; 0009 DRAFT; cron 571589->572682 --allow-untracked (maniesh-NR, 2026-12-12)
-### Commit: 0a772f1 - backup: backup: run 16: CVE null; 64bdbcfd CI 48614464293 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 3rd audit; 0009 DRAFT; cron 570276->571589 --allow-untracked (maniesh-NR, 2026-12-11)
 ```
