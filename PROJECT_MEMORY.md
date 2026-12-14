@@ -44,6 +44,21 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 19 (2026-12-14, cron-fired session, job 573702): CI-VERIFIED
+MAINTENANCE, no engine changes — main HEAD 166ebd4 (the run-18 closure
+backup) verified (run 49144924312 6/6; ledger re-reconciled fresh in
+run 19 from that run's own job logs: 217 Linux / 216 macOS / 216
+Windows incl. the +10 socks-redirect correction on every OS; "Z test
+result:" prefix greps). Sixth stale-tree restore caught by
+ls-remote-FIRST (local 93838e1 — the same stale snapshot for the third
+time, remote 166ebd4 strict-ahead → reset --hard, no quarantine;
+fourteenth toolchain wipe). Post-fetch branch/tag listing = the KNOWN
+snapshot-artifact set (date-checked run 18), not re-recorded as owner
+activity. Branch tip f790e9f STILL run-less (sixth 163-run audit) →
+gate 0009 stays DRAFT; fork merge order + PR #25 remain owner calls;
+no new D-* (branch owns D-0038..D-0041). No parallel work (S4 gated
+behind 0009). Cron chain 573702 → 574956.
+
 RUN 18 (2026-12-13, cron-fired session, job 572682): CI-VERIFIED
 MAINTENANCE, no engine changes — main HEAD f3ff478 (the run-17
 completion backup) verified with a FRESH CI run over the completion
@@ -125,7 +140,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   (D-0018 — the expected-red window is CLOSED). Verified green:
   run 44728988531 @ 937554f (2026-11-20; earlier 44703200189 @
   f433de4, 44700103379 @ d9e137e). Per-OS ledger for the CURRENT
-  tree (f3ff478, run-18-verified from run 49008730756's logs): 217
+  tree (166ebd4, run-19-verified from run 49144924312's logs): 217
   Linux / 216 macOS / 216 Windows — visible sums 207/206/206 PLUS the
   redirected holo-socks 10 per OS (its result line never reaches job
   stdout; job green + the step's grep gate prove it; +10 re-verified
@@ -274,7 +289,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 166ebd4 - backup: backup: run 18: CVE null; f3ff478 CI 49008730756 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 5th audit; 0009 DRAFT; cron 572682->573702 --allow-untracked (maniesh-NR, 2026-12-13)
 ### Commit: f3ff478 - backup: backup: run 17 completion: first push attempt lacked token env (push refused); re-push landed efb751a+c198b4c CI 49008400470 6/6 green --allow-untracked (maniesh-NR, 2026-12-12)
 ### Commit: c198b4c - backup: FAILED 2026-12-12T18:11:20Z (push did not land) (maniesh-NR, 2026-12-12)
-### Commit: efb751a - backup: backup: run 17: CVE null; 0a772f1 CI 48844870815 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 4th audit; 0009 DRAFT; cron 571589->572682 --allow-untracked (maniesh-NR, 2026-12-12)
 ```
