@@ -1854,7 +1854,7 @@
    "type": "gap",
    "label": "main/branch fork: two S2-driver implementations; merge order is an owner decision",
    "status": "open_owner",
-   "summary": "main carries the cron-line driver line — CI-VERIFIED at 0a772f1 (run 48844870815 6/6; ledger 217/216/216 re-reconciled fresh from that run's own job logs with the +10 socks-redirect correction, run 17; sha matched client-side over the 160-run list) — while the branch line (vibe/s2-trojan-driver-102b70 = exec-2026-12-01, PRs #2/#3/#4/#17-#20/#25) carries its own driver + R-05 interop + S3 layers 1-7 + gate records 0005-0008 + D-0038..D-0041 numbering (main's next-free number COLLIDES — no new D-* on main). Branch tip f790e9f (RELAY_BENCH serialization CI fix) still has NO CI run after FOUR audits (156 runs in run 14, 158 in run 15, 159 in run 16, 160 in run 17 — the deltas are the run-14/15/16/17 main pushes themselves; ci.yml is byte-verified healthy: on.push.branches main-only + pull_request, NO workflow_dispatch; the one synchronize produced no run, cause unknown, GitHub-side) → gate 0009's convening precondition unmet; owner remedies surfaced, not acted on (fresh branch push / workflow_dispatch / verification branch+PR); the staged A4 item ('verify main untouched at 93838e1') would force THIS decision. The owner must choose the merge order AND reconcile the two delivery disciplines (main-line backup.sh-to-main vs the branch campaign's 'owner directive 2026-12-01: feature branches, no main commits, for this session'); gate 0009 convening, S4 work, and D-number reconciliation follow it. Remedies for the f790e9f CI gap (surface, don't act): any fresh push to the branch fires pull_request sync runs; add workflow_dispatch to ci.yml; or authorize a verification branch+PR. Run 18 (2026-12-13 UTC): fifth consecutive client-side audit over the unfiltered 162-run list - f790e9f still has NO CI run (the +2 runs since run 17 are the c198b4c/f3ff478 main pushes); deferral re-confirmed. Run 19 (2026-12-14 UTC): sixth consecutive client-side audit over the unfiltered 163-run list - f790e9f still has NO CI run (the +1 run since run 18 is the 166ebd4 main push itself); deferral re-confirmed.",
+   "summary": "main carries the cron-line driver line — CI-VERIFIED at 0a772f1 (run 48844870815 6/6; ledger 217/216/216 re-reconciled fresh from that run's own job logs with the +10 socks-redirect correction, run 17; sha matched client-side over the 160-run list) — while the branch line (vibe/s2-trojan-driver-102b70 = exec-2026-12-01, PRs #2/#3/#4/#17-#20/#25) carries its own driver + R-05 interop + S3 layers 1-7 + gate records 0005-0008 + D-0038..D-0041 numbering (main's next-free number COLLIDES — no new D-* on main). Branch tip f790e9f (RELAY_BENCH serialization CI fix) still has NO CI run after FOUR audits (156 runs in run 14, 158 in run 15, 159 in run 16, 160 in run 17 — the deltas are the run-14/15/16/17 main pushes themselves; ci.yml is byte-verified healthy: on.push.branches main-only + pull_request, NO workflow_dispatch; the one synchronize produced no run, cause unknown, GitHub-side) → gate 0009's convening precondition unmet; owner remedies surfaced, not acted on (fresh branch push / workflow_dispatch / verification branch+PR); the staged A4 item ('verify main untouched at 93838e1') would force THIS decision. The owner must choose the merge order AND reconcile the two delivery disciplines (main-line backup.sh-to-main vs the branch campaign's 'owner directive 2026-12-01: feature branches, no main commits, for this session'); gate 0009 convening, S4 work, and D-number reconciliation follow it. Remedies for the f790e9f CI gap (surface, don't act): any fresh push to the branch fires pull_request sync runs; add workflow_dispatch to ci.yml; or authorize a verification branch+PR. Run 18 (2026-12-13 UTC): fifth consecutive client-side audit over the unfiltered 162-run list - f790e9f still has NO CI run (the +2 runs since run 17 are the c198b4c/f3ff478 main pushes); deferral re-confirmed. Run 19 (2026-12-14 UTC): sixth consecutive client-side audit over the unfiltered 163-run list - f790e9f still has NO CI run (the +1 run since run 18 is the 166ebd4 main push itself); deferral re-confirmed. Run 20 (2026-12-15 UTC): seventh consecutive client-side audit over the unfiltered 164-run list - f790e9f still has NO CI run (the +1 run since run 19 is the 40f6359 main push itself); deferral re-confirmed.",
    "refs": [
     "harness/memory/sessions/2026-12-02-s2-driver.md",
     "harness/memory/sessions/2026-12-11-run15-maintenance.md",
@@ -1965,6 +1965,14 @@
    "status": "recorded",
    "summary": "Cron-fired 2026-12-15 02:00 +08 (job 573702; chain 572682>573702>574956). CVE poll: cve_id STILL null (repo endpoint, updated_at 2026-11-20 unchanged); PR #25 open/unmerged/clean head 9b4098a (owner call). Session-start: SIXTH stale-tree restore caught by ls-remote-FIRST (local HEAD 93838e1 - the SAME stale snapshot for the THIRD time - vs origin/main 166ebd4; strict ancestor, zero strays) - clean reset, no quarantine; toolchain reinstalled foreground (cargo/rustc 1.100.1, fourteenth wipe); baseline 217/0/3, lock v3. Post-fetch branch/tag listing = the KNOWN snapshot-artifact set (date-checked run 18, v0.3.2 tags published 2026-11-30), not re-recorded as owner activity. Main HEAD CI-VERIFIED: run 49144924312 @ 166ebd4 6/6 SUCCESS (sha matched client-side over the unfiltered 163-run list); per-OS ledger RE-RECONCILED fresh in-session from that run's own job logs: ubuntu 207(+10)=217, macos 206(+10)=216, windows 206(+10)=216, 3 ignored each, 0 failed. Branch tip f790e9f: STILL NO CI RUN - SIXTH consecutive audit (the +1 since run 18 is the 166ebd4 main push itself). Gate 0009 NOT convened, stays DRAFT, deferral re-confirmed (gate base run-less; staged A4 needs the open_owner fork adjudication). Cron refreshed: 573702 deleted AFTER closure push; replacement 574956 verified (next fire 2026-12-15T18:00Z). No engine changes; no parallel-agent work (item-4 condition not met).",
    "session": "2026-12-15-run19-maintenance"
+  },
+  {
+   "id": "SES-2026-12-16",
+   "type": "session",
+   "label": "Run 20 maintenance: 40f6359 CI verified (fresh ledger 217/216/216 from its own run's logs); f790e9f run-less after SEVENTH audit (164 runs); gate 0009 deferral re-confirmed",
+   "status": "recorded",
+   "summary": "Cron-fired 2026-12-16 02:00 +08 (job 574956; chain 573702>574956>576188). CVE poll: cve_id STILL null (repo endpoint, updated_at 2026-11-20 unchanged); PR #25 open/unmerged/clean head 9b4098a (owner call). Session-start: SEVENTH stale-tree restore caught by ls-remote-FIRST (local HEAD 93838e1 - the SAME stale snapshot for the FOURTH time - vs origin/main 40f6359; strict ancestor, zero strays) - clean reset, no quarantine; toolchain reinstalled foreground (cargo/rustc 1.100.1, fifteenth wipe); baseline 217/0/3, lock v3. Post-fetch branch/tag listing = the KNOWN snapshot-artifact set (date-checked run 18), not re-recorded as owner activity. Main HEAD CI-VERIFIED: run 49355800878 @ 40f6359 6/6 SUCCESS (sha matched client-side over the unfiltered 164-run list); per-OS ledger RE-RECONCILED fresh in-session from that run's own job logs (all logs byte-size-checked - run 19's 162-byte macOS error stub motivated the rule, no stubs this time): ubuntu 207(+10)=217, macos 206(+10)=216, windows 206(+10)=216, 3 ignored each, 0 failed. Branch tip f790e9f: STILL NO CI RUN - SEVENTH consecutive audit (the +1 since run 19 is the 40f6359 main push itself). Gate 0009 NOT convened, stays DRAFT, deferral re-confirmed (gate base run-less; staged A4 needs the open_owner fork adjudication). Cron refreshed: 574956 deleted AFTER closure push; replacement 576188 verified (next fire 2026-12-16T18:00Z). No engine changes; no parallel-agent work (item-4 condition not met).",
+   "session": "2026-12-16-run20-maintenance"
   }
  ],
  "edges": [
@@ -2855,6 +2863,18 @@
    "rel": "affects",
    "dst": "GAP-main-branch-fork",
    "note": "sixth no-run audit for f790e9f; 0009 deferral re-confirmed; fork decision surface unchanged (open_owner)"
+  },
+  {
+   "src": "SES-2026-12-16",
+   "rel": "cites",
+   "dst": "SES-2026-12-15",
+   "note": "run-19 state verified and extended (40f6359 ledger re-reconciled fresh from run 49355800878; f790e9f re-audited at 164 runs)"
+  },
+  {
+   "src": "SES-2026-12-16",
+   "rel": "affects",
+   "dst": "GAP-main-branch-fork",
+   "note": "seventh no-run audit for f790e9f; 0009 deferral re-confirmed; fork decision surface unchanged (open_owner)"
   }
  ]
 }
