@@ -304,7 +304,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: bcda724 - backup: backup: run 21: CVE null; c48e414 CI 49611278311 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 8th audit; 0009 DRAFT; cron 576188->577282 --allow-untracked (maniesh-NR, 2026-12-16)
 ### Commit: c48e414 - backup: backup: run 20: CVE null; 40f6359 CI 49355800878 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 7th audit; 0009 DRAFT; cron 574956->576188 --allow-untracked (maniesh-NR, 2026-12-15)
 ### Commit: 40f6359 - backup: backup: run 19: CVE null; 166ebd4 CI 49144924312 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 6th audit; 0009 DRAFT; cron 573702->574956 --allow-untracked (maniesh-NR, 2026-12-14)
-### Commit: 166ebd4 - backup: backup: run 18: CVE null; f3ff478 CI 49008730756 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 5th audit; 0009 DRAFT; cron 572682->573702 --allow-untracked (maniesh-NR, 2026-12-13)
 ```
