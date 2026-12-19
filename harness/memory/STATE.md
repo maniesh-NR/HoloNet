@@ -1,6 +1,60 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-12-18 (UTC, run 23 — cron-fired 2026-12-19 02:00
+Last updated: 2026-12-19 (UTC, run 24 — cron-fired 2026-12-20 02:00
++08:00 session, job 579335 per D-0036): **CI-VERIFIED MAINTENANCE — no
+engine changes; main HEAD 2941918 verified with a FRESH ledger
+reconciliation from its own run's job logs; the chain entered with
+ZERO unpolled pushes (run 50357772568 already polled in-window by
+run 23); f790e9f still run-less after an eleventh audit; gate 0009
+deferral re-confirmed.**
+
+- Session-start: ELEVENTH stale-tree restore caught by the runbook's
+  ls-remote-FIRST rule (runs 14–24): local HEAD 93838e1 (run-12
+  closure — the SAME stale snapshot for the EIGHTH time) while
+  origin/main was at 2941918 (the run-23 closure backup; local HEAD a
+  strict ancestor, zero strays, clean tree). Fetch + `git reset
+  --hard origin/main` — no quarantine, no fresh clone. Toolchain
+  reinstalled foreground (cargo/rustc 1.100.1 — nineteenth recycle
+  wipe). Baseline BEFORE changes: **217 passed / 0 failed / 3
+  ignored, Cargo.lock v3** (per-suite results summed).
+- Main HEAD CI-VERIFIED: **run 50357772568 @ 2941918, 6/6 SUCCESS**
+  (Test ×3 OS, Harness audit, MSRV 1.77.2, Cross-compile) — the
+  run-23 closure push's own run, verified in-window by run 23 and
+  re-verified fresh here on the unfiltered 168-run list (zero
+  run-count delta since run 23's closure). Per-OS ledger
+  RE-RECONCILED fresh in this session from that run's own job logs
+  (all logs byte-size-checked before parsing: ubuntu 45521 / macos
+  46128 / windows 45862 bytes, no stubs, no retries): ubuntu 207
+  visible (+10 socks redirected) = 217, macos 206 (+10) = 216,
+  windows 206 (+10) = 216, 3 ignored each, 0 failed, 22 suites per
+  OS ("Z test result:" prefix greps; the 'ok.' verdict shares the
+  passed-count semicolon part — regex extraction, not startswith
+  guards).
+- Branch tip f790e9f: STILL NO CI RUN — eleventh client-side sha
+  audit over all 168 runs (zero run-count delta since run 23's
+  audit). Gate 0009 CI precondition UNMET, stays DRAFT (journal
+  2026-12-20-run24-maintenance + SES-2026-12-20 + GAP refresh).
+  Owner remedies re-surfaced, NOT acted on: a fresh branch push
+  (fires pull_request sync runs), workflow_dispatch in ci.yml, or an
+  authorized verification branch+PR.
+- CVE poll: cve_id STILL null (repo-scoped authenticated endpoint,
+  updated_at 2026-11-20 unchanged). PR #25 (release/v0.3.2,
+  HoloNet-SA-0002) open, unmerged, clean, head 9b4098a — owner call,
+  untouched.
+- Owner decisions unchanged (GAP-main-branch-fork open_owner): fork
+  merge order AND the delivery-discipline reconciliation. Main
+  recorded NO new D-* (the branch owns D-0038..D-0041). NO parallel
+  work this run (S4 gated behind 0009 — nothing owner-input-free to
+  build).
+- Cron chain: 578386 → 579335 → 580215 (create API hard limit
+  discovered: payload.message ≤10000 chars — the accumulated brief
+  was trimmed to 8706 preserving every protocol element; 580215
+  verified via get: full brief, next_run 2026-12-20T18:00Z). Graph
+  195 nodes / 170 edges, check + RAG smoke green. Closure push's own
+  CI run is polled in-window BEFORE the old job is deleted — run 25
+  receives zero unpolled pushes.
+
+Prior state: 2026-12-18 (UTC, run 23 — cron-fired 2026-12-19 02:00
 +08:00 session, job 578386 per D-0036): **CI-VERIFIED MAINTENANCE — no
 engine changes; main HEAD 8e4fafb verified with a FRESH ledger
 reconciliation from its own run's job logs (closing run 22's unpolled
