@@ -1860,7 +1860,8 @@
     "harness/memory/sessions/2026-12-11-run15-maintenance.md",
     "harness/memory/sessions/2026-12-12-run16-maintenance.md",
     "harness/memory/sessions/2026-12-13-run17-maintenance.md"
-   ]
+   ],
+   "trail": " | 2026-12-22 UTC (run 27): fourteenth consecutive client-side audit over the unfiltered 171-run list - f790e9f still has NO CI run (the +1 run since run 26 is the 8803af8 main push itself); deferral re-confirmed."
   },
   {
    "id": "T-trojan-driver-main",
@@ -2017,6 +2018,13 @@
    "label": "Run 26 maintenance: 45efff9 CI verified (fresh ledger 217/216/216 from its own run's logs; chain entered with zero unpolled pushes); f790e9f run-less after THIRTEENTH audit (170 runs); gate 0009 deferral re-confirmed",
    "status": "recorded",
    "summary": "Cron-fired 2026-12-22 02:00 +08 (job 581265; chain 580215>581265>582318). CVE poll: cve_id STILL null (repo endpoint, updated_at 2026-11-20 unchanged); PR #25 open/unmerged/clean head 9b4098a (owner call). Session-start: THIRTEENTH stale-tree restore caught by ls-remote-FIRST (local HEAD 93838e1 - the SAME stale snapshot for the TENTH time - vs origin/main 45efff9, the run-25 closure backup; strict ancestor, zero strays) - clean reset, no quarantine; toolchain reinstalled foreground (cargo/rustc 1.100.1, twenty-first wipe); baseline 217/0/3, lock v3. Remote was UNCHANGED since the run-25 brief was written - the brief predicted the run-25 closure backup and origin/main was exactly 45efff9 - NOT owner activity. Main HEAD CI-VERIFIED: run 50661687271 @ 45efff9 6/6 SUCCESS (sha matched client-side over the unfiltered 170-run list; the +1 since run 25's 169-run audit is that closure run itself, already polled in-window by run 25 - the chain entered with zero unpolled pushes); per-OS ledger RE-RECONCILED fresh from that run's own job logs (byte-size-checked: ubuntu 45524 / macos 46128 / windows 45869, byte-identical to run 25's in-window poll of the same run, no stubs): ubuntu 207 visible (+10 socks) = 217, macos 206 (+10) = 216, windows 206 (+10) = 216, 3 ignored each, 22 suites per OS. Gate 0009 NOT convened, stays DRAFT, deferral re-confirmed (gate base run-less - THIRTEENTH audit; staged A4 needs the open_owner fork adjudication). Cron refreshed: replacement 582318 created FIRST and verified (full brief in payload.message, 8933 chars under the 10000-char limit; next fire 2026-12-22T18:00Z), old 581265 to be deleted AFTER the closure push AND its in-window CI poll. No engine changes; no parallel-agent work (item-4 condition not met)."
+  },
+  {
+   "id": "SES-2026-12-23",
+   "type": "session",
+   "label": "Run 27 maintenance: 8803af8 CI verified (fresh ledger 217/216/216 from its own run's logs; chain entered with zero unpolled pushes); f790e9f run-less after FOURTEENTH audit (171 runs); gate 0009 deferral re-confirmed",
+   "status": "recorded",
+   "summary": "Cron-fired 2026-12-23 02:00 +08 (job 582318; chain 581265>582318>TBD). CVE poll: cve_id STILL null (repo endpoint, updated_at 2026-11-20 unchanged); PR #25 open/unmerged/clean head 9b4098a (owner call). Session-start: FOURTEENTH stale-tree restore caught by ls-remote-FIRST (local HEAD 93838e1 - the SAME stale snapshot for the ELEVENTH time - vs origin/main 8803af8, the run-26 closure backup; strict ancestor, zero strays) - clean reset; toolchain reinstalled foreground (cargo/rustc 1.100.1, twenty-second wipe); baseline 217/0/3, lock v3. Remote held exactly one commit past the run-26 brief's prediction and it WAS the run-26 closure push itself - NOT owner activity. Main HEAD CI-VERIFIED: run 50865171312 @ 8803af8 6/6 SUCCESS (sha matched client-side over the unfiltered 171-run list; the +1 since run 26's 170-run audit is that closure run itself, already polled in-window by run 26 - zero unpolled pushes entering run 27). Per-OS ledger re-reconciled fresh from that run's own job logs (byte-size-checked 45529/46129/45869, no stubs): ubuntu 207+10 socks = 217, macos 206+10 = 216, windows 206+10 = 216, 3 ignored each, 0 failed, 22 suites per OS. PARSING NUANCE recorded: first-pass regex with (ok\\.|FAILED)\\. double-matched the period -> 0 suites; byte-inspection showed the true line shape; corrected regex (ok|FAILED)\\. (\\d+) parsed 22/22 per OS. f790e9f: FOURTEENTH audit, still NO run -> gate 0009 stays DRAFT (staged A4 needs fork adjudication, open_owner - not convened); owner remedies re-surfaced, NOT acted on. No parallel work (S4 gated). Main recorded NO new D-*. Cron refresh: replacement created FIRST and verified via get (full brief in payload.message, under 10000 chars); old job 582318 deleted by id only AFTER the closure push landed AND its run was polled in-window. Run 28 receives zero unpolled pushes."
   }
  ],
  "edges": [
@@ -2987,6 +2995,18 @@
    "src": "SES-2026-12-22",
    "rel": "affects",
    "dst": "GAP-main-branch-fork"
+  },
+  {
+   "src": "SES-2026-12-23",
+   "rel": "cites",
+   "dst": "SES-2026-12-22",
+   "note": "run 27 cites run 26 session"
+  },
+  {
+   "src": "SES-2026-12-23",
+   "rel": "affects",
+   "dst": "GAP-main-branch-fork",
+   "note": "run 27: fourteenth f790e9f audit; 0009 deferral re-confirmed"
   }
  ]
 }
