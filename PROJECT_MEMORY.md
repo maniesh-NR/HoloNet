@@ -155,7 +155,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   (D-0018 — the expected-red window is CLOSED). Verified green:
   run 44728988531 @ 937554f (2026-11-20; earlier 44703200189 @
   f433de4, 44700103379 @ d9e137e). Per-OS ledger for the CURRENT
-  tree (40f6359, run-20-verified from run 49355800878's logs): 217
+  tree (5e03c22, run-28-verified from run 51132748850's logs): 217
   Linux / 216 macOS / 216 Windows — visible sums 207/206/206 PLUS the
   redirected holo-socks 10 per OS (its result line never reaches job
   stdout; job green + the step's grep gate prove it; +10 re-verified
@@ -304,7 +304,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 5e03c22 - backup: backup: run 27: CVE null; 8803af8 CI 50865171312 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 14th audit; 0009 DRAFT; cron 582318->583541 --allow-untracked (maniesh-NR, 2026-12-22)
 ### Commit: 477f2f1 - backup: FAILED 2026-12-22T18:11:46Z (push did not land) (maniesh-NR, 2026-12-22)
 ### Commit: c8a14e3 - backup: backup: run 27: CVE null; 8803af8 CI 50865171312 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 14th audit; 0009 DRAFT; cron 582318->583541 --allow-untracked (maniesh-NR, 2026-12-22)
-### Commit: 8803af8 - backup: backup: run 26: CVE null; 45efff9 CI 50661687271 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 13th audit; 0009 DRAFT; cron 581265->582318 (maniesh-NR, 2026-12-21)
 ```
