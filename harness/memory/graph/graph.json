@@ -2032,6 +2032,13 @@
    "label": "Run 28 maintenance: 5e03c22 CI verified (fresh ledger 217/216/216 from its own run's logs; chain entered with zero unpolled pushes); f790e9f run-less after FIFTEENTH audit (172 runs); gate 0009 deferral re-confirmed",
    "status": "recorded",
    "summary": "Cron-fired 2026-12-24 02:00 +08 (job 583541; chain 582318>583541>584827). CVE poll: cve_id STILL null (repo endpoint, updated_at 2026-11-20 unchanged); PR #25 open/unmerged/clean head 9b4098a (owner call). Session-start: FIFTEENTH stale-tree restore caught by ls-remote-FIRST (local HEAD 93838e1 - the SAME stale snapshot for the TWELFTH time - vs origin/main 5e03c22, the run-27 closure backup; strict ancestor, zero strays) - clean reset; toolchain reinstalled foreground (cargo/rustc 1.100.1, twenty-third wipe); baseline 217/0/3, lock v3. Remote held exactly what the run-27 brief predicted past \"8803af8 or newer\" and 5e03c22 WAS the run-27 closure push itself (retry after the first in-script push failed; its 477f2f1 FAILED marker documents the attempt) - NOT owner activity. Main HEAD CI-VERIFIED: run 51132748850 @ 5e03c22 6/6 SUCCESS (sha matched client-side over the unfiltered 172-run list; the +1 since run 27's 171-run audit is that closure run itself, already polled in-window by run 27 - zero unpolled pushes entering run 28). Per-OS ledger re-reconciled fresh from that run's own job logs (byte-size-checked 45521/46128/45864, no stubs): ubuntu 207+10 socks = 217, macos 206+10 = 216, windows 206+10 = 216, 3 ignored each, 0 failed, 22 suites per OS; run 27's corrected regex parsed 22/22 FIRST PASS. f790e9f: FIFTEENTH audit, still NO run -> gate 0009 stays DRAFT (staged A4 needs fork adjudication, open_owner - not convened); owner remedies re-surfaced, NOT acted on. No parallel work (S4 gated). Main recorded NO new D-*. Cron refresh: replacement 584827 created FIRST, verified via get first pass (full brief in payload.message, within the <=8900 ceiling); old job 583541 to be deleted by id only AFTER the closure push lands AND its run is polled in-window. Run 29 receives zero unpolled pushes."
+  },
+  {
+   "id": "SES-2026-12-25",
+   "type": "session",
+   "label": "Run 29 maintenance: 003e4db CI verified (fresh ledger 217/216/216 from its own run's logs; chain entered with zero unpolled pushes); f790e9f run-less after SIXTEENTH audit (173 runs); gate 0009 deferral re-confirmed",
+   "status": "recorded",
+   "summary": "Cron-fired 2026-12-25 02:00 +08 (job 584827; chain 583541>584827>585988). CVE poll: cve_id STILL null (repo endpoint, updated_at 2026-11-20 unchanged); PR #25 open/unmerged/clean head 9b4098a (owner call). Session-start: SIXTEENTH stale-tree restore caught by ls-remote-FIRST (local HEAD 93838e1 - the SAME stale snapshot for the THIRTEENTH time - vs origin/main 003e4db, the run-28 closure backup; strict ancestor, zero strays) - clean reset; toolchain reinstalled foreground (cargo/rustc 1.101.0, twenty-fourth wipe); baseline 217/0/3, lock v3. The fetch surfaced the v0.3.2-linux/macos/windows tags - part of the KNOWN v0.3.2 tag family, NOT re-recorded. Remote held exactly what the run-28 brief predicted past '5e03c22 or newer' and 003e4db WAS the run-28 closure push itself - NOT owner activity. Main HEAD CI-VERIFIED: run 51404807475 @ 003e4db 6/6 SUCCESS (sha matched client-side over the unfiltered 173-run list; the +1 since run 28's 172-run audit is that closure run itself, already polled in-window by run 28 - zero unpolled pushes entering run 29). Ledger RE-RECONCILED fresh from that run's own job logs (byte-size-checked, no stubs/retries: ubuntu 45521 / macos 46128 / windows 45862 bytes): ubuntu 207 visible +10 socks = 217, macos 206+10 = 216, windows 206+10 = 216, 3 ignored each, 22 suites/OS, 0 failed. f790e9f SIXTEENTH audit: zero runs attributable (173-run list) -> gate 0009 CI precondition UNMET, stays DRAFT; staged A4 needs fork adjudication (open_owner) - NOT convened; remedies surfaced not acted. No engine changes; no parallel work (S4 gated). Memory-view drift audited: PROJECT_MEMORY objective stack topped at RUN 20 (runs 21-28 rode the auto-appended git-activity section only) - run 29 refreshed it in place, no retroactive entries; GAP summary trail stops at the run-26 sentence - runs 27-29 carry audits via SES nodes + edge notes, no backfill. Cron: replacement 585988 created FIRST and get-verified (full brief in payload.message, 8865 bytes, first pass); old job 584827 deleted AFTER the closure push landed AND its CI run was polled in-window."
   }
  ],
  "edges": [
@@ -3026,6 +3033,18 @@
    "rel": "affects",
    "dst": "GAP-main-branch-fork",
    "note": "run 28: fifteenth f790e9f audit; 0009 deferral re-confirmed"
+  },
+  {
+   "src": "SES-2026-12-25",
+   "rel": "cites",
+   "dst": "SES-2026-12-24",
+   "note": "run 29 cites run 28 session"
+  },
+  {
+   "src": "SES-2026-12-25",
+   "rel": "affects",
+   "dst": "GAP-main-branch-fork",
+   "note": "run 29: sixteenth f790e9f audit; 0009 deferral re-confirmed"
   }
  ]
 }

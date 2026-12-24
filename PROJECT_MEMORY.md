@@ -44,6 +44,21 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 29 (2026-12-24, cron-fired session, job 584827): CI-VERIFIED
+MAINTENANCE, no engine changes — main HEAD 003e4db (the run-28 closure
+backup) verified (run 51404807475 6/6; ledger re-reconciled fresh in
+run 29 from that run's own job logs, all byte-size-checked: 217 Linux
+/ 216 macOS / 216 Windows incl. the +10 socks-redirect correction on
+every OS; "Z test result:" prefix greps). Sixteenth stale-tree restore
+caught by ls-remote-FIRST (local 93838e1 — the same stale snapshot for
+the thirteenth time, remote 003e4db strict-ahead → reset --hard, no
+quarantine; twenty-fourth toolchain wipe). Post-fetch branch/tag
+listing = the KNOWN snapshot-artifact set (date-checked run 18), not
+re-recorded as owner activity. Branch tip f790e9f STILL run-less
+(sixteenth 173-run audit) → gate 0009 stays DRAFT; fork merge order +
+PR #25 remain owner calls; no new D-* (branch owns D-0038..D-0041). No
+parallel work (S4 gated behind 0009). Cron chain 584827 → 585988.
+
 RUN 20 (2026-12-15, cron-fired session, job 574956): CI-VERIFIED
 MAINTENANCE, no engine changes — main HEAD 40f6359 (the run-19 closure
 backup) verified (run 49355800878 6/6; ledger re-reconciled fresh in
@@ -304,7 +319,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 003e4db - backup: backup: run 28: CVE null; 5e03c22 CI 51132748850 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 15th audit; 0009 DRAFT; cron 583541->584827 (maniesh-NR, 2026-12-23)
 ### Commit: 5e03c22 - backup: backup: run 27: CVE null; 8803af8 CI 50865171312 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 14th audit; 0009 DRAFT; cron 582318->583541 --allow-untracked (maniesh-NR, 2026-12-22)
 ### Commit: 477f2f1 - backup: FAILED 2026-12-22T18:11:46Z (push did not land) (maniesh-NR, 2026-12-22)
-### Commit: c8a14e3 - backup: backup: run 27: CVE null; 8803af8 CI 50865171312 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 14th audit; 0009 DRAFT; cron 582318->583541 --allow-untracked (maniesh-NR, 2026-12-22)
 ```

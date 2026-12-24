@@ -1,6 +1,72 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-12-23 (UTC, run 28 — cron-fired 2026-12-24 02:00
+Last updated: 2026-12-24 (UTC, run 29 — cron-fired 2026-12-25 02:00
++08:00 session, job 584827 per D-0036): **CI-VERIFIED MAINTENANCE — no
+engine changes; main HEAD 003e4db (the run-28 closure backup) verified
+with a FRESH ledger reconciliation from its own run's job logs; the
+chain entered with ZERO unpolled pushes (run 51404807475 already
+polled in-window by run 28); f790e9f still run-less after a sixteenth
+audit; gate 0009 deferral re-confirmed.**
+
+- Session-start: SIXTEENTH stale-tree restore caught by the runbook's
+  ls-remote-FIRST rule (runs 14–29): local HEAD 93838e1 (run-12
+  closure — the SAME stale snapshot for the THIRTEENTH time) while
+  origin/main was at 003e4db (the run-28 closure backup; local HEAD a
+  strict ancestor, zero strays, clean tree). Fetch + `git reset --hard
+  origin/main` — no quarantine, no fresh clone. The remote held
+  exactly what the run-28 brief's "5e03c22 or newer" prediction
+  allowed: 003e4db IS the run-28 closure push itself — NOT owner
+  activity. The fetch also surfaced the v0.3.2-linux/macos/windows
+  tag trio — part of the KNOWN v0.3.2 tag family (snapshot artifacts,
+  date-checked run 18), NOT re-recorded. Toolchain reinstalled
+  foreground (cargo/rustc 1.101.0 — twenty-fourth recycle wipe).
+  Baseline BEFORE changes: **217 passed / 0 failed / 3 ignored,
+  Cargo.lock v3** (regex-summed over the per-suite result lines; lock
+  at engine/Cargo.lock).
+- Main HEAD CI-VERIFIED: **run 51404807475 @ 003e4db, 6/6 SUCCESS**
+  (Test ×3 OS, Harness audit, MSRV 1.77.2, Cross-compile) — the
+  run-28 closure push's own run, verified in-window by run 28 and
+  re-verified fresh here on the unfiltered 173-run list (the +1 since
+  run 28's 172-run audit is that closure run itself — zero unpolled
+  pushes entering run 29). Per-OS ledger RE-RECONCILED fresh in this
+  session from that run's own job logs (all logs byte-size-checked
+  before parsing, no stubs, no retries: ubuntu 45521 / macos 46128 /
+  windows 45862 bytes): ubuntu 207 visible (+10 socks redirected) =
+  **217**, macos 206 (+10) = **216**, windows 206 (+10) = **216**, 3
+  ignored each, 0 failed, 22 suites per OS. Run 27's corrected regex
+  (`(ok|FAILED)\. (\d+) passed; ...` anchored AFTER the 'Z test
+  result:' prefix) parsed 22/22 suites per OS FIRST PASS.
+- Branch tip f790e9f: STILL NO CI RUN — sixteenth client-side sha
+  audit over all 173 runs (zero run-count delta attributable to the
+  branch; the +1 is the 003e4db main push itself). Gate 0009 CI
+  precondition UNMET, stays DRAFT (journal
+  2026-12-25-run29-maintenance + SES-2026-12-25 + GAP refresh). Owner
+  remedies re-surfaced, NOT acted on: a fresh branch push (fires
+  pull_request sync runs), workflow_dispatch in ci.yml, or an
+  authorized verification branch+PR.
+- CVE poll: cve_id STILL null (repo-scoped authenticated endpoint,
+  published, updated_at 2026-11-20T14:59:23Z unchanged — report line
+  only). PR #25 (release/v0.3.2, HoloNet-SA-0002) open, unmerged,
+  mergeable_state clean, head 9b4098a — owner call, untouched.
+- Owner decisions unchanged (GAP-main-branch-fork open_owner): fork
+  merge order AND the delivery-discipline reconciliation. Main
+  recorded NO new D-* (the branch owns D-0038..D-0041). NO parallel
+  work this run (S4 gated behind 0009 — nothing owner-input-free to
+  build). Memory-view drift audited + recorded: PROJECT_MEMORY's
+  objective stack topped at RUN 20 and its prose entries stopped at
+  run 17 (runs 21–28 rode the auto-appended git-activity section
+  only); run 29 refreshes the objective in place — no retroactive
+  entries. GAP-main-branch-fork's summary trail stops at the run-26
+  sentence (runs 27–28 carry their audit counts via SES nodes + edge
+  notes) — run 29 follows that live convention, no backfill.
+- Cron refresh: replacement job 585988 created FIRST and verified via
+  get (full brief in payload.message, created first pass within the
+  ≤8900-char safe ceiling; next fire 2026-12-25T18:00:00Z); old job
+  584827 deleted by id AFTER the closure backup push lands AND its
+  CI run is polled in-window. Graph 200 nodes / 180 edges, check +
+  RAG smoke green. Run 30 receives zero unpolled pushes.
+
+Prior state: 2026-12-23 (UTC, run 28 — cron-fired 2026-12-24 02:00
 +08:00 session, job 583541 per D-0036): **CI-VERIFIED MAINTENANCE — no
 engine changes; main HEAD 5e03c22 (the run-27 closure backup) verified
 with a FRESH ledger reconciliation from its own run's job logs; the
