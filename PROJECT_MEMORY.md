@@ -44,6 +44,22 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 32 (2026-12-27, cron-fired session, job 587890): CI-VERIFIED
+MAINTENANCE, no engine changes — main HEAD 291a882 (the run-31 closure
+backup) verified (run 51987235254 6/6; ledger re-reconciled fresh in
+run 32 from that run's own job logs, all byte-size-checked: 217 Linux
+/ 216 macOS / 216 Windows incl. the +10 socks-redirect correction on
+every OS; "Z test result:" prefix greps). Nineteenth stale-tree
+restore caught by ls-remote-FIRST (local 93838e1 — the same stale
+snapshot for the sixteenth time, remote 291a882 strict-ahead →
+reset --hard, no quarantine; twenty-seventh toolchain wipe). Post-fetch
+branch/tag/PR listing = the KNOWN snapshot-artifact set (date-checked
+run 18), not re-recorded as owner activity. Branch tip f790e9f STILL
+run-less (nineteenth 176-run audit) → gate 0009 stays DRAFT; fork
+merge order + PR #25 remain owner calls; no new D-* (branch owns
+D-0038..D-0041). No parallel work (S4 gated behind 0009). Cron chain
+587890 → 588819.
+
 RUN 31 (2026-12-26, cron-fired session, job 586920): CI-VERIFIED
 MAINTENANCE, no engine changes — main HEAD 2c9a7bc (the run-30 closure
 backup) verified (run 51827067262 6/6; ledger re-reconciled fresh in
@@ -75,21 +91,6 @@ run-less (seventeenth 174-run audit) → gate 0009 stays DRAFT; fork
 merge order + PR #25 remain owner calls; no new D-* (branch owns
 D-0038..D-0041). No parallel work (S4 gated behind 0009). Cron chain
 585988 → 586920.
-
-RUN 29 (2026-12-24, cron-fired session, job 584827): CI-VERIFIED
-MAINTENANCE, no engine changes — main HEAD 003e4db (the run-28 closure
-backup) verified (run 51404807475 6/6; ledger re-reconciled fresh in
-run 29 from that run's own job logs, all byte-size-checked: 217 Linux
-/ 216 macOS / 216 Windows incl. the +10 socks-redirect correction on
-every OS; "Z test result:" prefix greps). Sixteenth stale-tree restore
-caught by ls-remote-FIRST (local 93838e1 — the same stale snapshot for
-the thirteenth time, remote 003e4db strict-ahead → reset --hard, no
-quarantine; twenty-fourth toolchain wipe). Post-fetch branch/tag
-listing = the KNOWN snapshot-artifact set (date-checked run 18), not
-re-recorded as owner activity. Branch tip f790e9f STILL run-less
-(sixteenth 173-run audit) → gate 0009 stays DRAFT; fork merge order +
-PR #25 remain owner calls; no new D-* (branch owns D-0038..D-0041). No
-parallel work (S4 gated behind 0009). Cron chain 584827 → 585988.
 
 RUN 20 (2026-12-15, cron-fired session, job 574956): CI-VERIFIED
 MAINTENANCE, no engine changes — main HEAD 40f6359 (the run-19 closure
@@ -202,7 +203,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   (D-0018 — the expected-red window is CLOSED). Verified green:
   run 44728988531 @ 937554f (2026-11-20; earlier 44703200189 @
   f433de4, 44700103379 @ d9e137e). Per-OS ledger for the CURRENT
-  tree (5e03c22, run-28-verified from run 51132748850's logs): 217
+  tree (291a882, run-32-verified from run 51987235254's logs): 217
   Linux / 216 macOS / 216 Windows — visible sums 207/206/206 PLUS the
   redirected holo-socks 10 per OS (its result line never reaches job
   stdout; job green + the step's grep gate prove it; +10 re-verified
@@ -351,7 +352,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 291a882 - backup: run 31: CVE null; 2c9a7bc CI 51827067262 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 18th audit; 0009 DRAFT; cron 586920->587890 (maniesh-NR, 2026-12-26)
 ### Commit: 2c9a7bc - backup: run 30: CVE null; 84738e5 CI 51641720398 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 17th audit; 0009 DRAFT; cron 585988->586920 (maniesh-NR, 2026-12-25)
 ### Commit: 84738e5 - backup: backup: run 29: CVE null; 003e4db CI 51404807475 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 16th audit; 0009 DRAFT; cron 584827->585988 (maniesh-NR, 2026-12-24)
-### Commit: 003e4db - backup: backup: run 28: CVE null; 5e03c22 CI 51132748850 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 15th audit; 0009 DRAFT; cron 583541->584827 (maniesh-NR, 2026-12-23)
 ```
