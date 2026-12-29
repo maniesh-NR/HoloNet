@@ -44,6 +44,23 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 34 (2026-12-29, cron-fired session, job 590088): CI-VERIFIED
+MAINTENANCE, no engine changes — main HEAD 4fbdc3f (the run-33 closure
+backup) verified (run 52355492080 6/6; ledger re-reconciled fresh in
+run 34 from that run's own job logs, all byte-size-checked: 217 Linux
+/ 216 Windows / 216 macOS incl. the +10 socks-redirect correction on
+every OS; "Z test result:" prefix greps; run polled in-window by run
+33 — zero unpolled pushes to run 35). Twenty-first stale-tree restore
+caught by ls-remote-FIRST (local 93838e1 — the same stale snapshot for
+the eighteenth time, remote 4fbdc3f strict-ahead → reset --hard; the
+tree came back CLEAN this time, no artifacts; twenty-ninth toolchain
+wipe). Post-fetch branch/tag/PR listing = the KNOWN snapshot-artifact
+set (date-checked run 18), not re-recorded as owner activity. Branch
+tip f790e9f STILL run-less (twenty-first 178-run audit) → gate 0009
+stays DRAFT; fork merge order + PR #25 remain owner calls; no new D-*
+(branch owns D-0038..D-0041). No parallel work (S4 gated behind 0009).
+Cron chain 590088 → 591171.
+
 RUN 33 (2026-12-28, cron-fired session, job 588819): CI-VERIFIED
 MAINTENANCE, no engine changes — main HEAD 410071e (the run-32 closure
 backup) verified (run 52151223897 6/6; ledger re-reconciled fresh in
@@ -369,7 +386,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: 4fbdc3f - backup: backup: run 33: CVE null; 410071e CI 52151223897 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 20th audit; 0009 DRAFT; cron 588819->590088 --allow-untracked (maniesh-NR, 2026-12-28)
 ### Commit: 410071e - backup: run 32: CVE null; 291a882 CI 51987235254 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 19th audit; 0009 DRAFT; cron 587890->588819 (maniesh-NR, 2026-12-27)
 ### Commit: 291a882 - backup: run 31: CVE null; 2c9a7bc CI 51827067262 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 18th audit; 0009 DRAFT; cron 586920->587890 (maniesh-NR, 2026-12-26)
-### Commit: 2c9a7bc - backup: run 30: CVE null; 84738e5 CI 51641720398 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 17th audit; 0009 DRAFT; cron 585988->586920 (maniesh-NR, 2026-12-25)
 ```
