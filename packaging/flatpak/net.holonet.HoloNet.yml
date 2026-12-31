@@ -1,0 +1,25 @@
+app-id: net.holonet.HoloNet
+runtime: org.freedesktop.Platform
+runtime-version: "23.08"
+sdk: org.freedesktop.Sdk
+command: holonet-launcher
+finish-args:
+  - --share=network
+  - --device=all
+  - --filesystem=xdg-config/holonet
+modules:
+  - name: holonet-engine
+    buildsystem: simple
+    build-commands:
+      - cargo build --release -p holonetd -p holonetctl
+      - install -Dm755 engine/target/release/holonetd /app/bin/holonetd
+      - install -Dm755 engine/target/release/holonetctl /app/bin/holonetctl
+    sources:
+      - type: dir
+        path: ../..
+  - name: holonet-qt
+    buildsystem: cmake-ninja
+    builddir: true
+    sources:
+      - type: dir
+        path: ../../app_qt

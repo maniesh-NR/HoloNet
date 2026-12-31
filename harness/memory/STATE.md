@@ -1,13 +1,81 @@
 # HoloNet State Snapshot
 
-Last updated: 2026-12-30 (UTC, run 35 — cron-fired 2026-12-31 02:00
-+08:00 session, job 591171 per D-0036): **CI-VERIFIED MAINTENANCE — no
-engine changes; main HEAD 9f96335 (the run-34 closure backup) verified
+Last updated: 2026-12-31 (UTC, run 36 — cron-fired 2027-01-01 02:00
++08:00 session, job 592390 per D-0036): **CI-VERIFIED MAINTENANCE — no
+engine changes; main HEAD 27d289f (the run-35 closure backup) verified
 with a FRESH ledger reconciliation from its own run's job logs; the
-chain entered with ZERO unpolled pushes (run 52582065281 = the run-34
-closure push itself, verified in-window here); f790e9f still run-less
-after a twenty-second audit; gate 0009 deferral re-confirmed.**
+chain entered with ZERO unpolled MAIN pushes (run 52811219395 = the
+run-35 closure push itself, in-window by run 35); f790e9f still
+run-less after a twenty-third audit; gate 0009 deferral re-confirmed;
+NEW BRANCH-LINE ACTIVITY recorded (branch s2-keyupdate-receive + PR
+#26 — its CI run failed; branch campaign's own fix, not acted on).**
 
+- Session-start: TWENTY-THIRD stale-tree restore caught by the
+  runbook's ls-remote-FIRST rule (runs 14–36): local HEAD 93838e1
+  (run-12 closure — the SAME stale snapshot for the TWENTIETH time)
+  while origin/main was at 27d289f (the run-35 closure backup; local
+  HEAD a strict ancestor). `git reset --hard origin/main` +
+  `git clean -fd` landed on 27d289f — no quarantine, no fresh clone.
+  DIFFERENCE from run 35: the two root-owned restore strays
+  (packaging/, internal/) WERE removable this restore — the tree ended
+  FULLY clean. The remote held exactly what the run-35 brief's
+  "9f96335 or newer" prediction allowed: 27d289f IS the run-35 closure
+  push — NOT owner activity on main. The fetch re-surfaced the KNOWN
+  v0.3.2 tag family (snapshot artifacts, date-checked run 18), NOT
+  re-recorded; branch set 17 = KNOWN 16 + NEW s2-keyupdate-receive;
+  open-PR set 14 = KNOWN 13 + NEW #26 — the first branch-line activity
+  since run 14 (recorded below, not acted on). Toolchain reinstalled
+  foreground (cargo/rustc 1.101.0 — thirty-first recycle wipe; bare
+  cargo is NOT on PATH in a fresh non-login shell after rustup-init —
+  prefix PATH="$HOME/.cargo/bin:$PATH"; a first baseline attempt
+  silently ran nothing). Baseline BEFORE changes: **217 passed / 0
+  failed / 3 ignored, Cargo.lock v3** (engine/Cargo.lock; re-checked
+  AFTER the test run).
+- Main HEAD CI-VERIFIED: **run 52811219395 @ 27d289f, 6/6 SUCCESS**
+  (Test ×3 OS, Harness audit, MSRV 1.77.2, Cross-compile; created
+  2026-12-30T18:17:10Z) — the run-35 closure push's own run, verified
+  fresh here on the unfiltered 181-run list (the +2 since run 35's
+  179-run audit are that closure run AND PR #26's pull_request run;
+  ZERO other runs created since — zero unpolled MAIN pushes entering
+  run 36). Per-OS ledger RE-RECONCILED fresh from that run's own job
+  logs (all byte-size-checked before parsing, no stubs, no retries:
+  ubuntu 46137 / windows 46717 / macos 46742 bytes): ubuntu 207 visible
+  (+10 socks redirected) = **217**, windows 206 (+10) = **216**, macos
+  206 (+10) = **216**, 3 ignored each, 0 failed, 22 suites per OS;
+  run 27's regex parsed 22/22 suites per OS FIRST PASS; logs fetched
+  via curl -L against the job-id-built URL.
+- NEW BRANCH-LINE ACTIVITY (recorded, NOT acted on): branch
+  s2-keyupdate-receive (tip 326bee5) + PR #26 'holo-tls: KeyUpdate
+  receive + §4.6.3 response (stacked on #3)', head 326bee5, base
+  s2-trojan-driver (stacked on the branch line's own #3, NOT main),
+  created 2026-12-31T06:10:27Z — the branch campaign's own S2
+  continuation. Its pull_request CI run 52913784822 FAILED: all three
+  Test jobs red with error[E0596] cannot borrow 'drain' as mutable in
+  holo-tls lib-test; Harness audit, MSRV 1.77.2, Cross-compile green.
+  Disposition: PR-only line, the branch campaign owns the fix; this
+  session did NOT fix/merge/push/comment; recorded here + graph
+  (SES-2027-01-01). No new D-* on main (branch owns D-0038..D-0041).
+- Branch tip f790e9f: STILL NO CI RUN — TWENTY-THIRD consecutive
+  client-side sha audit over all 181 runs; ZERO runs carry head_sha
+  f790e9f → gate 0009 CI precondition UNMET, stays DRAFT, NOT
+  convened; owner remedies re-surfaced, NOT acted on.
+- CVE poll: cve_id STILL null (repo-scoped authenticated endpoint,
+  published, updated_at 2026-11-20T14:59:23Z unchanged). PR #25
+  (release/v0.3.2) open/unmerged/clean, head 9b4098a — owner call,
+  untouched.
+- Owner decisions unchanged (GAP-main-branch-fork open_owner): fork
+  merge order + delivery-discipline reconciliation remain THE OWNER'S;
+  no PR merges, no line rewrites, no renumbering; no new D-* on main.
+- Cron refresh: replacement job **593420** created FIRST and verified
+  via get (full brief in payload.message — chain 592390 → 593420,
+  27d289f state, run 52811219395, TWENTY-THIRD audit, PR #26/E0596,
+  the cron-create note, mandated flow 1–7), kind cron, expr
+  '0 0 18 * * ?', tz UTC, priority 10, next fire 2027-01-01T18:00:00Z;
+  brief 7998 chars, CREATED FIRST PASS (fixed-point count swap; two
+  compose passes 8971 → 7998, asserts caught every overshoot pre-
+  create). Chain journaled: 592390 → 593420. Old job 592390 deleted
+  by id AFTER the closure backup push lands AND its CI run is polled
+  in-window.
 - Session-start: TWENTY-SECOND stale-tree restore caught by the
   runbook's ls-remote-FIRST rule (runs 14–35): local HEAD 93838e1
   (run-12 closure — the SAME stale snapshot for the NINETEENTH time)
