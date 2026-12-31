@@ -8,7 +8,9 @@
 //! `Certificate` (the embedded RSA-2048 loopback fixture), `CertificateVerify`
 //! (signed LIVE with the fixture's private exponent via
 //! `holo_crypto::rsa_sign`), the server `Finished`, verification of the
-//! client's `Finished`, and then an application-data ECHO loop.
+//! client's `Finished`, and then an application-data ECHO loop.  It also
+//! exercises the post-handshake KeyUpdate path (`write_key_update` /
+//! `write_key_update_raw`): both sides roll keys per RFC 8446 §4.6.3/§7.2.
 //!
 //! The CLIENT side treats this fixture exactly like any pinned server —
 //! there is no special-casing anywhere in `client.rs`: the caller supplies
@@ -632,9 +634,13 @@ impl ServerEchoSession {
                             return Err(ServerError::ClientAlert(alert_text(&content)));
                         }
                         ContentType::Handshake => {
-                            // NewSessionTicket / KeyUpdate etc. are out of
-                            // scope by charter — distinct error, abort.
-                            return Err(ServerError::UnexpectedRecord(content[0]));
+                            // Post-handshake KeyUpdate (RFC 8446 §4.6.3): the
+                            // CLIENT announced it is updating its sending
+                            // keys — roll this fixture's RECEIVING keys
+                            // (§7.2 "ku" chain) and answer an
+                            // update_requested per §4.6.3.  NewSessionTicket
+                            // and anything else stay a distinct error.
+                            self.handle_client_key_update(&content)?;
                         }
                         ContentType::ChangeCipherSpec => {}
                     }
@@ -642,6 +648,70 @@ impl ServerEchoSession {
                 other => return Err(ServerError::UnexpectedRecord(other)),
             }
         }
+    }
+
+    /// Handle one protected post-handshake Handshake record carrying a
+    /// client KeyUpdate (RFC 8446 §4.6.3): the fixture accepts only a
+    /// complete single-record message `[24, 0, 0, 1, request_update]`.
+    /// Rolls the fixture's RECEIVING keys (§7.2 "ku" chain) for BOTH legal
+    /// request values — the client rotated ITS sending keys when it sent the
+    /// message — and, for `update_requested`, sends the §4.6.3 response
+    /// KeyUpdate(`update_not_requested`) (which also rolls the fixture's
+    /// SENDING keys).  Anything else keeps the historical distinct error.
+    fn handle_client_key_update(&mut self, content: &[u8]) -> Result<(), ServerError> {
+        if content.len() == 5
+            && content[0] == 24
+            && content[1] == 0
+            && content[2] == 0
+            && content[3] == 1
+            && content[4] <= 1
+        {
+            self.c_read.rotate_ku(self.aead);
+            if content[4] == 1 {
+                // §4.6.3 MUST: our own KeyUpdate(update_not_requested)
+                // before our next ApplicationData record.
+                self.write_key_update(0)?;
+            }
+            Ok(())
+        } else {
+            Err(ServerError::UnexpectedRecord(content[0]))
+        }
+    }
+
+    /// Send one KeyUpdate handshake message with `request_update` (§4.6.3).
+    /// The message travels under the CURRENT sending keys; the fixture's
+    /// SENDING keys rotate immediately after (§4.6.3: the message "is used
+    /// to indicate that the sender is updating its sending cryptographic
+    /// keys"; §7.2 defines the next generation).  Test-fixture seam.
+    pub fn write_key_update(&mut self, request_update: u8) -> Result<(), ServerError> {
+        if request_update > 1 {
+            return Err(ServerError::UnexpectedRecord(24)); // only 0/1 are sendable
+        }
+        let msg = [24u8, 0, 0, 1, request_update];
+        write_sealed_record(
+            &mut self.stream,
+            self.aead,
+            &mut self.s_write,
+            ContentType::Handshake,
+            &msg,
+        )?;
+        self.s_write.rotate_ku(self.aead);
+        Ok(())
+    }
+
+    /// Test seam: send a KeyUpdate message with an ARBITRARY body (used to
+    /// prove the client's malformed-KeyUpdate abort paths; §4.6.3).  No
+    /// sending-key rotation — the client MUST abort on this message.
+    pub fn write_key_update_raw(&mut self, body: &[u8]) -> Result<(), ServerError> {
+        let mut msg = vec![24u8, 0, (body.len() >> 8) as u8, body.len() as u8];
+        msg.extend_from_slice(body);
+        write_sealed_record(
+            &mut self.stream,
+            self.aead,
+            &mut self.s_write,
+            ContentType::Handshake,
+            &msg,
+        )
     }
 
     /// Encrypt and send one application-data record.
