@@ -121,11 +121,17 @@
 //!
 //! # Scope honesty (charter)
 //!
-//! - NO PSK / 0-RTT / session tickets / client auth / KeyUpdate: if a
-//!   NewSessionTicket(4), EndOfEarlyData(5), CertificateRequest(13) or
-//!   KeyUpdate(24) arrives, the client aborts with a DISTINCT
-//!   "unsupported handshake message" error (RFC 8446 §4, HandshakeType
-//!   enum).  `pre_shared_key` / `early_data` extensions are never offered.
+//! - NO PSK / 0-RTT / session tickets / client auth.  EndOfEarlyData(5) and
+//!   CertificateRequest(13) always abort with a DISTINCT "unsupported
+//!   handshake message" error (RFC 8446 §4, HandshakeType enum), and a
+//!   KeyUpdate(24) BEFORE the handshake completes aborts the same way
+//!   (§4.6.3: "unexpected_message").  A post-handshake KeyUpdate IS
+//!   processed: receiving keys roll per §7.2 ("ku" chain), and an
+//!   update_requested KeyUpdate obligates our own update_not_requested
+//!   KeyUpdate before the next ApplicationData record (§4.6.3); this client
+//!   never initiates one on its own.  Post-handshake NewSessionTickets are
+//!   consumed and discarded (no resumption).  `pre_shared_key` /
+//!   `early_data` extensions are never offered.
 //! - Single pinned certificate by design — batch-1 charter (spki module
 //!   docs): "By design there is NO chain building and NO
 //!   certificate-signature verification in this module: pinning REPLACES
@@ -200,14 +206,21 @@ pub enum ClientError {
     /// alert.
     UnexpectedEndOfStream,
     /// A handshake message whose handling is out of scope by charter
-    /// (end_of_early_data 5, certificate_request 13, key_update 24, or a
-    /// new_session_ticket 4 arriving MID-handshake — post-handshake tickets
-    /// are consumed and ignored) — distinct from a generic unexpected message.
+    /// (end_of_early_data 5, certificate_request 13, or a new_session_ticket
+    /// 4 arriving MID-handshake — post-handshake tickets are consumed and
+    /// ignored) — distinct from a generic unexpected message.  A KeyUpdate
+    /// (24) arriving MID-handshake also lands here (§4.6.3:
+    /// "unexpected_message"); post-handshake ones are processed.
     UnsupportedHandshake(u8),
     /// A post-handshake NewSessionTicket (RFC 8446 §4.6.1) that is
     /// structurally malformed (truncated field, empty ticket) or a
     /// post-handshake handshake message whose framing is inconsistent.
     MalformedNewSessionTicket(&'static str),
+    /// A post-handshake KeyUpdate (RFC 8446 §4.6.3) that is structurally
+    /// malformed: the body is not exactly one request_update byte, or the
+    /// value is neither update_not_requested(0) nor update_requested(1)
+    /// (§4.6.3: terminate with an "illegal_parameter" alert).
+    MalformedKeyUpdate(&'static str),
     /// The peer sent a fatal (or unparseable) alert.
     ServerAlert { level: u8, description: u8 },
     /// A middlebox compatibility change_cipher_spec record whose payload is
@@ -280,6 +293,7 @@ impl ClientError {
             ClientError::ServerAlert { .. } => None,
             ClientError::MalformedChangeCipherSpec
             | ClientError::MalformedNewSessionTicket(_) => Some(A::DecodeError),
+            ClientError::MalformedKeyUpdate(_) => Some(A::IllegalParameter),
             ClientError::PinCheckFailed(_)
             | ClientError::HostnameMismatch { .. }
             | ClientError::IdentityCheckFailed(_)
@@ -347,13 +361,19 @@ impl std::fmt::Display for ClientError {
             ClientError::UnsupportedHandshake(t) => write!(
                 f,
                 "tls: client: unsupported handshake message 0x{t:02x} — PSK/0-RTT \
-                 (end_of_early_data 5), client authentication (certificate_request 13) and \
-                 KeyUpdate (24) are out of scope by charter; new_session_ticket (4) is only \
-                 accepted AFTER the handshake — abort"
+                 (end_of_early_data 5) and client authentication (certificate_request 13) \
+                 are out of scope by charter; KeyUpdate (24) is processed only AFTER the \
+                 handshake (before Finished it is unexpected_message, §4.6.3); \
+                 new_session_ticket (4) is only accepted AFTER the handshake — abort"
             ),
             ClientError::MalformedNewSessionTicket(why) => write!(
                 f,
                 "tls: client: malformed post-handshake message ({why}) — abort"
+            ),
+            ClientError::MalformedKeyUpdate(why) => write!(
+                f,
+                "tls: client: malformed KeyUpdate ({why}) — illegal_parameter \
+                 (RFC 8446 §4.6.3) — abort"
             ),
             ClientError::ServerAlert { level, description } => write!(
                 f,
@@ -596,14 +616,27 @@ pub(crate) struct WriteKeys {
     pub(crate) key: Vec<u8>,
     pub(crate) iv: [u8; 12],
     pub(crate) seq: u64,
+    /// The application traffic secret these keys were derived from (RFC 8446
+    /// §7.2) — retained so `rotate_ku` can derive the NEXT generation.
+    pub(crate) secret: [u8; 32],
+    /// §4.6.3 response obligation: the peer sent `update_requested`; our
+    /// next ApplicationData record must be preceded by our own
+    /// KeyUpdate(`update_not_requested`).  Lives in the SHARED
+    /// (mutex-protected) write state so an obligation recorded by the read
+    /// half is honored by the write half of a `split()` connection.
+    pub(crate) ku_respond: bool,
 }
 
-/// Read-side mirror of [`WriteKeys`].
+/// Read-side mirror of [`WriteKeys`] (plus the retained §7.2 application
+/// traffic secret for `rotate_ku`).
 #[derive(Debug, Clone)]
 pub(crate) struct ReadKeys {
     pub(crate) key: Vec<u8>,
     pub(crate) iv: [u8; 12],
     pub(crate) seq: u64,
+    /// The application traffic secret these keys were derived from (RFC 8446
+    /// §7.2) — retained so `rotate_ku` can derive the NEXT generation.
+    pub(crate) secret: [u8; 32],
 }
 
 impl WriteKeys {
@@ -617,7 +650,34 @@ impl WriteKeys {
             key,
             iv: iv.try_into().expect("iv expansion is exactly 12 bytes"),
             seq: 0, // §5.3: sequence numbers start at 0 and reset on key change
+            secret: *secret,
+            ku_respond: false,
         }
+    }
+
+    /// Roll to the next generation of SENDING keys.  RFC 8446 §7.2 (Updating
+    /// Traffic Secrets):
+    ///
+    /// ```text
+    ///    application_traffic_secret_{N+1} =
+    ///        HKDF-Expand-Label(application_traffic_secret_N,
+    ///                         "ku", "", Hash.length)
+    /// ```
+    ///
+    /// (Hash.length = 32 for the SHA-256 suites this crate implements.)  The
+    /// record sequence number resets with the keys (§5.3).  KeyUpdate
+    /// messages are NOT transcript inputs (§4.6.3), so no transcript action
+    /// accompanies the roll.
+    pub(crate) fn rotate_ku(&mut self, alg: AeadAlg) {
+        let next: [u8; 32] = tls13::hkdf_expand_label(&self.secret, b"ku", &[], 32)
+            .try_into()
+            .expect("HKDF-Expand-Label with length 32 always yields 32 bytes");
+        let fresh = WriteKeys::derive(alg, &next);
+        self.key = fresh.key;
+        self.iv = fresh.iv;
+        self.seq = fresh.seq;
+        self.secret = fresh.secret;
+        self.ku_respond = false;
     }
 }
 
@@ -629,7 +689,22 @@ impl ReadKeys {
             key,
             iv: iv.try_into().expect("iv expansion is exactly 12 bytes"),
             seq: 0,
+            secret: *secret,
         }
+    }
+
+    /// Read-side mirror of [`WriteKeys::rotate_ku`] — the receiver's half of
+    /// a KeyUpdate (RFC 8446 §4.6.3 + §7.2 "ku" chain; seq resets with the
+    /// keys, §5.3).
+    pub(crate) fn rotate_ku(&mut self, alg: AeadAlg) {
+        let next: [u8; 32] = tls13::hkdf_expand_label(&self.secret, b"ku", &[], 32)
+            .try_into()
+            .expect("HKDF-Expand-Label with length 32 always yields 32 bytes");
+        let fresh = ReadKeys::derive(alg, &next);
+        self.key = fresh.key;
+        self.iv = fresh.iv;
+        self.seq = fresh.seq;
+        self.secret = fresh.secret;
     }
 }
 
@@ -1584,6 +1659,21 @@ impl ClientConn {
         }
         let take = data.len().min(MAX_APP_CONTENT);
         let mut wk = self.wkeys.lock().unwrap_or_else(|p| p.into_inner());
+        if wk.ku_respond {
+            // §4.6.3, verbatim: "the receiver MUST send a KeyUpdate of its own
+            // with request_update set to "update_not_requested" prior to
+            // sending its next Application Data record."  The response goes
+            // out under the CURRENT sending keys; our sending keys rotate
+            // right after — the sender of a KeyUpdate is updating ITS sending
+            // keys (§4.6.3 first sentence), so subsequent records use the
+            // §7.2 next generation.
+            let ku = [24u8, 0, 0, 1, 0]; // key_update(24) || len 1 || update_not_requested(0)
+            let wire = seal_record(self.aead, &mut wk, ContentType::Handshake, &ku)?;
+            self.stream.write_all(&wire).map_err(ClientError::Io)?;
+            self.stream.flush().map_err(ClientError::Io)?;
+            wk.rotate_ku(self.aead);
+            wk.ku_respond = false;
+        }
         let wire = seal_record(self.aead, &mut wk, ContentType::ApplicationData, &data[..take])?;
         self.stream.write_all(&wire).map_err(ClientError::Io)?;
         self.stream.flush().map_err(ClientError::Io)?;
@@ -1718,8 +1808,9 @@ impl ClientConn {
                         // Post-handshake messages (§4.6).  NewSessionTicket is
                         // consumed and discarded (this client never resumes —
                         // §4.6.1 lets a client ignore tickets, and every real
-                        // server sends them); KeyUpdate / client-auth stay
-                        // explicit out-of-scope errors.
+                        // server sends them); KeyUpdate (§4.6.3) rolls the
+                        // receiving keys and may obligate a response;
+                        // client-auth stays an explicit out-of-scope error.
                         return self.post_handshake(content);
                     }
                     ContentType::ChangeCipherSpec => {
@@ -1764,7 +1855,8 @@ impl ClientConn {
             let msg: Vec<u8> = self.hs_buf.drain(..4 + body_len).collect();
             match t {
                 4 => validate_new_session_ticket(&msg[4..])?,
-                5 | 13 | 24 => return Err(ClientError::UnsupportedHandshake(t)),
+                5 | 13 => return Err(ClientError::UnsupportedHandshake(t)),
+                24 => self.handle_key_update(&msg[4..])?,
                 _ => {
                     return Err(ClientError::UnexpectedMessage {
                         expected: "application data after the handshake",
@@ -1776,6 +1868,66 @@ impl ClientConn {
                 return Ok(());
             }
         }
+    }
+
+    /// Handle ONE post-handshake KeyUpdate (RFC 8446 §4.6.3): validate the
+    /// request_update field, roll this client's RECEIVING keys to the next
+    /// §7.2 generation, and — for `update_requested` — record (in the SHARED
+    /// write-keys state) that a response KeyUpdate MUST precede our next
+    /// ApplicationData record.
+    ///
+    /// RFC 8446 §4.6.3, verbatim:
+    ///
+    /// > The KeyUpdate handshake message is used to indicate that the sender
+    /// > is updating its sending cryptographic keys.  This message can be
+    /// > sent by either peer after it has sent a Finished message.
+    ///
+    /// > If the request_update field is set to "update_requested", then the
+    /// > receiver MUST send a KeyUpdate of its own with request_update set to
+    /// > "update_not_requested" prior to sending its next Application Data
+    /// > record.
+    ///
+    /// > If an implementation receives any other value, it MUST terminate the
+    /// > connection with an "illegal_parameter" alert.
+    ///
+    /// Receiving-side roll, §7.2 (Updating Traffic Secrets):
+    ///
+    /// ```text
+    ///    application_traffic_secret_{N+1} =
+    ///        HKDF-Expand-Label(application_traffic_secret_N,
+    ///                         "ku", "", Hash.length)
+    /// ```
+    ///
+    /// KeyUpdate messages are NOT transcript inputs (§4.6.3); this client
+    /// never resumes, so no other state tracks them.
+    fn handle_key_update(&mut self, body: &[u8]) -> Result<(), ClientError> {
+        if body.len() != 1 {
+            return Err(ClientError::MalformedKeyUpdate(
+                "KeyUpdate body is not exactly one request_update byte",
+            ));
+        }
+        match body[0] {
+            0 => {} // update_not_requested
+            1 => {
+                // update_requested: the §4.6.3 response obligation lives in
+                // the SHARED write-keys state so it survives split().
+                let mut wk = self.wkeys.lock().unwrap_or_else(|p| p.into_inner());
+                wk.ku_respond = true;
+            }
+            _ => {
+                return Err(ClientError::MalformedKeyUpdate(
+                    "request_update is neither update_not_requested(0) nor update_requested(1)",
+                ));
+            }
+        }
+        let rk = self.rkeys.as_mut().ok_or_else(|| {
+            ClientError::Io(std::io::Error::new(
+                ErrorKind::Unsupported,
+                "KeyUpdate on the write half of a split connection",
+            ))
+        })?;
+        rk.rotate_ku(self.aead);
+        Ok(())
     }
 
     /// Best-effort fatal alert for app-phase aborts (encrypted with the
@@ -1891,7 +2043,7 @@ impl Drop for ClientWriter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::server::{loopback_cert_der, LoopbackServer, ServerError};
+    use crate::server::{loopback_cert_der, AppItem, LoopbackServer, ServerError};
     use crate::spki;
     use std::net::SocketAddr;
 
@@ -2010,6 +2162,224 @@ mod tests {
         }
         assert_eq!(&got, msg);
     }
+    // ------------------------------------------------------------------
+    // KeyUpdate receive (RFC 8446 §4.6.3 receive path + §7.2 "ku" chain)
+    // ------------------------------------------------------------------
+
+    /// Spawn the loopback server; after the handshake it sends ONE
+    /// KeyUpdate(`req`), then echoes until close.
+    fn spawn_with_key_update(
+        server: LoopbackServer,
+        req: u8,
+    ) -> (
+        SocketAddr,
+        std::thread::JoinHandle<Result<(), ServerError>>,
+    ) {
+        let addr = server.local_addr().unwrap();
+        let h = std::thread::spawn(move || {
+            let mut session = server
+                .serve_one()
+                .map_err(|e| { eprintln!("SERVER-ERR: {e:?}"); e })?;
+            session
+                .write_key_update(req)
+                .map_err(|e| { eprintln!("SERVER-ERR(ku): {e:?}"); e })?;
+            session
+                .echo_until_closed()
+                .map_err(|e| { eprintln!("SERVER-ERR(echo): {e:?}"); e })
+        });
+        (addr, h)
+    }
+
+    /// Spawn the loopback server; it echoes the FIRST client item under the
+    /// initial keys, THEN sends KeyUpdate(update_requested), then echoes
+    /// until close.  Used for the split-half test: the read half must drain
+    /// the KeyUpdate before the write half's next write can honor the
+    /// §4.6.3 response obligation.
+    fn spawn_split_key_update(
+        server: LoopbackServer,
+    ) -> (
+        SocketAddr,
+        std::thread::JoinHandle<Result<(), ServerError>>,
+    ) {
+        let addr = server.local_addr().unwrap();
+        let h = std::thread::spawn(move || {
+            let mut session = server
+                .serve_one()
+                .map_err(|e| { eprintln!("SERVER-ERR: {e:?}"); e })?;
+            match session
+                .read_app()
+                .map_err(|e| { eprintln!("SERVER-ERR(read): {e:?}"); e })?
+            {
+                AppItem::Data(d) => session
+                    .write_app(&d)
+                    .map_err(|e| { eprintln!("SERVER-ERR(write): {e:?}"); e })?,
+                AppItem::CloseNotify => return Ok(()),
+            }
+            session
+                .write_key_update(1)
+                .map_err(|e| { eprintln!("SERVER-ERR(ku): {e:?}"); e })?;
+            session
+                .echo_until_closed()
+                .map_err(|e| { eprintln!("SERVER-ERR(echo): {e:?}"); e })
+        });
+        (addr, h)
+    }
+
+    /// Spawn the loopback server; after the handshake it sends a KeyUpdate
+    /// message with an ARBITRARY (invalid) body, then echoes until close.
+    fn spawn_with_raw_key_update(
+        server: LoopbackServer,
+        body: &'static [u8],
+    ) -> (
+        SocketAddr,
+        std::thread::JoinHandle<Result<(), ServerError>>,
+    ) {
+        let addr = server.local_addr().unwrap();
+        let h = std::thread::spawn(move || {
+            let mut session = server
+                .serve_one()
+                .map_err(|e| { eprintln!("SERVER-ERR: {e:?}"); e })?;
+            session
+                .write_key_update_raw(body)
+                .map_err(|e| { eprintln!("SERVER-ERR(ku): {e:?}"); e })?;
+            session
+                .echo_until_closed()
+                .map_err(|e| { eprintln!("SERVER-ERR(echo): {e:?}"); e })
+        });
+        (addr, h)
+    }
+
+    /// Server sends KeyUpdate(update_not_requested) right after the
+    /// handshake: the message itself travels under the server's OLD keys,
+    /// and its NEXT application record is sealed under the §7.2 "ku" next
+    /// generation.  The client must roll its RECEIVING keys on the KeyUpdate
+    /// or the echo that follows fails open (§4.6.3: the receiver updates its
+    /// receiving keys; §7.2 chain).  Both echo rounds must round-trip.
+    #[test]
+    fn key_update_from_server_client_continues_receiving() {
+        let server = LoopbackServer::bind().expect("bind");
+        let (addr, h) = spawn_with_key_update(server, 0);
+        let cfg = cfg_for("localhost");
+        let mut conn = client_connect(addr, &cfg, None, false).expect("handshake");
+        echo_round(&mut conn, b"before key update");
+        echo_round(&mut conn, b"after key update");
+        conn.send_close_notify().ok();
+        h.join().expect("server thread").expect("server ok");
+    }
+
+    /// Full §4.6.3 update_requested chain: the server's KeyUpdate obligates
+    /// the client to send its own KeyUpdate(update_not_requested) prior to
+    /// its next ApplicationData record; the server rolls its receiving keys
+    /// on that response, answers it (per §4.6.3) and keeps echoing.  Two
+    /// rounds: the first consumes the server's KeyUpdate (client receiving
+    /// keys roll); the second is the first write AFTER the obligation was
+    /// recorded, so it must emit the response KeyUpdate under the
+    /// pre-rotation write keys and then rotate the client's sending keys
+    /// (§7.2).  The echo must survive both rotations in BOTH directions.
+    #[test]
+    fn key_update_requested_full_generation_chain() {
+        let server = LoopbackServer::bind().expect("bind");
+        let (addr, h) = spawn_with_key_update(server, 1);
+        let cfg = cfg_for("localhost");
+        let mut conn = client_connect(addr, &cfg, None, false).expect("handshake");
+        echo_round(&mut conn, b"round one");
+        echo_round(&mut conn, b"round two");
+        conn.send_close_notify().ok();
+        h.join().expect("server thread").expect("server ok");
+    }
+
+    /// §4.6.3 response obligation ACROSS split halves: the read half
+    /// consumes the server's KeyUpdate(update_requested) and records the
+    /// obligation in the SHARED write-keys state; the write half's next
+    /// write must then emit the response KeyUpdate before its app data, and
+    /// the server must roll its receiving keys and keep echoing.
+    #[test]
+    fn key_update_requested_across_split_halves() {
+        let server = LoopbackServer::bind().expect("bind");
+        let (addr, h) = spawn_split_key_update(server);
+        let cfg = cfg_for("localhost");
+        let conn = client_connect(addr, &cfg, None, false).expect("handshake");
+        let (mut rd, mut wr) = conn.split().expect("split");
+        let mut buf = [0u8; 16];
+        let drain = |rd: &mut ClientReader, want: usize| -> Vec<u8> {
+            let mut got = Vec::new();
+            while got.len() < want {
+                let n = rd.read(&mut buf).expect("read half");
+                assert!(n > 0, "unexpected EOF mid-echo");
+                got.extend_from_slice(&buf[..n]);
+            }
+            got
+        };
+        // Generation-0 echo.
+        wr.write(b"gen zero").expect("write half");
+        assert_eq!(drain(&mut rd, 8), b"gen zero");
+        // The server has now sent KeyUpdate(update_requested); single-thread
+        // ordering makes this deterministic: the NEXT read drains the
+        // KeyUpdate (recording the obligation in the shared state) before
+        // the THIRD write.
+        wr.write(b"gen one ").expect("write half");
+        assert_eq!(drain(&mut rd, 8), b"gen one ");
+        // The obligation was recorded by the read half through the SHARED
+        // write-keys state; this write must carry the client's KeyUpdate
+        // response before its app data, and the server rolls its receiving
+        // keys accordingly.
+        wr.write(b"gen two ").expect("write half");
+        assert_eq!(drain(&mut rd, 8), b"gen two ");
+        drop(wr); // writer drop sends close_notify
+        h.join().expect("server thread").expect("server ok");
+    }
+
+    /// §4.6.3, verbatim: "If an implementation receives any other value, it
+    /// MUST terminate the connection with an "illegal_parameter" alert."
+    /// The server sends request_update = 0xFF; the client must abort with
+    /// MalformedKeyUpdate mapped to illegal_parameter (not limp along).
+    #[test]
+    fn key_update_illegal_request_value_aborts() {
+        let server = LoopbackServer::bind().expect("bind");
+        let (addr, h) = spawn_with_raw_key_update(server, &[0xFF]);
+        let cfg = cfg_for("localhost");
+        let mut conn = client_connect(addr, &cfg, None, false).expect("handshake");
+        let mut buf = [0u8; 64];
+        loop {
+            match conn.read(&mut buf) {
+                Ok(0) => panic!("clean EOF — expected the illegal KeyUpdate to abort"),
+                Ok(_) => continue,
+                Err(e) => {
+                    assert!(
+                        matches!(e, ClientError::MalformedKeyUpdate(_)),
+                        "expected MalformedKeyUpdate, got {e:?}"
+                    );
+                    assert_eq!(e.alert(), Some(AlertDescription::IllegalParameter));
+                    break;
+                }
+            }
+        }
+        let _ = h.join(); // the server sees the fatal alert — outcome irrelevant here
+    }
+
+    /// A KeyUpdate whose body is not exactly one request_update byte is
+    /// structurally malformed (§4.6.3: the message carries exactly one
+    /// KeyUpdateRequest) — the same distinct MalformedKeyUpdate abort.
+    #[test]
+    fn key_update_truncated_body_aborts() {
+        let server = LoopbackServer::bind().expect("bind");
+        let (addr, h) = spawn_with_raw_key_update(server, &[]);
+        let cfg = cfg_for("localhost");
+        let mut conn = client_connect(addr, &cfg, None, false).expect("handshake");
+        let mut buf = [0u8; 64];
+        loop {
+            match conn.read(&mut buf) {
+                Ok(0) => panic!("clean EOF — expected the truncated KeyUpdate to abort"),
+                Ok(_) => continue,
+                Err(e) => {
+                    assert!(matches!(e, ClientError::MalformedKeyUpdate(_)), "got {e:?}");
+                    break;
+                }
+            }
+        }
+        let _ = h.join();
+    }
+
 
     // ---- 1. the full handshake + 3 echo roundtrips (OS entropy) ----------
 
