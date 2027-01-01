@@ -2088,6 +2088,13 @@
    "label": "Run 36 maintenance: 27d289f CI verified (fresh ledger 217/216/216 from its own run's logs; chain entered with zero unpolled main pushes); NEW branch-line activity recorded (s2-keyupdate-receive + PR #26, its CI run failed - not acted on); f790e9f run-less after TWENTY-THIRD audit; gate 0009 deferral re-confirmed",
    "status": "recorded",
    "summary": "Cron-fired 2027-01-01 02:00 +08 (job 592390; chain 591171>592390). CVE poll: cve_id STILL null (updated_at 2026-11-20 unchanged). PR #25 open/unmerged/clean head 9b4098a - owner call. Session start: TWENTY-THIRD stale-tree restore (local HEAD 93838e1, TWENTIETH time, vs origin/main 27d289f = run-35 closure backup; reset --hard + clean; run-35's root-owned strays packaging/ internal/ WERE removable this restore - tree fully clean; bare cargo NOT on PATH in fresh non-login shells - PATH prefix fix recorded). Toolchain reinstalled (31st wipe, 1.101.0). Baseline 217/0/3, lock v3 (re-checked post-test). Main HEAD CI-VERIFIED: run 52811219395 @ 27d289f 6/6 SUCCESS (created 2026-12-30T18:17:10Z = the run-35 closure push itself; 181-run list = 179 + exactly 2: that run + PR #26's run; zero unpolled MAIN pushes entering run 36). Per-OS ledger re-reconciled fresh from its own logs (byte-checked, no stubs, first-pass): ubuntu 207+10=217, windows 206+10=216, macos 206+10=216, 3 ignored each, 22 suites/OS. NEW BRANCH-LINE ACTIVITY (recorded, NOT acted): branch s2-keyupdate-receive + PR #26 'holo-tls: KeyUpdate receive + section 4.6.3 response (stacked on #3)' head 326bee5 base s2-trojan-driver created 2026-12-31T06:10:27Z; its PR run 52913784822 FAILED - all 3 Test jobs with error[E0596] 'drain' borrow in holo-tls lib-test (harness-audit/MSRV/cross green) - the branch campaign's own S2 continuation, its fix to make; no fixes/merges/pushes/comment from the cron session; no new D-* on main. f790e9f: TWENTY-THIRD audit, ZERO runs - gate 0009 CI precondition UNMET, stays DRAFT, A4 owner-blocked, 0009 NOT convened. Cron replacement 593420 created FIRST and verified via get (brief 7998 chars, first pass; fixed-point count swap); old 592390 deleted AFTER closure push + in-window poll."
+  },
+  {
+   "id": "SES-2027-01-02",
+   "type": "session",
+   "label": "Run 37 maintenance: db2689b CI verified (fresh ledger 217/216/216 from its own run's logs; chain entered with zero unpolled main pushes); NO new branch-line activity (PR #26 unchanged, no fix pushed); f790e9f run-less after TWENTY-FOURTH audit; gate 0009 deferral re-confirmed",
+   "status": "recorded",
+   "summary": "Cron-fired 2027-01-02 02:00 +08 (job 593420; chain 592390>593420). CVE poll: cve_id STILL null (updated_at 2026-11-20 unchanged). PR #25 open/unmerged/clean head 9b4098a - owner call. Session start: TWENTY-FOURTH stale-tree restore (local HEAD 93838e1, TWENTY-FIRST time, vs origin/main db2689b = run-36 closure backup; reset --hard + clean; tree fully clean, NO root-owned strays this restore). Toolchain reinstalled (32nd wipe, 1.101.0). Baseline 217/0/3 (25 suites), lock v3 pre+post (the run-36 PATH lesson held first-try). Main HEAD CI-VERIFIED: run 53015925083 @ db2689b 6/6 SUCCESS (created 2026-12-31T18:20:17Z = the run-36 closure push itself; 182-run list = 181 + exactly that run; zero unpolled MAIN pushes entering run 37). Per-OS ledger re-reconciled fresh from its own logs (byte-checked, no stubs, first-pass): ubuntu 207+10=217, windows 206+10=216, macos 206+10=216, 3 ignored each, 22 suites/OS. Branch line: NO new activity - PR #26 unchanged overnight, still its one FAILED run 52913784822 (E0596 'drain' borrow in holo-tls lib-test), no fix pushed; recorded NOT acted (PR-only line, branch campaign owns the fix; no new D-* on main). f790e9f: TWENTY-FOURTH audit, ZERO runs - gate 0009 CI precondition UNMET, stays DRAFT, A4 owner-blocked, 0009 NOT convened. Cron replacement 594242 created FIRST and verified via get (brief 7927 chars, first pass); old 593420 deleted AFTER closure push + in-window poll."
   }
  ],
  "edges": [
@@ -3173,6 +3180,17 @@
    "rel": "affects",
    "dst": "GAP-main-branch-fork",
    "note": "run 36: twenty-third f790e9f audit; 0009 deferral re-confirmed; NEW branch-line activity PR #26 recorded (its run failed, not acted)"
+  },
+  {
+   "src": "SES-2027-01-02",
+   "rel": "cites",
+   "dst": "SES-2027-01-01"
+  },
+  {
+   "src": "SES-2027-01-02",
+   "rel": "affects",
+   "dst": "GAP-main-branch-fork",
+   "note": "run 37: twenty-fourth f790e9f audit; 0009 deferral re-confirmed; no new branch-line activity"
   }
  ]
 }

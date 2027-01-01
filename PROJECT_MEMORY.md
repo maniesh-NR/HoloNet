@@ -44,6 +44,26 @@ section — summarize decisions/files/next-steps only.
 
 ## Current objective
 
+RUN 37 (2027-01-01, cron-fired session, job 593420): CI-VERIFIED
+MAINTENANCE, no engine changes — main HEAD db2689b (the run-36 closure
+backup) verified (run 53015925083 6/6; ledger re-reconciled fresh in
+run 37 from that run's own job logs, all byte-size-checked: 217 Linux
+/ 216 Windows / 216 macOS incl. the +10 socks-redirect correction on
+every OS; "Z test result:" prefix greps; run polled in-window by run
+36 — zero unpolled MAIN pushes to run 37). Twenty-fourth stale-tree
+restore caught by ls-remote-FIRST (local 93838e1 — the same stale
+snapshot for the twenty-first time, remote db2689b strict-ahead →
+reset --hard + clean; tree fully clean, NO root-owned strays this
+restore; thirty-second toolchain wipe; run-36 PATH lesson held
+first-try). Post-fetch: branch set 17 and open-PR set 14 BOTH match
+the KNOWN post-run-36 sets — no owner activity; PR #26 unchanged
+overnight (still its one FAILED run 52913784822, E0596 'drain' borrow
+in holo-tls lib-test — branch campaign's own fix, none pushed,
+RECORDED NOT ACTED). Branch tip f790e9f STILL run-less (twenty-fourth
+182-run audit) → gate 0009 stays DRAFT; fork merge order + PR #25
+remain owner calls; no new D-* (branch owns D-0038..D-0041). No
+parallel work (S4 gated behind 0009). Cron chain 593420 → 594242.
+
 RUN 36 (2026-12-31, cron-fired session, job 592390): CI-VERIFIED
 MAINTENANCE, no engine changes — main HEAD 27d289f (the run-35 closure
 backup) verified (run 52811219395 6/6; ledger re-reconciled fresh in
@@ -151,22 +171,6 @@ merge order + PR #25 remain owner calls; no new D-* (branch owns
 D-0038..D-0041). No parallel work (S4 gated behind 0009). Cron chain
 586920 → 587890.
 
-RUN 30 (2026-12-25, cron-fired session, job 585988): CI-VERIFIED
-MAINTENANCE, no engine changes — main HEAD 84738e5 (the run-29 closure
-backup) verified (run 51641720398 6/6; ledger re-reconciled fresh in
-run 30 from that run's own job logs, all byte-size-checked: 217 Linux
-/ 216 macOS / 216 Windows incl. the +10 socks-redirect correction on
-every OS; "Z test result:" prefix greps). Seventeenth stale-tree
-restore caught by ls-remote-FIRST (local 93838e1 — the same stale
-snapshot for the fourteenth time, remote 84738e5 strict-ahead →
-reset --hard, no quarantine; twenty-fifth toolchain wipe). Post-fetch
-branch/tag/PR listing = the KNOWN snapshot-artifact set (date-checked
-run 18), not re-recorded as owner activity. Branch tip f790e9f STILL
-run-less (seventeenth 174-run audit) → gate 0009 stays DRAFT; fork
-merge order + PR #25 remain owner calls; no new D-* (branch owns
-D-0038..D-0041). No parallel work (S4 gated behind 0009). Cron chain
-585988 → 586920.
-
 RUN 19 (2026-12-14, cron-fired session, job 573702): CI-VERIFIED
 MAINTENANCE, no engine changes — main HEAD 166ebd4 (the run-18 closure
 backup) verified (run 49144924312 6/6; ledger re-reconciled fresh in
@@ -263,7 +267,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
   (D-0018 — the expected-red window is CLOSED). Verified green:
   run 44728988531 @ 937554f (2026-11-20; earlier 44703200189 @
   f433de4, 44700103379 @ d9e137e). Per-OS ledger for the CURRENT
-  tree (27d289f, run-36-verified from run 52811219395's logs): 217
+  tree (db2689b, run-37-verified from run 53015925083's logs): 217
   Linux / 216 macOS / 216 Windows — visible sums 207/206/206 PLUS the
   redirected holo-socks 10 per OS (its result line never reaches job
   stdout; job green + the step's grep gate prove it; +10 re-verified
@@ -412,7 +416,7 @@ recorded NO new D-* this run; gate 0009 + S4 wait on it; PR #25
 ## Recent Progress & Git Activity
 
 ```text
+### Commit: db2689b - backup: backup: run 36: CVE null; 27d289f CI 52811219395 6/6 ledger 217/216/216; f790e9f no run 23rd; PR #26 recorded; 0009 DRAFT; cron 592390->593420 --allow-untracked (maniesh-NR, 2026-12-31)
 ### Commit: 27d289f - backup: run 35: CVE null; 9f96335 CI 52582065281 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 22nd audit; 0009 DRAFT; cron 591171->592390 (maniesh-NR, 2026-12-30)
 ### Commit: 9f96335 - backup: backup: run 34: CVE null; 4fbdc3f CI 52355492080 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 21st audit; 0009 DRAFT; cron 590088->591171 --allow-untracked (maniesh-NR, 2026-12-29)
-### Commit: 4fbdc3f - backup: backup: run 33: CVE null; 410071e CI 52151223897 6/6 ledger 217/216/216 re-reconciled; f790e9f no run 20th audit; 0009 DRAFT; cron 588819->590088 --allow-untracked (maniesh-NR, 2026-12-28)
 ```
