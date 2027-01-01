@@ -7,6 +7,9 @@ package net.holonet.app
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -16,11 +19,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.application
 import java.io.BufferedReader
 import java.io.File
@@ -28,6 +38,13 @@ import java.io.InputStreamReader
 import java.io.PrintWriter
 import java.net.InetSocketAddress
 import java.net.Socket
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 // ---------------------------------------------------------------------------
 // IPC (NDJSON JSON-RPC 2.0 — docs/IPC_API.md)
@@ -62,7 +79,18 @@ class HoloIpc {
 // ---------------------------------------------------------------------------
 
 private const val DATA_DIR_SUFFIX = "/Library/Application Support/HoloNet"
-private val SEED_PRESETS = listOf("#6750A4", "#B3261E", "#0061A4", "#006E1C", "#7D5260", "#8C4E00", "#984061", "#3F6978")
+private val SEED_PRESETS = listOf(
+    "Soft rose" to "#FFB3BA",
+    "Peach" to "#FFDFBA",
+    "Butter" to "#FFFFBA",
+    "Mint" to "#BAFFC9",
+    "Sky" to "#BAE1FF",
+    "Periwinkle" to "#C7CEEA",
+    "Lavender" to "#D7BAFF",
+    "Lilac" to "#F1CBFF",
+    "Seafoam" to "#B5EAD7",
+    "Ice" to "#C1F0F6",
+)
 
 fun main() {
     val dataDir = System.getProperty("user.home") + DATA_DIR_SUFFIX
@@ -75,6 +103,7 @@ fun main() {
         var osDark by remember { mutableStateOf(System.getProperty("apple.awt.UIElement") == null && isOsDark(dataDir)) }
         var themeMode by remember { mutableStateOf("system") }
         var seedHex by remember { mutableStateOf("#6750A4") }
+        var dynamicColor by remember { mutableStateOf(true) }
 
         // Load the authoritative settings from the daemon.
         LaunchedEffect(connected) {
@@ -84,7 +113,9 @@ fun main() {
                     val seed = Regex(""""_seed":"(#[0-9a-fA-F]{6})"""").find(it)?.groupValues?.get(1)
                     val mode = Regex(""""_mode":"(\w+)"""").find(it)?.groupValues?.get(1)
                     if (seed != null) seedHex = seed
-                    if (mode != null && mode != "system") themeMode = mode
+                    if (mode != null) themeMode = mode
+                    val dynamic = Regex(""""_dynamic":"(true|false)"""").find(it)?.groupValues?.get(1)
+                    if (dynamic != null) dynamicColor = dynamic == "true"
                 }
             }
         }
@@ -96,8 +127,10 @@ fun main() {
         Window(onCloseRequest = { ipc.close(); exitApplication() }, title = "HoloNet") {
             HoloNetApp(
                 scheme = scheme,
+                dark = dark,
                 seedHex = seedHex,
                 themeMode = themeMode,
+                dynamicColor = dynamicColor,
                 onSeedChange = { hex ->
                     seedHex = hex
                     if (connected) {
@@ -108,6 +141,12 @@ fun main() {
                     themeMode = mode
                     if (connected) {
                         ipc.request("settings.set", """{"values":{"theme_mode":"$mode"}}""")
+                    }
+                },
+                onDynamicColorChange = { enabled ->
+                    dynamicColor = enabled
+                    if (connected) {
+                        ipc.request("settings.set", """{"values":{"dynamic_color":"$enabled"}}""")
                     }
                 },
                 ipcConnected = connected,
@@ -128,16 +167,25 @@ private fun isOsDark(dataDir: String): Boolean = try {
 
 private fun Argb.toCompose() = Color(r, g, b, a)
 
+private fun normalizeSeedHex(value: String): String? {
+    val hex = value.trim().removePrefix("#")
+    return if (hex.matches(Regex("[0-9a-fA-F]{6}"))) "#" + hex.uppercase() else null
+}
+
 @Composable
 fun HoloNetApp(
     scheme: MaterialYouScheme,
+    dark: Boolean,
     seedHex: String,
     themeMode: String,
+    dynamicColor: Boolean,
     onSeedChange: (String) -> Unit,
     onThemeModeChange: (String) -> Unit,
+    onDynamicColorChange: (Boolean) -> Unit,
     ipcConnected: Boolean,
 ) {
-    val cs = darkColorScheme(
+    val baseScheme = if (dark) darkColorScheme() else lightColorScheme()
+    val cs = baseScheme.copy(
         primary = scheme.primary.toCompose(),
         onPrimary = scheme.onPrimary.toCompose(),
         primaryContainer = scheme.primaryContainer.toCompose(),
@@ -165,73 +213,175 @@ fun HoloNetApp(
         inverseSurface = scheme.inverseSurface.toCompose(),
         inverseOnSurface = scheme.inverseOnSurface.toCompose(),
     )
+
     MaterialTheme(colorScheme = cs) {
-        Surface(Modifier.fillMaxSize()) {
-            Column(Modifier.padding(28.dp).verticalScroll(rememberScrollState())) {
-                // M3 large title header
-                Text("HoloNet", fontSize = 32.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    if (ipcConnected) "daemon connected · Material You" else "offline · Material You (local seed)",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        var selectedPage by remember { mutableStateOf(0) }
+        var customSeed by remember(seedHex) { mutableStateOf(seedHex) }
+        var showColorWheel by remember { mutableStateOf(false) }
+
+        Row(Modifier.fillMaxSize()) {
+            NavigationRail {
+                NavigationRailItem(
+                    selected = selectedPage == 0,
+                    onClick = { selectedPage = 0 },
+                    icon = { Text("⌂") },
+                    label = { Text("Home") },
+                    alwaysShowLabel = true,
                 )
-                Spacer(Modifier.height(20.dp))
-
-                // The connect orb — M3 circle on the container scale.
-                ConnectOrb(scheme)
-                Spacer(Modifier.height(24.dp))
-
-                // Theme mode segmented row.
-                Text("Appearance", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (mode, label) ->
-                        FilterChip(
-                            selected = themeMode == mode,
-                            onClick = { onThemeModeChange(mode) },
-                            label = { Text(label) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(20.dp))
-
-                // Seed picker — the same presets as Flutter/Qt.
-                Text("Seed color", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Colors every HoloNet surface, on every OS.",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SEED_PRESETS.take(6).forEach { hex ->
-                        val argb = Argb.fromHex(hex) ?: return@forEach
-                        val selected = seedHex.equals(hex, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(argb.toCompose())
-                                .border(
-                                    width = if (selected) 3.dp else 0.dp,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    shape = CircleShape,
-                                )
-                                .clickable { onSeedChange(hex) },
-                        )
-                    }
-                }
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    "macOS · utun · Compose Multiplatform · GPL-3.0",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                NavigationRailItem(
+                    selected = selectedPage == 1,
+                    onClick = { selectedPage = 1 },
+                    icon = { Text("⚙") },
+                    label = { Text("Settings") },
+                    alwaysShowLabel = true,
                 )
             }
+
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                if (selectedPage == 0) {
+                    Column(
+                        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text("HoloNet", fontSize = 32.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (ipcConnected) "daemon connected · Material You" else "offline · Material You (local seed)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(32.dp))
+                        ConnectOrb(scheme)
+                    }
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                        Column(
+                            Modifier.widthIn(max = 760.dp).fillMaxWidth().fillMaxHeight()
+                                .verticalScroll(rememberScrollState()).padding(28.dp),
+                        ) {
+                            Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(20.dp))
+                            Text("Appearance", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Choose how HoloNet looks. Your seed color is shared across platforms.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(20.dp))
+
+                            Text("Theme mode", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                listOf("system" to "System", "light" to "Light", "dark" to "Dark").forEach { (mode, label) ->
+                                    FilterChip(
+                                        selected = themeMode == mode,
+                                        onClick = { onThemeModeChange(mode) },
+                                        label = { Text(label) },
+                                    )
+                                }
+                            }
+
+                            Spacer(Modifier.height(20.dp))
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    Text("Dynamic color", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "Uses Android 12+ wallpaper colors when available.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Switch(checked = dynamicColor, onCheckedChange = onDynamicColorChange)
+                            }
+
+                            Spacer(Modifier.height(24.dp))
+                            Text("Seed color · 10 pastels", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Choose a preset or enter a custom six-digit hex color.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                SEED_PRESETS.forEach { (name, hex) ->
+                                    val argb = Argb.fromHex(hex) ?: return@forEach
+                                    val selected = seedHex.equals(hex, ignoreCase = true)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(42.dp)
+                                            .clip(CircleShape)
+                                            .background(argb.toCompose())
+                                            .border(
+                                                width = if (selected) 3.dp else 0.dp,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                shape = CircleShape,
+                                            )
+                                            .semantics { contentDescription = "$name pastel seed color, $hex" }
+                                            .clickable { onSeedChange(hex) },
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(16.dp))
+                            OutlinedButton(
+                                onClick = { showColorWheel = true },
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text("Choose a custom color")
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                val normalizedSeed = normalizeSeedHex(customSeed)
+                                OutlinedTextField(
+                                    value = customSeed,
+                                    onValueChange = { customSeed = it },
+                                    label = { Text("Custom hex") },
+                                    singleLine = true,
+                                    isError = customSeed.isNotBlank() && normalizedSeed == null,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Button(
+                                    onClick = { normalizedSeed?.let(onSeedChange) },
+                                    enabled = normalizedSeed != null,
+                                ) {
+                                    Text("Apply")
+                                }
+                            }
+                            Text(
+                                "Enter a hex value or choose on the color wheel. The seed updates HoloNet across platforms.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showColorWheel) {
+            CustomColorDialog(
+                initialHex = customSeed,
+                onDismiss = { showColorWheel = false },
+                onApply = { hex ->
+                    customSeed = hex
+                    onSeedChange(hex)
+                    showColorWheel = false
+                },
+            )
         }
     }
 }
-
 @Composable
 private fun ConnectOrb(scheme: MaterialYouScheme) {
     Surface(
@@ -251,3 +401,161 @@ private fun ConnectOrb(scheme: MaterialYouScheme) {
         }
     }
 }
+
+@Composable
+private fun CustomColorDialog(
+    initialHex: String,
+    onDismiss: () -> Unit,
+    onApply: (String) -> Unit,
+) {
+    var hex by remember(initialHex) { mutableStateOf(initialHex) }
+    var selectedColor by remember(initialHex) {
+        mutableStateOf(colorFromHex(initialHex) ?: Color(0xFF6750A4))
+    }
+    val validColor = colorFromHex(hex)
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface) {
+            Column(
+                Modifier.widthIn(max = 360.dp).padding(24.dp).verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("Choose a custom color", style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Drag on the color wheel or enter a hex value.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(16.dp))
+                ColorWheel(selectedColor) { color ->
+                    selectedColor = color
+                    hex = color.toHexString()
+                }
+                Spacer(Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = hex,
+                    onValueChange = { value ->
+                        hex = value
+                        colorFromHex(value)?.let { selectedColor = it }
+                    },
+                    label = { Text("Hex color") },
+                    placeholder = { Text("#RRGGBB") },
+                    singleLine = true,
+                    isError = validColor == null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(20.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Cancel") }
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick = { validColor?.let { onApply(it.toHexString()) } }, enabled = validColor != null) {
+                        Text("Apply")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorWheel(selectedColor: Color, onColorChanged: (Color) -> Unit) {
+    val wheelColors = listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+    Canvas(
+        modifier = Modifier
+            .size(232.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { position ->
+                    onColorChanged(colorAtWheelPosition(position, size.width.toFloat(), size.height.toFloat()))
+                }
+            }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { position ->
+                        onColorChanged(colorAtWheelPosition(position, size.width.toFloat(), size.height.toFloat()))
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        onColorChanged(colorAtWheelPosition(change.position, size.width.toFloat(), size.height.toFloat()))
+                    },
+                )
+            },
+    ) {
+        val center = Offset(size.width / 2, size.height / 2)
+        val radius = size.minDimension / 2 - 12.dp.toPx()
+        drawCircle(brush = Brush.sweepGradient(wheelColors, center), radius = radius, center = center)
+        drawCircle(
+            brush = Brush.radialGradient(listOf(Color.White, Color.Transparent), center, radius),
+            radius = radius,
+            center = center,
+        )
+        drawCircle(color = Color.White.copy(alpha = .9f), radius = radius, center = center, style = Stroke(1.dp.toPx()))
+
+        val hsv = selectedColor.toHsv()
+        val angle = Math.toRadians(hsv.hue.toDouble())
+        val marker = Offset(
+            center.x + cos(angle).toFloat() * radius * hsv.saturation,
+            center.y + sin(angle).toFloat() * radius * hsv.saturation,
+        )
+        drawCircle(Color.White, 10.dp.toPx(), marker)
+        drawCircle(selectedColor, 8.dp.toPx(), marker)
+        drawCircle(Color.Black, 8.dp.toPx(), marker, style = Stroke(1.5.dp.toPx()))
+    }
+}
+
+private fun colorAtWheelPosition(position: Offset, width: Float, height: Float): Color {
+    val center = Offset(width / 2, height / 2)
+    val radius = min(width, height) / 2 - 12f
+    val dx = position.x - center.x
+    val dy = position.y - center.y
+    val hue = ((Math.toDegrees(atan2(dy.toDouble(), dx.toDouble())) + 360.0) % 360.0).toFloat()
+    val saturation = (kotlin.math.sqrt(dx * dx + dy * dy) / radius).coerceIn(0f, 1f)
+    return hsvToColor(hue, saturation, 1f)
+}
+
+private data class HsvColor(val hue: Float, val saturation: Float, val value: Float)
+
+private fun Color.toHsv(): HsvColor {
+    val maximum = max(red, max(green, blue))
+    val minimum = min(red, min(green, blue))
+    val delta = maximum - minimum
+    val hue = when {
+        delta == 0f -> 0f
+        maximum == red -> 60f * (((green - blue) / delta) % 6f)
+        maximum == green -> 60f * (((blue - red) / delta) + 2f)
+        else -> 60f * (((red - green) / delta) + 4f)
+    }.let { if (it < 0f) it + 360f else it }
+    return HsvColor(hue, if (maximum == 0f) 0f else delta / maximum, maximum)
+}
+
+private fun hsvToColor(hue: Float, saturation: Float, value: Float): Color {
+    val sector = ((hue % 360f) + 360f) % 360f / 60f
+    val chroma = value * saturation
+    val x = chroma * (1f - abs(sector % 2f - 1f))
+    val (red, green, blue) = when (sector.toInt()) {
+        0 -> Triple(chroma, x, 0f)
+        1 -> Triple(x, chroma, 0f)
+        2 -> Triple(0f, chroma, x)
+        3 -> Triple(0f, x, chroma)
+        4 -> Triple(x, 0f, chroma)
+        else -> Triple(chroma, 0f, x)
+    }
+    val offset = value - chroma
+    return Color(red + offset, green + offset, blue + offset)
+}
+
+private fun colorFromHex(value: String): Color? {
+    val hex = value.trim().removePrefix("#")
+    if (!hex.matches(Regex("^[0-9a-fA-F]{6}$"))) return null
+    return Color(
+        red = hex.substring(0, 2).toInt(16) / 255f,
+        green = hex.substring(2, 4).toInt(16) / 255f,
+        blue = hex.substring(4, 6).toInt(16) / 255f,
+    )
+}
+
+private fun Color.toHexString(): String = "#%02X%02X%02X".format(
+    (red * 255).roundToInt().coerceIn(0, 255),
+    (green * 255).roundToInt().coerceIn(0, 255),
+    (blue * 255).roundToInt().coerceIn(0, 255),
+)
